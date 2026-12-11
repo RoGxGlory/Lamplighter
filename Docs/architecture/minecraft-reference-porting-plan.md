@@ -2,7 +2,7 @@
 
 Status: **Active**
 Created: 2026-12-07
-Last verified: 2026-12-09 (52/52 automation tests)  
+Last verified: 2026-12-12 (62/62 automation tests)
 Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`
 
 ## Objective
@@ -396,10 +396,12 @@ Foundation packages completed by 2026-12-09:
 
 - [x] Fixed-step clock, deterministic scheduler, telemetry, and cadence rollback CVars.
 - [x] Chunk simulation domains and player tickets.
-- [x] Entity records, activation, versioned persistence, and soft despawn.
+- [x] Entity records, activation, versioned persistence, soft despawn, and a chunk spatial index.
 - [x] GAS stats/combat v1, mob movement/knockback, grounding, and solo spawn distribution.
 - [x] Celestial Vault sky integration (ADR-0024).
-- [x] Full automation suite: **52/52 Success**.
+- [x] World save v2: player/time/weather/quick slots, atomic `World.dat`, Continue, corruption fallback (ADR-0026).
+- [x] Furnace slots, 8 s cook time, carry-over burn, and output-full pause (block proxies).
+- [x] Full automation suite: **62/62 Success**.
 
 Next package: **Workstream 3, async voxel pipeline** — paletted section storage, heightmaps,
 immutable snapshots, worker generation/light/meshing/collision, revision-validated publication, and

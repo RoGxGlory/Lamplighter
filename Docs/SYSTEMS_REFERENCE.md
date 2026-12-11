@@ -106,8 +106,10 @@ on the Game Thread.
   by render distance.
 - **Entity records**: `UEntityRecordSubsystem` gives every mob a stable id and `FEntityRecord`.
   Actors leaving `EntityTicking` are captured into records and destroyed; records whose chunks
-  become simulated are reactivated with preserved type/health. Records persist in
-  `SaveGames/World_<seed>/Entities.dat` (versioned binary).
+  become simulated are reactivated with preserved type/health. Records are indexed by chunk
+  (`RecordsByChunk`) so activation visits only chunks that hold records and picks candidates by
+  ascending entity id. Records persist in `SaveGames/World_<seed>/Entities.dat` (versioned
+  binary). Queries: `GetRecordCountInChunk`, `GetRecordsInChunk`, `GetRecordChunk`.
 - **Diagnostics**: `mdw.Sim.DumpTelemetry` logs scheduler counters and observed cadence per path.
 - **Reference capture**: `mdw.Sim.Reference.Start [label] [seconds] [quit]` /
   `mdw.Sim.Reference.Stop` writes a per-frame CSV to `Saved/Profiling/`. Headless equivalent:
@@ -404,6 +406,12 @@ and a native behavior component. It does not use the generic mob goal scheduler.
 - **Poses**: swaps between Idle/Stalk/Attack static meshes by state.
 - **Invulnerability**: `FMobDefinition::bInvulnerable` until `SetInvulnerable(false)`.
 - **Asset**: `Content/Blueprints/Mobs/BP_WeepingAngel.uasset`.
+- **PIE validation (2026-12-12)**: stalk, observation latch/statue, contact kill, breach and
+  dormancy all observed in `Lvl_FirstPersonTest`; see
+  `production/evidence/ai-01-angel-pie-2026-12-12.md`. Two runtime bugs were fixed: the
+  `DayNight` reference was never re-resolved when the component began play before the mob's
+  world generator, and `HasLineOfSightTo()` treated any blocking hit as visibility instead of
+  occlusion.
 - **Tests**: `Lamplighter.Angel.ObservationRules`, `Lamplighter.Angel.Definition`.
 
 ### 10.2 Elemental mobs (`ARockElementalCharacter`, `AEyeElementalCharacter`)
@@ -606,6 +614,52 @@ are recorded in ADR-0003.
   - Geometry offset — `const float Epsilon = 0.75f` in both mesh builders (compile-time, not a
     property). Raise it if z-fighting appears at extreme view distances.
   - `CurrentStage`, `VoxelCoord`, `BlockID` are `BlueprintReadOnly` for HUD/debug consumers.
+
+### 15. World save v2 (`LamplighterSave`, `AWorldGenerator`, `UPlayerVitalSystem`)
+
+Versioned, atomic persistence of the state that is not chunks or entity records.
+
+- **Files**: `Saved/SaveGames/World_<seed>/World.dat` (world/player/time/weather/quick slots),
+  `Entities.dat` (mob records), `Chunk_<x>_<y>.dat` (modified chunk deltas).
+- **Format**: magic `LAMP`, version `1`, bounded UTF-8 world name, seed, player transform,
+  health/stamina/armor/XP/level/tool tier, time/day/weather, 9 quick slots. All values are
+  clamped and the slot table is size-checked before allocation.
+- **Atomic write**: encode to `World.dat.tmp`, then `Move` over `World.dat`. A truncated or
+  corrupt file is rejected as a whole; the game logs the reason and starts a fresh world.
+- **Restore**: `AWorldGenerator::LoadWorldState` applies time/weather/quick slots immediately
+  and defers the player transform/vitals to the first tick with a valid pawn, after GAS is
+  initialized. `UPlayerVitalSystem::RestoreSaveState` clamps health to `[1, MaxHealth]`.
+- **Continue**: `LamplighterSave::FindLatestWorldDirectory` selects the newest valid world
+  (World.dat timestamp, then directory timestamp); `ReadWorldSummary` supplies the authored
+  name and seed.
+- **New world**: without `World.dat`, quick slots are cleared instead of inheriting the static
+  array from a previous world.
+- **Tests**: `Lamplighter.Save.WorldStateRoundTrip`, `Lamplighter.Save.CorruptFileFallsBack`,
+  `Lamplighter.Save.LatestWorldSelection`.
+- **ADR**: `Docs/architecture/adr-0026-world-save-v2.md`.
+- **Not yet saved**: POI instance state (POI-02), active gameplay effects (COMBAT-04), and
+  per-furnace state (CRAFT-02).
+
+### 16. Crafting and furnace (`UCraftingSmeltingSystem`)
+
+- **Furnace slots**: Input, Fuel, Output, each capped at 64. `LoadFurnaceInput` rejects
+  non-smeltable items and mixed stacks; `LoadFurnaceFuel` rejects non-fuels.
+- **Time gate**: `TickFurnace` advances burn and cook progress only while a cookable input and
+  output room exist. One fuel unit is consumed when the burn timer restarts; partial burn time
+  carries over between items. A full output slot pauses the furnace without spending fuel.
+- **Cook time**: 8.0 s per item. Fuels: Coal Ore (27) 80 s, Wood Log (5) 15 s, Wood Planks (6)
+  10 s. Fuel block 16 is the Furnace and is **not** fuel.
+- **Recipes (block proxies until ITEM-01)**: Iron Ore 7 → Iron Block 8, Gold Ore 9 → Gold
+  Block 10, Wood Log 5 → Coal Ore 27 (charcoal proxy), Sand 18 → Glass 21, Cobblestone 3 →
+  Stone 4. Ingots and charcoal do not exist as items yet; the block proxies are deliberate and
+  documented in `design/gdd/crafting-smelting.md`.
+- **Legacy one-shot**: `SmeltItem` validates the recipe, bills one cook time against the burn
+  timer, and does not touch the slots. New UI should drive the slot-based furnace.
+- **Not implemented**: 3×3 grid recipes, sticks/ingots, per-furnace persistent state, and
+  data-driven recipe assets (`CRAFT-01`/`CRAFT-02`, blocked on ITEM-01).
+- **Tests**: `Lamplighter.Crafting.RecipeAndFuelTable`,
+  `Lamplighter.Crafting.FurnaceTimeGate`, `Lamplighter.Crafting.FurnacePausesWhenOutputFull`,
+  `Lamplighter.Crafting.FurnaceCarriesPartialBurn`.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

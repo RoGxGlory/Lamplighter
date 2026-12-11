@@ -94,6 +94,10 @@ void AWorldGenerator::BeginPlay()
 		{
 			const FWorldDescriptor Descriptor = Descriptors->ConsumePendingWorld();
 			WorldSeed = Descriptor.Seed;
+			if (!Descriptor.WorldName.IsEmpty())
+			{
+				WorldName = Descriptor.WorldName;
+			}
 			UE_LOG(LogTemp, Log, TEXT("WorldGenerator: launching world '%s' with seed %d"),
 				*Descriptor.WorldName, Descriptor.Seed);
 		}
@@ -161,9 +165,25 @@ void AWorldGenerator::BeginPlay()
 		Records->LoadRecords(this);
 	}
 
-	// Initial player positioning check
+	// Resume player, time, weather, and quick-slot state. Chunks and entity records restore
+	// through their own files. A world without World.dat (legacy save or a fresh world) starts
+	// with empty quickslots rather than inheriting the static slots of a previous world.
+	bHasLoadedSaveData = LoadWorldState();
+	if (!bHasLoadedSaveData)
+	{
+		UQuickSlotsInventorySystem::ClearAllQuickSlots();
+	}
+
+	// Initial player positioning check. A resumed world streams around the saved position even
+	// when the pawn has not been spawned yet.
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (PC && PC->GetPawn())
+	if (bHasLoadedSaveData && LoadedSaveData.bHasPlayerState)
+	{
+		CurrentPlayerChunkCoord = WorldLocationToChunkCoord(LoadedSaveData.PlayerLocation);
+		bHasPlayerCoord = true;
+		bPendingPlayerRestore = true;
+	}
+	else if (PC && PC->GetPawn())
 	{
 		CurrentPlayerChunkCoord = WorldLocationToChunkCoord(PC->GetPawn()->GetActorLocation());
 		bHasPlayerCoord = true;
@@ -197,8 +217,9 @@ void AWorldGenerator::BeginPlay()
 		}
 	}
 
-	// Teleport player on top of generated terrain so they don't spawn underground
-	if (PC && PC->GetPawn())
+	// Teleport player on top of generated terrain so they don't spawn underground.
+	// A resumed world keeps its saved position: the player may have built a base anywhere.
+	if (!bPendingPlayerRestore && PC && PC->GetPawn())
 	{
 		FVector PawnLoc = PC->GetPawn()->GetActorLocation();
 		int32 SpawnVoxelX = FMath::FloorToInt(PawnLoc.X / BlockScale);
@@ -222,6 +243,12 @@ void AWorldGenerator::Tick(float DeltaTime)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator::Tick);
 	Super::Tick(DeltaTime);
+
+	if (bPendingPlayerRestore)
+	{
+		ApplyLoadedPlayerState();
+	}
+
 	if (UWorldSimulationSubsystem* Simulation = GetWorld()->GetSubsystem<UWorldSimulationSubsystem>())
 	{
 		Simulation->RecordLegacyExecution(ELegacySimulationProbe::WorldStreaming);
@@ -2601,8 +2628,211 @@ bool AWorldGenerator::LoadChunkDelta(AChunkActor* Chunk)
 	return false;
 }
 
+bool AWorldGenerator::LoadWorldState()
+{
+	FWorldSaveData Data;
+	FString Error;
+	if (!LamplighterSave::LoadWorldState(WorldSavePath, Data, Error))
+	{
+		// A fresh world has no World.dat; that is not an error. A file that exists but cannot
+		// be decoded is reported and left untouched, and the game falls back to a new world.
+		if (LamplighterSave::HasWorldSave(WorldSavePath))
+		{
+			UE_LOG(LogWorldGenerator, Warning,
+				TEXT("WorldGenerator: ignoring unreadable save '%s' (%s)."),
+				*LamplighterSave::GetWorldSaveFilePath(WorldSavePath), *Error);
+		}
+		return false;
+	}
+
+	if (Data.WorldSeed != WorldSeed)
+	{
+		UE_LOG(LogWorldGenerator, Warning,
+			TEXT("WorldGenerator: save seed %d does not match folder seed %d; ignoring the save."),
+			Data.WorldSeed, WorldSeed);
+		return false;
+	}
+
+	LoadedSaveData = Data;
+	if (!Data.WorldName.IsEmpty())
+	{
+		WorldName = Data.WorldName;
+	}
+
+	if (DayNightCycleSystem)
+	{
+		DayNightCycleSystem->LoadWeatherState(
+			Data.TimeOfDay,
+			Data.DayCount,
+			Data.CurrentWeather,
+			Data.TargetWeather,
+			Data.WeatherTransitionAlpha,
+			Data.WeatherTimeRemaining);
+	}
+
+	for (int32 SlotIndex = 0; SlotIndex < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++SlotIndex)
+	{
+		FQuickSlotData SlotData;
+		if (Data.QuickSlots.IsValidIndex(SlotIndex))
+		{
+			const FSavedQuickSlot& Saved = Data.QuickSlots[SlotIndex];
+			SlotData.BlockID = Saved.BlockID;
+			SlotData.ItemCount = Saved.ItemCount;
+			SlotData.MaxStackSize = Saved.MaxStackSize > 0 ? Saved.MaxStackSize : UQuickSlotsInventorySystem::MAX_STACK_SIZE;
+		}
+		else
+		{
+			SlotData.MaxStackSize = UQuickSlotsInventorySystem::MAX_STACK_SIZE;
+		}
+		UQuickSlotsInventorySystem::SetQuickSlotData(SlotIndex, SlotData);
+	}
+
+	if (Data.ToolTier <= static_cast<uint8>(EToolTier::Obsidian))
+	{
+		CurrentToolTier = static_cast<EToolTier>(Data.ToolTier);
+	}
+
+	UE_LOG(LogWorldGenerator, Log,
+		TEXT("WorldGenerator: loaded '%s' (seed %d, day %d, %.2f ton, %d quick slots)."),
+		*WorldName, Data.WorldSeed, Data.DayCount, Data.TimeOfDay, Data.QuickSlots.Num());
+
+	return true;
+}
+
+void AWorldGenerator::ApplyLoadedPlayerState()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		// The pawn can spawn a frame after the world actor. Keep the restore pending until it
+		// exists instead of dropping the saved position.
+		return;
+	}
+
+	Pawn->SetActorLocationAndRotation(
+		LoadedSaveData.PlayerLocation,
+		FRotator(0.0f, LoadedSaveData.PlayerRotation.Yaw, 0.0f),
+		false,
+		nullptr,
+		ETeleportType::TeleportPhysics);
+	PC->SetControlRotation(LoadedSaveData.PlayerRotation);
+
+	if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+	{
+		Vitals->RestoreSaveState(
+			LoadedSaveData.Health,
+			LoadedSaveData.Stamina,
+			LoadedSaveData.Armor,
+			LoadedSaveData.CurrentXP,
+			LoadedSaveData.Level,
+			LoadedSaveData.XPToNextLevel);
+	}
+
+	if (UUserWidget* QuickSlotsWidget = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(Pawn))
+	{
+		UQuickSlotsInventorySystem::UpdateAllQuickSlotOpacities(QuickSlotsWidget);
+	}
+
+	bPendingPlayerRestore = false;
+
+	UE_LOG(LogWorldGenerator, Log,
+		TEXT("WorldGenerator: restored player at %s (HP %.1f)."),
+		*LoadedSaveData.PlayerLocation.ToString(), LoadedSaveData.Health);
+}
+
+bool AWorldGenerator::SaveWorldState()
+{
+	FWorldSaveData Data;
+	Data.WorldName = WorldName;
+	Data.WorldSeed = WorldSeed;
+	Data.ToolTier = static_cast<uint8>(CurrentToolTier);
+
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (Pawn)
+	{
+		Data.bHasPlayerState = true;
+		Data.PlayerLocation = Pawn->GetActorLocation();
+		Data.PlayerRotation = PC ? PC->GetControlRotation() : Pawn->GetActorRotation();
+
+		if (const UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+		{
+			Data.Health = Vitals->CurrentHealth;
+			Data.Stamina = Vitals->CurrentStamina;
+			Data.Armor = Vitals->GetArmorValue();
+			Data.CurrentXP = Vitals->CurrentXP;
+			Data.Level = Vitals->Level;
+			Data.XPToNextLevel = Vitals->XPToNextLevel;
+		}
+	}
+	else if (LoadedSaveData.bHasPlayerState)
+	{
+		// EndPlay can run after the pawn has been destroyed. Do not replace a valid player
+		// snapshot with "no player": keep the last captured/loaded one.
+		Data.bHasPlayerState = true;
+		Data.PlayerLocation = LoadedSaveData.PlayerLocation;
+		Data.PlayerRotation = LoadedSaveData.PlayerRotation;
+		Data.Health = LoadedSaveData.Health;
+		Data.Stamina = LoadedSaveData.Stamina;
+		Data.Armor = LoadedSaveData.Armor;
+		Data.CurrentXP = LoadedSaveData.CurrentXP;
+		Data.Level = LoadedSaveData.Level;
+		Data.XPToNextLevel = LoadedSaveData.XPToNextLevel;
+		Data.ToolTier = LoadedSaveData.ToolTier;
+	}
+
+	if (DayNightCycleSystem)
+	{
+		int32 CurrentWeather = 0;
+		int32 TargetWeather = 0;
+		DayNightCycleSystem->SaveWeatherState(
+			Data.TimeOfDay,
+			Data.DayCount,
+			CurrentWeather,
+			TargetWeather,
+			Data.WeatherTransitionAlpha,
+			Data.WeatherTimeRemaining);
+		Data.CurrentWeather = CurrentWeather;
+		Data.TargetWeather = TargetWeather;
+	}
+
+	const TArray<FQuickSlotData> Slots = UQuickSlotsInventorySystem::GetAllQuickSlots();
+	Data.QuickSlots.Reserve(Slots.Num());
+	for (const FQuickSlotData& Slot : Slots)
+	{
+		FSavedQuickSlot Saved;
+		Saved.BlockID = Slot.BlockID;
+		Saved.ItemCount = Slot.ItemCount;
+		Saved.MaxStackSize = Slot.MaxStackSize;
+		Data.QuickSlots.Add(Saved);
+	}
+
+	FString Error;
+	if (!LamplighterSave::SaveWorldState(WorldSavePath, Data, Error))
+	{
+		UE_LOG(LogWorldGenerator, Warning, TEXT("WorldGenerator: world state was not saved: %s"), *Error);
+		return false;
+	}
+
+	// Keep the fallback snapshot current: a later EndPlay after the pawn is destroyed must
+	// preserve this state, not write an empty player record.
+	LoadedSaveData = Data;
+	bHasLoadedSaveData = true;
+	return true;
+}
+
 void AWorldGenerator::SaveWorld()
 {
+	SaveWorldState();
+
 	for (auto& Pair : ActiveChunks)
 	{
 		if (Pair.Value && Pair.Value->bIsModified)

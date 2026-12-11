@@ -247,6 +247,32 @@ void AMobCharacter::MobUpdateTimer()
 	}
 }
 
+FMobDefinition AMobCharacter::GetDefaultMobDefinition(const EMobType InType)
+{
+	return FMobDefinition::GetDefaultDefinition(InType);
+}
+
+void AMobCharacter::PostCDOCompiled(const FPostCDOCompiledContext& Context)
+{
+	Super::PostCDOCompiled(Context);
+
+#if WITH_EDITOR
+	// A legacy Blueprint may serialize an out-of-range type (Skeleton used to be 5). Clamp it
+	// before rebuilding the definition so a future enum expansion cannot make it worse.
+	if (static_cast<uint8>(MobType) > static_cast<uint8>(EMobType::WeepingAngel))
+	{
+		MobType = EMobType::RockElemental;
+	}
+	MobDefinition = FMobDefinition::GetDefaultDefinition(MobType);
+#endif
+}
+
+void AMobCharacter::ResetMobDefinitionToDefault()
+{
+	MobDefinition = FMobDefinition::GetDefaultDefinition(MobType);
+	bPersistent = MobDefinition.bPersistent;
+}
+
 void AMobCharacter::InitializeMob(EMobType InType, AWorldGenerator* InWorldGen)
 {
 	MobType = InType;

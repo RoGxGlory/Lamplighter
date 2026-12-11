@@ -67,6 +67,12 @@ public:
 
 	// ==================== SMELTING ====================
 
+	/** Maximum items per furnace stack. Must match the quick-slot stack size. */
+	static constexpr int32 FurnaceMaxStackSize = 64;
+
+	/** Default cook time for one item, in seconds (Minecraft parity: 8 s). */
+	static constexpr float DefaultCookTimeSeconds = 8.0f;
+
 	/** Remaining burn duration in seconds of current active fuel */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|State")
 	float FurnaceBurnTimeRemaining = 0.0f;
@@ -79,11 +85,63 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|State")
 	float FurnaceSmeltProgress = 0.0f;
 
+	// ==================== FURNACE SLOTS ====================
+
+	/** Input slot: the item currently being smelted. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	uint8 FurnaceInputBlockID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	int32 FurnaceInputCount = 0;
+
+	/** Fuel slot: one unit is consumed each time the burn timer needs to restart. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	uint8 FurnaceFuelBlockID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	int32 FurnaceFuelCount = 0;
+
+	/** Output slot: blocks further smelting while it is full. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	uint8 FurnaceOutputBlockID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|Slots")
+	int32 FurnaceOutputCount = 0;
+
+	/** Load a smeltable input stack. Rejects non-smeltable items and a different item in the slot. */
+	UFUNCTION(BlueprintCallable, Category = "Smelting|Slots")
+	bool LoadFurnaceInput(uint8 BlockID, int32 Count = 1);
+
+	/** Load a valid fuel stack. Rejects non-fuel items and a different fuel in the slot. */
+	UFUNCTION(BlueprintCallable, Category = "Smelting|Slots")
+	bool LoadFurnaceFuel(uint8 BlockID, int32 Count = 1);
+
+	/** Take the whole output stack, leaving the slot empty. */
+	UFUNCTION(BlueprintCallable, Category = "Smelting|Slots")
+	bool TakeFurnaceOutput(uint8& OutBlockID, int32& OutCount);
+
+	/** True while at least one second of fuel burn remains. */
+	UFUNCTION(BlueprintPure, Category = "Smelting")
+	bool IsFurnaceBurning() const { return FurnaceBurnTimeRemaining > 0.0f; }
+
+	/** Cook time for an input, in seconds; 0 when the input is not smeltable. */
+	UFUNCTION(BlueprintPure, Category = "Smelting")
+	float GetCookTimeForInput(uint8 InputBlockID) const;
+
+	/** True when the output slot can accept one more unit of ResultBlockID. */
+	UFUNCTION(BlueprintPure, Category = "Smelting")
+	bool HasOutputRoom(uint8 ResultBlockID) const;
+
 	/**
-	 * Processes a smelting operation.
-	 * 
+	 * One-shot legacy smelt used by simple callers that already own the input and fuel.
+	 *
+	 * It validates the recipe and bills the current burn timer one cook time; it does not touch
+	 * the furnace slots and does not consume items from the player inventory. New UI should use
+	 * LoadFurnaceInput/LoadFurnaceFuel + TickFurnace + TakeFurnaceOutput, which is the
+	 * authoritative simulation and is what the furnace panel reads.
+	 *
 	 * @param InputBlockID The raw material block to smelt.
-	 * @param FuelBlockID The fuel block used to burn.
+	 * @param FuelBlockID The fuel block used to burn when the timer is empty.
 	 * @param OutResultBlockID The resulting smelted item ID.
 	 * @param OutMessage Feedback message describing the result.
 	 * @return True if smelting successfully produced an item.
@@ -92,8 +150,12 @@ public:
 	bool SmeltItem(uint8 InputBlockID, uint8 FuelBlockID, uint8& OutResultBlockID, FString& OutMessage);
 
 	/**
-	 * Advances the active furnace burn and smelt progress timers.
-	 * 
+	 * Advances the authoritative furnace simulation:
+	 * - one fuel unit is consumed when the burn timer restarts;
+	 * - burn time and cook progress advance only while an item is cooking;
+	 * - the output slot pauses the furnace when full;
+	 * - partial burn time carries over between items.
+	 *
 	 * @param DeltaTime Time elapsed in seconds.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Smelting")

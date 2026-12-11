@@ -869,6 +869,19 @@ TArray<FQuickSlotData> UQuickSlotsInventorySystem::GetAllQuickSlots()
 	return GPlayerQuickSlots;
 }
 
+void UQuickSlotsInventorySystem::ClearAllQuickSlots()
+{
+	GPlayerQuickSlots.SetNum(NUM_QUICK_SLOTS);
+	for (int32 i = 0; i < NUM_QUICK_SLOTS; ++i)
+	{
+		GPlayerQuickSlots[i] = FQuickSlotData();
+		GPlayerQuickSlots[i].MaxStackSize = MAX_STACK_SIZE;
+	}
+	GHoveredInventorySlot = -1;
+	GHoveredBlockID = 0;
+	GHoveredSourceContainer = nullptr;
+}
+
 int32 UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(UUserWidget* QuickSlotsWidget)
 {
 	if (!QuickSlotsWidget)

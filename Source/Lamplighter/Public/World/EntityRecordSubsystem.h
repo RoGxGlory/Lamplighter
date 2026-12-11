@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "MobTypes.h"
+#include "VoxelDataTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "EntityRecordSubsystem.generated.h"
 
@@ -69,7 +70,7 @@ public:
 	bool SaveRecords(const AWorldGenerator* WorldGenerator);
 
 	/** Load records for a world. Returns false when no save exists or the file is invalid. */
-	bool LoadRecords(const AWorldGenerator* WorldGenerator);
+	bool LoadRecords(AWorldGenerator* WorldGenerator);
 
 	void ClearAll();
 
@@ -82,6 +83,19 @@ public:
 	bool GetRecord(uint64 EntityId, FEntityRecord& OutRecord) const;
 	const TMap<uint64, FEntityRecord>& GetRecords() const { return Records; }
 
+	/**
+	 * Number of records whose last known position falls in the given chunk.
+	 * The index is maintained on every record write; it is not recomputed per query.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Entity|Records")
+	int32 GetRecordCountInChunk(const FChunkCoord& Coord) const;
+
+	/** Copy every record indexed in a chunk. Order is by ascending entity id. */
+	void GetRecordsInChunk(const FChunkCoord& Coord, TArray<FEntityRecord>& OutRecords) const;
+
+	/** Chunk of a record's last known position; false when the id is unknown. */
+	bool GetRecordChunk(uint64 EntityId, FChunkCoord& OutChunk) const;
+
 	/** Next stable id, persisted with the record file. */
 	uint64 GetNextEntityId() const { return NextEntityId; }
 
@@ -93,8 +107,25 @@ private:
 	FString GetRecordsFilePath(const AWorldGenerator* WorldGenerator) const;
 	void RefreshAllActiveRecords();
 
+	/** Chunk key used by the index. Prefers the live world generator's own chunk mapping. */
+	FChunkCoord ComputeChunkForLocation(const FVector& Location) const;
+
+	/** Add, move, or remove one record in the chunk index. */
+	void IndexRecord(const FEntityRecord& Record);
+	void UnindexRecord(const FEntityRecord& Record);
+	void MoveRecordInIndex(uint64 EntityId, const FChunkCoord& OldChunk, const FChunkCoord& NewChunk);
+
+	/** Rebuild the index after the world generator becomes available (or a load). */
+	void RebuildSpatialIndex(AWorldGenerator* WorldGenerator);
+
 	TMap<uint64, FEntityRecord> Records;
 	TMap<uint64, TWeakObjectPtr<AMobCharacter>> ActiveActors;
+
+	/** Chunk -> record ids. Keeps activation proportional to chunks with records, not total records. */
+	TMap<FChunkCoord, TSet<uint64>> RecordsByChunk;
+	TWeakObjectPtr<AWorldGenerator> IndexWorldGenerator;
+	bool bSpatialIndexBuilt = false;
+
 	uint64 NextEntityId = 1;
 	FTimerHandle ActivationTimerHandle;
 };

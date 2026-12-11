@@ -1,7 +1,7 @@
 # LAMPLIGHTER Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 **Owner:** Producer
 **Technical detail:** `Docs/architecture/minecraft-gap-register.md`
 **Milestones:** `production/ROADMAP.md`
@@ -32,8 +32,9 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 ## 2. Current Sprint Focus
 
-The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `POI-01` and
-`QA-03`; update status there, not here, so there is one source of truth.
+The live board is `production/KANBAN.md` §4. S01 closed on 2026-12-12 with `AI-01`,
+`CONTENT-01`, `POI-01`, `QA-03`, `SAVE-01a/b` and `ENT-03` Done; S02 starts with `POI-02`
+and `SPWN-02`. Update status on the board, not here, so there is one source of truth.
 
 ---
 
@@ -41,18 +42,18 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 
 | Epic | Scope | Current state |
 |---|---|---|
-| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0025 indexed |
+| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0026 indexed |
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
 | VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | **Critical blocker** |
-| ENT | Entity records, activation, spatial index, persistence | v1 done; spatial index next |
-| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; runtime Angel PIE next |
+| ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
+| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; Angel PIE validated 2026-12-12; nests/convergence next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
 | SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; POI/nests next |
 | COMBAT | GAS stats, damage, effects, death, feedback | v1 done; damage types/cues next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
-| CRAFT | Recipes, furnaces, processing | Partial/hardcoded |
+| CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
-| SAVE | Snapshots, versioned schemas, async I/O | Partial; chunks + records only |
+| SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks; POI state pending POI-02; async pending SAVE-02 |
 | POI | POI index, placement, structures, nests | Design only |
 | LIGHT | Torches, generators, powered lights, power budget | Design only/partial |
 | CAM | Cameras, operator, observation staffing | Design only |
@@ -72,15 +73,15 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 
 | ID | Item | Epic | Size | Status | Depends | Source |
 |---|---|---|---|---|---|---|
-| ARCH-01 | Correct engine/project paths to `D:` and remove false `F:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
-| ARCH-02 | Refresh ADR index/status (0024 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
+| ARCH-01 | Correct engine/project paths to `F:` and remove false `D:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
+| ARCH-02 | Refresh ADR index/status (0026 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
 | ARCH-03 | Publish `ROADMAP.md` and `BACKLOG.md` | ARCH | S | **Done** | — | this file |
-| QA-01 | Full automation suite green at 52/52 | QA | S | **Done** | — | 2026-12-09 run |
+| QA-01 | Full automation suite green at 62/62 | QA | S | **Done** | — | 2026-12-12 run |
 | QA-02 | PIE combat/spawn/movement/grounding/respawn smoke | QA | M | **Done** | — | EngineWire session |
-| AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **In progress** | — | ADR-0021, `weeping-angels.md` |
-| CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Next** | — | Audit item 39 |
+| AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **Done** | — | `production/evidence/ai-01-angel-pie-2026-12-12.md` |
+| CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
 | REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
-| POI-01 | First POI + Angel nest authoring brief | POI | S | **Next** | AI-01 | `poi-placement.md` |
+| POI-01 | First POI + Angel nest authoring brief | POI | S | **Done** | AI-01 | `design/levels/poi-01-abandoned-chapel.md` |
 | SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
 | ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |
 | ENT-02 | Soft despawn + `bPersistent` round-trip | ENT | M | **Done** | ENT-01 | ADR-0025 |
@@ -100,7 +101,7 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
 | VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
 | VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
-| ENT-03 | Section/chunk spatial index for records | ENT | L | **Next** | ENT-01 | ADR-0022 |
+| ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
 | POI-02 | Section-local POI index | POI | L | **Next** | POI-01 | Gap register §13 |
 | SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Later** | POI-02, ENT-03 | Gap register §7 |
 | AI-02 | Angel nests + convergence | AI | XL | **Later** | POI-02, SPWN-02 | `weeping-angels.md` |
@@ -115,7 +116,7 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
-| SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Later** | ENT-03, POI-02 | Gap register §12 |
+| SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done (world/player/time/weather/inventory; POI section blocked on POI-02)** | ENT-03, POI-02 | Gap register §12, ADR-0026 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Later** | — | `light-and-power.md` |
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Later** | COMBAT-05 | `design/ui/ui-direction.md` |
@@ -157,21 +158,28 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 
 ## 5. Acceptance Detail For The Next Items
 
-### AI-01 — Angel PIE validation
+### AI-01 — Angel PIE validation (Done 2026-12-12)
 
-- Spawn/prepare an Angel in a dark room and a lit room.
-- Verify it is frozen while observed, moves when unobserved, and cannot move in light.
-- Verify contact kill, 5 s breach, noise investigation, and pose transitions.
-- Capture log/screenshot evidence; add a deterministic rule test where possible.
+- Validated at night in `Lvl_FirstPersonTest`: `DORMANT` on spawn, `STALK` when unobserved,
+  `STATUE` with `is_observed()` true after the 0.15 s latch, `ATTACK` with player HP 0 on
+  contact, and `BREACH` with a Stone block removed after 5 s.
+- Two runtime bugs fixed: `DayNight` is re-resolved while missing, and
+  `HasLineOfSightTo()` now returns true only when nothing blocks the trace.
+- Evidence: `production/evidence/ai-01-angel-pie-2026-12-12.md`.
+- Remaining: authored nest placement (`POI-02`/`SPWN-02`) and convergence (`AI-02`).
 
-### CONTENT-01 — Blueprint CDO cleanup
+### CONTENT-01 — Blueprint CDO cleanup (Done 2026-12-12)
 
-- Open each `BP_Mob_*` and replace stale `MobDefinition` values with the current defaults
-  (Rock Elemental armor 4 / move 110, Eye Elemental 140, Spider 300, Creeper 250, Angel persistent).
-- The new `BP_Mob_RockElemental` / `BP_Mob_EyeElemental` already inherit the C++ defaults; only
-  the legacy Spider/Creeper/Angel Blueprints still need the inspector pass.
-- Verify runtime `InitializeMob` no longer needs to correct the displayed stats.
-- Re-run `Lamplighter.Mob.SpawnConditions` and `Mobs.SoftDespawn`.
+- `AMobCharacter::PostCDOCompiled` re-derives `MobDefinition` from `MobType` on every Blueprint
+  compile; all nine Blueprints under `/Game/Blueprints/Mobs` compiled together (0 failed).
+- The legacy `BP_Mob_Skeleton` serialized `MobType = 5` was corrected to EyeElemental and saved.
+- Runtime `InitializeMob` and the inspector now agree without a per-asset manual pass.
+
+### POI-01 — First POI + Angel nest brief (Done 2026-12-12)
+
+- Brief: `design/levels/poi-01-abandoned-chapel.md` (32×32 chapel, spire landmark, two nest
+  anchors, loot/evidence, `FPOIInstance` save state, acceptance shots).
+- It is the input to `POI-02`; no POI geometry is implemented yet.
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 
@@ -185,17 +193,23 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 - Publication is atomic on the Game Thread; cancellation is tested.
 - No UObject pointers cross the worker boundary.
 
-### ENT-03 — Record spatial index
+### ENT-03 — Record spatial index (Done 2026-12-12)
 
-- Records are queryable by chunk/section without a linear scan.
-- Activation pass uses the index and respects the per-pass budget.
-- Save/load and soft despawn still pass.
+- `UEntityRecordSubsystem` maintains `TMap<FChunkCoord, TSet<uint64>> RecordsByChunk`.
+- Activation visits only chunks that hold records; candidates are sorted by entity id before
+  the per-pass budget is applied.
+- Queries: `GetRecordCountInChunk`, `GetRecordsInChunk`, `GetRecordChunk`.
+- `Lamplighter.Entities.SpatialIndex` covers register, move, remove, clear, and chunk queries.
 
-### SAVE-01 — Save v2
+### SAVE-01 — Save v2 (Done except POI state, 2026-12-12)
 
-- Save world seed, chunks, records, player transform/vitals, POI state.
-- Continue button restores the same world and player state.
-- Versioned header and migration note; corrupt file falls back safely.
+- `World.dat` (version 1, atomic replace) stores world name/seed, player transform, health,
+  stamina, armor, XP/level, tool tier, time/day/weather, and 9 quick slots.
+- Chunks and `Entities.dat` keep their own versioned files.
+- Continue selects the newest valid world and restores the authored name/seed.
+- Corrupt files are rejected as a whole and fall back to a fresh world.
+- ADR: `Docs/architecture/adr-0026-world-save-v2.md`; tests: `Lamplighter.Save.*`.
+- Remaining: POI instance section once `POI-02` exists; async encode is `SAVE-02`.
 
 ### COMBAT-03 / COMBAT-05 — Damage types + death pipeline
 

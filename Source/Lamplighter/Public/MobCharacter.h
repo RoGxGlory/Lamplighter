@@ -195,6 +195,29 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Mob")
 	virtual void InitializeMob(EMobType InType, AWorldGenerator* InWorldGen);
 
+	/**
+	 * Keep a Blueprint CDO's serialized definition aligned with its MobType.
+	 *
+	 * Runtime InitializeMob always overwrites MobDefinition from the type, so a stale CDO only
+	 * misleads the inspector. Doing it at CDO compilation also makes existing Blueprints correct
+	 * the next time they are compiled, without a content-by-content manual pass.
+	 */
+	virtual void PostCDOCompiled(const FPostCDOCompiledContext& Context) override;
+
+	/** Default definition for a mob type. Authoring helper; runtime also uses it. */
+	UFUNCTION(BlueprintPure, Category = "Mob|Definition")
+	static FMobDefinition GetDefaultMobDefinition(EMobType InType);
+
+	/**
+	 * Rebuild MobDefinition from the current MobType.
+	 *
+	 * Blueprint CDOs keep serialized definition values from older builds, while the runtime
+	 * overwrites them in InitializeMob. Calling this on a mob Blueprint CDO makes the inspector
+	 * and the runtime agree without changing the actor's live stats.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Definition")
+	void ResetMobDefinitionToDefault();
+
 	/** Apply damage to this mob. Environmental sources can bypass armor. */
 	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
 	float ApplyMobDamage(float DamageAmount, AActor* DamageSource = nullptr, bool bIgnoreArmor = false);

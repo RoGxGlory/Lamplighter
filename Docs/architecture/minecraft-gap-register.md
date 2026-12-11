@@ -416,8 +416,10 @@ enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player m
 with Started+Ongoing consumption, mob retaliation, mutual knockback, spider poison, mob grounding,
 solo spawn distribution, and timed player death/respawn. See ADR-0023. Mob persistence/soft despawn
 v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs idle beyond 32 blocks for 30 s despawn;
-POI/boss/Angel records persist. Full suite **52/52** on 2026-12-09 (including the day/night
-start test).
+POI/boss/Angel records persist. Full suite **62/62** on 2026-12-12 (including the day/night
+start test). Save v2 now stores player transform/vitals, time/weather and quick slots in an
+atomic `World.dat` (ADR-0026); entity records have a chunk spatial index; the furnace has slots
+and a time gate. POI instance state still waits on the POI index.
 
 Next package: the async voxel pipeline, because entity records now need a world that can stream
 and simulate chunks without synchronous generation/remesh stalls. No async pipeline or POI

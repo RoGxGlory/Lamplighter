@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-11-11) |
+| Status | Draft (2026-11-11) — furnace simulation implemented 2026-12-12; 3×3 grid, items and per-furnace persistence pending (M2) |
 | System owner | game-designer / systems-designer / gameplay-programmer |
 | Related | `Docs/BLOCK_REGISTRY.md`, `Docs/TOOL_REGISTRY.md`, `Docs/SYSTEMS_REFERENCE.md` §1–5, `design/gdd/items.md`, `design/gdd/weapons-tools.md` |
 | Source of truth for current code | `CraftingSmeltingSystem.h/.cpp`, `BlockRegistry`, `ToolTypes.h`, `QuickSlotsInventorySystem.h` |
@@ -32,6 +32,14 @@ Recipes are **data-driven** (target: `DT_Recipes`, see `design/gdd/items.md` §3
 validated at cook time. The current C++ implementation is block-ID-only; the target
 schema uses `FItemRef` so furnaces can smelt items into items and crafting can consume
 non-block materials (bones, string, etc.).
+
+> **Implementation amendment (2026-12-12).** The furnace now has real Input/Fuel/Output
+> slots, a 8 s cook time, carry-over burn time, and an output-full pause. Because ITEM-01
+> does not exist yet, ingots and charcoal are represented by block proxies: Iron Ore 7 →
+> Iron Block 8, Gold Ore 9 → Gold Block 10, Wood Log 5 → Coal Ore 27. **Block 16 is the
+> Furnace, not charcoal**, and is not fuel. Fuels are Coal Ore 27 (80 s), Wood Log 5
+> (15 s), and Wood Planks 6 (10 s). The 3×3 grid, sticks, ingots, and per-furnace
+> persistence remain CRAFT-01/CRAFT-02 work.
 
 ---
 
@@ -208,7 +216,7 @@ The Furnace has three slots: **Input**, **Fuel**, **Output**.
 |---|---|---|
 | Iron Ore (7) | Iron Ingot/Block (8) | 8.0 s |
 | Gold Ore (9) | Gold Ingot/Block (10) | 8.0 s |
-| Wood Log (5) | Charcoal/Coal Block (16) | 8.0 s |
+| Wood Log (5) | Charcoal/Coal proxy (27) | 8.0 s |
 | Sand (18) | Glass (21) | 8.0 s |
 | Cobblestone (3) | Stone (4) | 8.0 s |
 
@@ -221,7 +229,7 @@ the default rows.
 
 | Fuel | Block ID | Burn duration | Items smelted (at 8 s/item) | Notes |
 |---|---|---|---|---|
-| Coal / Charcoal | 16, 27 | 80.0 s | 10.0 | Phase-2 staple; best early fuel |
+| Coal / Charcoal | 27 | 80.0 s | 10.0 | Phase-2 staple; best early fuel; block 16 is the Furnace |
 | Wood Log | 5 | 15.0 s | 1.875 (~2 partial) | Renewable; also smeltable to charcoal |
 | Wood Planks | 6 | 10.0 s | 1.25 (~1) | Emergency fuel; wasteful |
 | (Future) Biofuel | — | 120 000 EU equivalent | — | Phase-3; see `design/gdd/light-and-power.md` §3.4 |

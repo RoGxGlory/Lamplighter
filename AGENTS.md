@@ -10,7 +10,7 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 ## Technology Stack
 
 - **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `Lamplighter.uproject`)
-- **Engine install (this machine):** `D:\Developpement\UE_5.8` (5.8.2; binaries `D:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
+- **Engine install (this machine):** `F:\Developpement\UE_5.8` (5.8.2, CL 56702186; binaries `F:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`. (Corrected 2026-12-09: the doc briefly said `D:`, which does not exist; verified against `Engine\Build\Build.version` and the Epic launcher manifest.)
 - **Language:** C++ (primary), Blueprint (content, prototyping, designer-facing tuning)
 - **Module:** `Lamplighter` (Runtime) — `Source/Lamplighter/{Public,Private}`
 - **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayAbilities`, `GameplayStateTree`,

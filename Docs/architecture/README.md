@@ -35,6 +35,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0023](adr-0023-gas-character-stats.md) | GAS-based character stats and damage | Accepted | 2026-12-08 |
 | [0024](adr-0024-celestial-vault-sky.md) | Celestial Vault as the sky and time-of-day authority | Accepted | 2026-12-07 |
 | [0025](adr-0025-mob-persistence-soft-despawn.md) | Mob persistence and Minecraft-style soft despawn | Accepted | 2026-12-08 |
+| [0026](adr-0026-world-save-v2.md) | Versioned world save v2 (player, time, weather, inventory) | Accepted | 2026-12-12 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

@@ -1,0 +1,116 @@
+// LAMPLIGHTER - versioned world save format.
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * One quick-slot entry inside a world save.
+ *
+ * Kept as a plain value type instead of FQuickSlotData so the save format does not depend on
+ * the inventory widget layer. The converter lives in the world save implementation.
+ */
+struct LAMPLIGHTER_API FSavedQuickSlot
+{
+	uint8 BlockID = 0;
+	int32 ItemCount = 0;
+	int32 MaxStackSize = 64;
+};
+
+/**
+ * Everything the game needs to resume a world, excluding chunks and entity records which have
+ * their own files.
+ *
+ * The struct is plain data on purpose: it can be encoded and decoded without a UObject, so the
+ * round-trip can be unit-tested and the format can later move to a worker thread.
+ */
+struct LAMPLIGHTER_API FWorldSaveData
+{
+	FString WorldName = TEXT("Maison de verre");
+	int32 WorldSeed = 0;
+
+	bool bHasPlayerState = false;
+	FVector PlayerLocation = FVector::ZeroVector;
+	FRotator PlayerRotation = FRotator::ZeroRotator;
+
+	float Health = 20.0f;
+	float Stamina = 100.0f;
+	float Armor = 0.0f;
+	int32 CurrentXP = 0;
+	int32 Level = 0;
+	int32 XPToNextLevel = 7;
+	uint8 ToolTier = 0;
+
+	float TimeOfDay = 0.25f;
+	int32 DayCount = 0;
+	int32 CurrentWeather = 0;
+	int32 TargetWeather = 0;
+	float WeatherTransitionAlpha = 1.0f;
+	float WeatherTimeRemaining = 300.0f;
+
+	/** Up to UQuickSlotsInventorySystem::NUM_QUICK_SLOTS entries; missing slots are empty. */
+	TArray<FSavedQuickSlot> QuickSlots;
+};
+
+/**
+ * Versioned, atomic world-state persistence.
+ *
+ * File layout, version 1:
+ *   uint32 Magic 'LAMP' | int32 Version | FString WorldName (length-prefixed UTF-8) |
+ *   int32 Seed | uint8 HasPlayerState | FVector Location | FRotator Rotation |
+ *   float Health | float Stamina | float Armor | int32 XP | int32 Level | int32 XPToNextLevel |
+ *   uint8 ToolTier | float TimeOfDay | int32 DayCount | int32 CurrentWeather |
+ *   int32 TargetWeather | float TransitionAlpha | float TimeRemaining |
+ *   int32 SlotCount | SlotCount * (uint8 BlockID, int32 Count, int32 MaxStack)
+ *
+ * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
+ * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
+ */
+namespace LamplighterSave
+{
+	/** Current on-disk schema version. Bump when the layout changes. */
+	inline constexpr int32 WorldSaveVersion = 1;
+
+	/** Maximum accepted world-name length in UTF-8 bytes. */
+	inline constexpr int32 MaxWorldNameBytes = 256;
+
+	/** Maximum accepted quick-slot entries in a save file. */
+	inline constexpr int32 MaxSavedQuickSlots = 64;
+
+	/** Absolute path of `World.dat` inside a world directory. */
+	LAMPLIGHTER_API FString GetWorldSaveFilePath(const FString& WorldDirectory);
+
+	/** True when `World.dat` exists in the directory. */
+	LAMPLIGHTER_API bool HasWorldSave(const FString& WorldDirectory);
+
+	/** Encode and atomically write the world state. Returns false and fills OutError on failure. */
+	LAMPLIGHTER_API bool SaveWorldState(
+		const FString& WorldDirectory,
+		const FWorldSaveData& Data,
+		FString& OutError);
+
+	/**
+	 * Read and validate a world state. Returns false when the file is absent, truncated, has a
+	 * bad magic/version, or carries out-of-range values; OutData is untouched in that case.
+	 */
+	LAMPLIGHTER_API bool LoadWorldState(
+		const FString& WorldDirectory,
+		FWorldSaveData& OutData,
+		FString& OutError);
+
+	/** Read only the identity fields needed by the title screen. */
+	LAMPLIGHTER_API bool ReadWorldSummary(
+		const FString& WorldDirectory,
+		FString& OutWorldName,
+		int32& OutSeed);
+
+	/**
+	 * Most recently written world directory under Saved/SaveGames, or an empty string.
+	 * Directories without a world save or any legacy chunk/entity file are ignored.
+	 * An explicit SaveRoot is used by tests; gameplay passes the default root.
+	 */
+	LAMPLIGHTER_API FString FindLatestWorldDirectory(const FString& SaveRoot = FString());
+
+	/** Root directory that holds every world folder. */
+	LAMPLIGHTER_API FString GetSaveRootDirectory();
+}

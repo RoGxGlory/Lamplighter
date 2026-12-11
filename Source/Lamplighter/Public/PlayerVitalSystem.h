@@ -205,6 +205,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
 	void Respawn(const FVector& SpawnLocation);
 
+	/**
+	 * Restore a saved vitals snapshot without firing the death or respawn pipeline.
+	 *
+	 * Used by world loading. The health is clamped to [1, MaxHealth] so a save written in the
+	 * same frame as a death cannot trap the player in an instant-death loop. XP is restored as
+	 * authored rather than recomputed from the level curve, because the save is the source of
+	 * truth for progression.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Save")
+	void RestoreSaveState(
+		float InHealth,
+		float InStamina,
+		float InArmor,
+		int32 InCurrentXP,
+		int32 InLevel,
+		int32 InXPToNextLevel);
+
 	/** Returns health as a normalized value [0.0 - 1.0] for UI */
 	UFUNCTION(BlueprintPure, Category = "Vitals|Health")
 	float GetHealthPercent() const { return MaxHealth > 0.0f ? CurrentHealth / MaxHealth : 0.0f; }

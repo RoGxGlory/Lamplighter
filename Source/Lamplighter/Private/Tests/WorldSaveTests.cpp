@@ -1,0 +1,195 @@
+#include "CoreMinimal.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "World/WorldSaveSystem.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	FString MakeAutomationSaveDirectory(const TCHAR* Name)
+	{
+		return FPaths::Combine(
+			FPaths::ProjectSavedDir(),
+			TEXT("SaveGames"),
+			TEXT("Automation"),
+			FString::Printf(TEXT("%s_%s"), Name, *FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+	}
+
+	FWorldSaveData MakeSampleSaveData()
+	{
+		FWorldSaveData Data;
+		Data.WorldName = TEXT("La maison de verre");
+		Data.WorldSeed = 424242;
+		Data.bHasPlayerState = true;
+		Data.PlayerLocation = FVector(1234.5, -987.25, 640.0);
+		Data.PlayerRotation = FRotator(12.5, 91.0, 0.0);
+		Data.Health = 14.5f;
+		Data.Stamina = 33.25f;
+		Data.Armor = 5.0f;
+		Data.CurrentXP = 12;
+		Data.Level = 3;
+		Data.XPToNextLevel = 16;
+		Data.ToolTier = 3;
+		Data.TimeOfDay = 0.75f;
+		Data.DayCount = 4;
+		Data.CurrentWeather = 2;
+		Data.TargetWeather = 3;
+		Data.WeatherTransitionAlpha = 0.5f;
+		Data.WeatherTimeRemaining = 42.5f;
+
+		for (int32 Index = 0; Index < 9; ++Index)
+		{
+			FSavedQuickSlot Slot;
+			Slot.BlockID = static_cast<uint8>(Index + 1);
+			Slot.ItemCount = (Index + 1) * 3;
+			Slot.MaxStackSize = 64;
+			Data.QuickSlots.Add(Slot);
+		}
+		return Data;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FWorldSaveRoundTripTest,
+	"Lamplighter.Save.WorldStateRoundTrip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = MakeAutomationSaveDirectory(TEXT("RoundTrip"));
+	const FWorldSaveData Expected = MakeSampleSaveData();
+
+	FString Error;
+	TestTrue(TEXT("World state saves"), LamplighterSave::SaveWorldState(Directory, Expected, Error));
+	TestTrue(TEXT("World.dat exists"), LamplighterSave::HasWorldSave(Directory));
+
+	FWorldSaveData Loaded;
+	TestTrue(TEXT("World state loads"), LamplighterSave::LoadWorldState(Directory, Loaded, Error));
+
+	TestEqual(TEXT("World name"), Loaded.WorldName, Expected.WorldName);
+	TestEqual(TEXT("World seed"), Loaded.WorldSeed, Expected.WorldSeed);
+	TestTrue(TEXT("Player flag"), Loaded.bHasPlayerState);
+	TestTrue(TEXT("Player location X"), FMath::IsNearlyEqual(Loaded.PlayerLocation.X, Expected.PlayerLocation.X, 0.01));
+	TestTrue(TEXT("Player location Y"), FMath::IsNearlyEqual(Loaded.PlayerLocation.Y, Expected.PlayerLocation.Y, 0.01));
+	TestTrue(TEXT("Player location Z"), FMath::IsNearlyEqual(Loaded.PlayerLocation.Z, Expected.PlayerLocation.Z, 0.01));
+	TestTrue(TEXT("Player yaw"), FMath::IsNearlyEqual(Loaded.PlayerRotation.Yaw, Expected.PlayerRotation.Yaw, 0.01));
+	TestTrue(TEXT("Health"), FMath::IsNearlyEqual(Loaded.Health, Expected.Health, 0.001f));
+	TestTrue(TEXT("Stamina"), FMath::IsNearlyEqual(Loaded.Stamina, Expected.Stamina, 0.001f));
+	TestTrue(TEXT("Armor"), FMath::IsNearlyEqual(Loaded.Armor, Expected.Armor, 0.001f));
+	TestEqual(TEXT("XP"), Loaded.CurrentXP, Expected.CurrentXP);
+	TestEqual(TEXT("Level"), Loaded.Level, Expected.Level);
+	TestEqual(TEXT("XP to next"), Loaded.XPToNextLevel, Expected.XPToNextLevel);
+	TestEqual(TEXT("Tool tier"), static_cast<int32>(Loaded.ToolTier), static_cast<int32>(Expected.ToolTier));
+	TestTrue(TEXT("Time of day"), FMath::IsNearlyEqual(Loaded.TimeOfDay, Expected.TimeOfDay, 0.001f));
+	TestEqual(TEXT("Day count"), Loaded.DayCount, Expected.DayCount);
+	TestEqual(TEXT("Current weather"), Loaded.CurrentWeather, Expected.CurrentWeather);
+	TestEqual(TEXT("Target weather"), Loaded.TargetWeather, Expected.TargetWeather);
+	TestTrue(TEXT("Weather alpha"), FMath::IsNearlyEqual(Loaded.WeatherTransitionAlpha, Expected.WeatherTransitionAlpha, 0.001f));
+	TestTrue(TEXT("Weather remaining"), FMath::IsNearlyEqual(Loaded.WeatherTimeRemaining, Expected.WeatherTimeRemaining, 0.001f));
+	TestEqual(TEXT("Quick-slot count"), Loaded.QuickSlots.Num(), Expected.QuickSlots.Num());
+	if (Loaded.QuickSlots.Num() == Expected.QuickSlots.Num())
+	{
+		for (int32 Index = 0; Index < Expected.QuickSlots.Num(); ++Index)
+		{
+			TestEqual(
+				FString::Printf(TEXT("Slot %d block id"), Index),
+				static_cast<int32>(Loaded.QuickSlots[Index].BlockID),
+				static_cast<int32>(Expected.QuickSlots[Index].BlockID));
+			TestEqual(
+				FString::Printf(TEXT("Slot %d count"), Index),
+				Loaded.QuickSlots[Index].ItemCount,
+				Expected.QuickSlots[Index].ItemCount);
+		}
+	}
+
+	FString SummaryName;
+	int32 SummarySeed = 0;
+	TestTrue(TEXT("Summary reads"), LamplighterSave::ReadWorldSummary(Directory, SummaryName, SummarySeed));
+	TestEqual(TEXT("Summary name"), SummaryName, Expected.WorldName);
+	TestEqual(TEXT("Summary seed"), SummarySeed, Expected.WorldSeed);
+
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FWorldSaveCorruptionTest,
+	"Lamplighter.Save.CorruptFileFallsBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWorldSaveCorruptionTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = MakeAutomationSaveDirectory(TEXT("Corrupt"));
+	IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
+	PlatformFile.CreateDirectoryTree(*Directory);
+
+	const FString FilePath = LamplighterSave::GetWorldSaveFilePath(Directory);
+	TArray<uint8> Garbage;
+	Garbage.Append({ 0x01, 0x02, 0x03, 0x04, 0x05 });
+	TestTrue(TEXT("Garbage file writes"), FFileHelper::SaveArrayToFile(Garbage, *FilePath));
+	TestTrue(TEXT("Garbage file is reported as present"), LamplighterSave::HasWorldSave(Directory));
+
+	FWorldSaveData Loaded;
+	Loaded.WorldName = TEXT("Sentinel");
+	Loaded.WorldSeed = 999;
+	FString Error;
+	TestFalse(TEXT("Corrupted save is rejected"), LamplighterSave::LoadWorldState(Directory, Loaded, Error));
+	TestEqual(TEXT("Rejected load leaves the output untouched"), Loaded.WorldName, FString(TEXT("Sentinel")));
+	TestFalse(TEXT("Error explains the failure"), Error.IsEmpty());
+
+	// A valid save replaces the corrupt one atomically and becomes readable again.
+	const FWorldSaveData Expected = MakeSampleSaveData();
+	TestTrue(TEXT("Valid save overwrites corruption"), LamplighterSave::SaveWorldState(Directory, Expected, Error));
+	TestTrue(TEXT("Replacement save loads"), LamplighterSave::LoadWorldState(Directory, Loaded, Error));
+	TestEqual(TEXT("Replacement seed"), Loaded.WorldSeed, Expected.WorldSeed);
+
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FWorldSaveLatestDirectoryTest,
+	"Lamplighter.Save.LatestWorldSelection",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWorldSaveLatestDirectoryTest::RunTest(const FString& Parameters)
+{
+	const FString Root = MakeAutomationSaveDirectory(TEXT("Root"));
+	FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Root);
+
+	const FString Older = FPaths::Combine(Root, TEXT("World_101"));
+	const FString Newer = FPaths::Combine(Root, TEXT("World_202"));
+
+	FWorldSaveData OlderData = MakeSampleSaveData();
+	OlderData.WorldName = TEXT("Ancien monde");
+	OlderData.WorldSeed = 101;
+	OlderData.QuickSlots.Empty();
+
+	FWorldSaveData NewerData = MakeSampleSaveData();
+	NewerData.WorldName = TEXT("Nouveau monde");
+	NewerData.WorldSeed = 202;
+
+	FString Error;
+	TestTrue(TEXT("Older save writes"), LamplighterSave::SaveWorldState(Older, OlderData, Error));
+	TestTrue(TEXT("Newer save writes"), LamplighterSave::SaveWorldState(Newer, NewerData, Error));
+
+	// The test cannot sleep; force a distinct timestamp deterministically.
+	const FDateTime OlderTime(2020, 1, 1);
+	const FDateTime NewerTime(2021, 1, 1);
+	IFileManager::Get().SetTimeStamp(*LamplighterSave::GetWorldSaveFilePath(Older), OlderTime);
+	IFileManager::Get().SetTimeStamp(*LamplighterSave::GetWorldSaveFilePath(Newer), NewerTime);
+
+	TestEqual(
+		TEXT("Newest world is selected"),
+		LamplighterSave::FindLatestWorldDirectory(Root),
+		Newer);
+
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

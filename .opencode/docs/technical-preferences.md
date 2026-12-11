@@ -21,14 +21,20 @@ Always use these paths; never guess or re-scan unless they fail.
 
 - **Version:** Unreal Engine 5.8
 - **Installed build:** 5.8.2 (CL 56702186)
-- **Install root:** `D:\Developpement\UE_5.8`
-- **Binaries (Win64):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64`
-- **Editor (GUI):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
-- **Editor (CLI/headless):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
-- **Unreal Build Tool:** `D:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
-- **Build script:** `D:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
-- **Engine source:** `D:\Developpement\UE_5.8\Engine\Source`
-- **Build version file:** `D:\Developpement\UE_5.8\Engine\Build\Build.version`
+- **Install root:** `F:\Developpement\UE_5.8`
+- **Binaries (Win64):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64`
+- **Editor (GUI):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
+- **Editor (CLI/headless):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
+- **Unreal Build Tool:** `F:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
+- **Build script:** `F:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
+- **Engine source:** `F:\Developpement\UE_5.8\Engine\Source`
+- **Build version file:** `F:\Developpement\UE_5.8\Engine\Build\Build.version`
+
+> **Re-verified 2026-12-09.** This section had been edited to `D:\Developpement\UE_5.8`,
+> which does not exist on this machine. Confirmed by `Engine\Build\Build.version`
+> (`5.8.2`, CL `56702186`) and by `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`,
+> which lists `F:\Developpement\UE_5.8` (AppVersion `5.8.2-56702186`). Also installed:
+> `F:\Developpement\UE_5.9` (`5.9.0`, CL `60351404`) — do not build this project with it.
 
 ### How to (re)locate the engine if these paths ever fail
 

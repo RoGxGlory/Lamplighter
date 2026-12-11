@@ -1,0 +1,136 @@
+#include "CoreMinimal.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "CraftingSmeltingSystem.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCraftingRegistryTest,
+	"Lamplighter.Crafting.RecipeAndFuelTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCraftingRegistryTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Coal ore burns for 80 s"), UCraftingSmeltingSystem::GetFuelBurnDuration(27), 80.0f);
+	TestEqual(TEXT("Wood log burns for 15 s"), UCraftingSmeltingSystem::GetFuelBurnDuration(5), 15.0f);
+	TestEqual(TEXT("Wood planks burn for 10 s"), UCraftingSmeltingSystem::GetFuelBurnDuration(6), 10.0f);
+	TestEqual(TEXT("Furnace block is not fuel"), UCraftingSmeltingSystem::GetFuelBurnDuration(16), 0.0f);
+
+	TestEqual(TEXT("Iron ore -> iron block proxy"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(7)), 8);
+	TestEqual(TEXT("Gold ore -> gold block proxy"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(9)), 10);
+	TestEqual(TEXT("Sand -> glass"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(18)), 21);
+	TestEqual(TEXT("Cobblestone -> stone"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(3)), 4);
+	TestEqual(TEXT("Wood log -> coal proxy"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(5)), 27);
+	TestEqual(TEXT("Furnace is not smeltable"), static_cast<int32>(UCraftingSmeltingSystem::GetSmeltResult(16)), 0);
+
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	TestFalse(TEXT("Furnace input rejects a non-smeltable block"), System->LoadFurnaceInput(16, 1));
+	TestFalse(TEXT("Furnace fuel rejects a non-fuel block"), System->LoadFurnaceFuel(16, 1));
+	TestTrue(TEXT("Furnace accepts iron ore"), System->LoadFurnaceInput(7, 2));
+	TestFalse(TEXT("Furnace rejects a second input type"), System->LoadFurnaceInput(9, 1));
+	TestTrue(TEXT("Furnace accepts coal ore"), System->LoadFurnaceFuel(27, 1));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FFurnaceTimeGateTest,
+	"Lamplighter.Crafting.FurnaceTimeGate",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFurnaceTimeGateTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	System->LoadFurnaceInput(7, 2);
+	System->LoadFurnaceFuel(27, 1);
+
+	// 7.9 s is not enough: no output and the input is untouched.
+	System->TickFurnace(7.9f);
+	TestEqual(TEXT("No output before the cook time"), System->FurnaceOutputCount, 0);
+	TestEqual(TEXT("Input untouched before the cook time"), System->FurnaceInputCount, 2);
+	TestTrue(TEXT("Burn timer is advancing"), System->FurnaceBurnTimeRemaining < 80.0f);
+
+	// Crossing 8 s produces exactly one item and carries the burn remainder.
+	System->TickFurnace(0.2f);
+	TestEqual(TEXT("One item produced"), System->FurnaceOutputCount, 1);
+	TestEqual(TEXT("Output is iron block"), static_cast<int32>(System->FurnaceOutputBlockID), 8);
+	TestEqual(TEXT("Input decremented"), System->FurnaceInputCount, 1);
+	TestTrue(TEXT("Burn remainder carried"), FMath::IsNearlyEqual(System->FurnaceBurnTimeRemaining, 71.9f, 0.05f));
+
+	// A second 8 s window produces the second item, still on the same fuel unit.
+	System->TickFurnace(8.0f);
+	TestEqual(TEXT("Second item produced"), System->FurnaceOutputCount, 2);
+	TestEqual(TEXT("Input empty"), System->FurnaceInputCount, 0);
+
+	uint8 TakenID = 0;
+	int32 TakenCount = 0;
+	TestTrue(TEXT("Output can be taken"), System->TakeFurnaceOutput(TakenID, TakenCount));
+	TestEqual(TEXT("Taken output id"), static_cast<int32>(TakenID), 8);
+	TestEqual(TEXT("Taken output count"), TakenCount, 2);
+	TestEqual(TEXT("Output slot cleared"), System->FurnaceOutputCount, 0);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FFurnaceOutputPauseTest,
+	"Lamplighter.Crafting.FurnacePausesWhenOutputFull",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFurnaceOutputPauseTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	System->LoadFurnaceInput(18, 2); // Sand -> Glass
+	System->LoadFurnaceFuel(6, 1);   // One plank: 10 s
+
+	// Fill the output slot to its limit, then verify cooking is paused and no fuel is spent.
+	System->FurnaceOutputBlockID = 21;
+	System->FurnaceOutputCount = UCraftingSmeltingSystem::FurnaceMaxStackSize;
+
+	System->TickFurnace(30.0f);
+	TestEqual(TEXT("Input untouched while output is full"), System->FurnaceInputCount, 2);
+	TestEqual(TEXT("Fuel untouched while output is full"), System->FurnaceFuelCount, 1);
+
+	// Emptying the slot lets the furnace resume with the same fuel unit.
+	uint8 TakenID = 0;
+	int32 TakenCount = 0;
+	System->TakeFurnaceOutput(TakenID, TakenCount);
+	System->TickFurnace(8.0f);
+	TestEqual(TEXT("Smelting resumes after the slot is emptied"), System->FurnaceInputCount, 1);
+	TestEqual(TEXT("Glass produced"), static_cast<int32>(System->FurnaceOutputBlockID), 21);
+	TestEqual(TEXT("Fuel was consumed on resume"), System->FurnaceFuelCount, 0);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FFurnaceCarryOverTest,
+	"Lamplighter.Crafting.FurnaceCarriesPartialBurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFurnaceCarryOverTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	System->LoadFurnaceInput(3, 3); // Cobblestone -> Stone
+	System->LoadFurnaceFuel(5, 1);  // One log: 15 s = 1 item + 7 s carry-over
+
+	System->TickFurnace(8.0f);
+	TestEqual(TEXT("First item produced"), System->FurnaceInputCount, 2);
+	TestTrue(TEXT("Seven seconds of burn remain"), FMath::IsNearlyEqual(System->FurnaceBurnTimeRemaining, 7.0f, 0.05f));
+
+	// 7 s advances 7/8 of the next item and exhausts the log without producing anything.
+	System->TickFurnace(7.0f);
+	TestEqual(TEXT("No item without a full cook"), System->FurnaceInputCount, 2);
+	TestTrue(TEXT("Progress carried across the fuel boundary"), System->FurnaceSmeltProgress > 0.8f);
+
+	// A second log restarts the timer and completes the in-flight item.
+	System->LoadFurnaceFuel(5, 1);
+	System->TickFurnace(1.1f);
+	TestEqual(TEXT("Second item produced after refuelling"), System->FurnaceInputCount, 1);
+	TestEqual(TEXT("Output has two stone"), System->FurnaceOutputCount, 2);
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

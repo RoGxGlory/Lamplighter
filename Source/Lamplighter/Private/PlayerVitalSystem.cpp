@@ -447,6 +447,59 @@ void UPlayerVitalSystem::Respawn(const FVector& SpawnLocation)
 		*SpawnLocation.ToString(), XPLost, Level);
 }
 
+void UPlayerVitalSystem::RestoreSaveState(
+	const float InHealth,
+	const float InStamina,
+	const float InArmor,
+	const int32 InCurrentXP,
+	const int32 InLevel,
+	const int32 InXPToNextLevel)
+{
+	bIsAlive = true;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RespawnTimerHandle);
+	}
+
+	SetArmor(InArmor);
+
+	if (bGASInitialized && AttributeSet)
+	{
+		AttributeSet->SetHealth(FMath::Clamp(InHealth, 1.0f, AttributeSet->GetMaxHealth()));
+		AttributeSet->SetStamina(FMath::Clamp(InStamina, 0.0f, AttributeSet->GetMaxStamina()));
+		CurrentHealth = AttributeSet->GetHealth();
+		CurrentStamina = AttributeSet->GetStamina();
+		MaxHealth = AttributeSet->GetMaxHealth();
+		MaxStamina = AttributeSet->GetMaxStamina();
+	}
+	else
+	{
+		CurrentHealth = FMath::Clamp(InHealth, 1.0f, MaxHealth);
+		CurrentStamina = FMath::Clamp(InStamina, 0.0f, MaxStamina);
+	}
+
+	CurrentXP = FMath::Max(0, InCurrentXP);
+	Level = FMath::Max(0, InLevel);
+	XPToNextLevel = InXPToNextLevel > 0 ? InXPToNextLevel : CalculateXPForLevel(Level);
+	RecalculateXPProgress();
+
+	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
+	{
+		if (UCharacterMovementComponent* MoveComp = Character->GetCharacterMovement())
+		{
+			MoveComp->SetMovementMode(MOVE_Walking);
+		}
+	}
+
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth, 0.0f);
+	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina);
+	OnXPChanged.Broadcast(CurrentXP, XPToNextLevel, Level);
+
+	UE_LOG(LogTemp, Log,
+		TEXT("PlayerVitals: Restored save state (HP %.1f/%.1f, stamina %.1f, armor %.1f, level %d, XP %d/%d)."),
+		CurrentHealth, MaxHealth, CurrentStamina, GetArmorValue(), Level, CurrentXP, XPToNextLevel);
+}
+
 void UPlayerVitalSystem::HandleDeath()
 {
 	bIsAlive = false;

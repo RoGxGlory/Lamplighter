@@ -13,6 +13,7 @@
 #include "DayNightCycleSystem.h"
 #include "MobSpawnerSystem.h"
 #include "World/ChunkSimulationDomains.h"
+#include "World/WorldSaveSystem.h"
 #include "WorldGenerator.generated.h"
 
 class AChunkActor;
@@ -117,6 +118,10 @@ public:
 	/** Procedural generation seed */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Settings")
 	int32 WorldSeed = 1337;
+
+	/** Player-facing world name, written to the save and shown by the title screen. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Generation|Settings")
+	FString WorldName = TEXT("Maison de verre");
 
 	/**
 	 * Render distance in chunks (radius around the player). Runtime-adjustable through
@@ -870,6 +875,11 @@ private:
 
 	FString WorldSavePath;
 
+	/** State read from World.dat at BeginPlay, applied to the player on the first valid tick. */
+	FWorldSaveData LoadedSaveData;
+	bool bHasLoadedSaveData = false;
+	bool bPendingPlayerRestore = false;
+
 	void InitializeBlockCache();
 
 	/** Read the persisted render distance from GameUserSettings.ini, falling back to the current value. */
@@ -1109,6 +1119,15 @@ private:
 	FString GetChunkSaveFilePath(const FChunkCoord& Coord) const;
 	void SaveChunkDelta(AChunkActor* Chunk);
 	bool LoadChunkDelta(AChunkActor* Chunk);
+
+	/** Read World.dat into LoadedSaveData; world-level state is applied immediately. */
+	bool LoadWorldState();
+
+	/** Gather the live player/time/inventory state and write World.dat. */
+	bool SaveWorldState();
+
+	/** Apply the deferred player half of a loaded save once the pawn and vitals exist. */
+	void ApplyLoadedPlayerState();
 
 	// Backward-compatibility mirror for active mining tasks
 	UPROPERTY(Transient)

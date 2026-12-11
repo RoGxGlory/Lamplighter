@@ -1,7 +1,7 @@
 # LAMPLIGHTER Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 **Owners:** Producer (plan), Technical Director (technical gates), Creative Director (phase intent)
 **Canonical technical backlog:** `Docs/architecture/minecraft-gap-register.md`
 **Work items:** `production/BACKLOG.md`
@@ -18,29 +18,31 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 |---|---|
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
-| Build | `LamplighterEditor` builds on UE 5.8.2 at `D:\Developpement\UE_5.8` |
-| Automation | **52/52 Success** (2026-12-09) |
-| Working tree | Clean after the docs sync and the day/night start fix (2026-12-09) |
-| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn) |
+| Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
+| Automation | **62/62 Success** (2026-12-12) |
+| Working tree | Uncommitted validation pass (SAVE-01, furnace, ENT-03, Angel fixes, docs) |
+| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
-| Biggest gameplay blocker | Angel ecology (nests, convergence, runtime validation) and POI population |
+| Biggest gameplay blocker | Angel nests/convergence and POI population (POI-02/SPWN-02) |
 
 What is already playable:
 
-- voxel terrain, mining/placement, crack overlay, crafting/smelting, quick slots, day/night,
-  weather, UI menu/pause/settings/loading;
+- voxel terrain, mining/placement, crack overlay, crafting/smelting (slot-based furnace), quick
+  slots, day/night, weather, UI menu/pause/settings/loading;
 - four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
 - GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn;
-- entity records, chunk simulation domains, Celestial Vault sky;
-- 51 automation tests and a deterministic simulation foundation in shadow mode.
+- entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
+- world save v2: player transform/vitals, time/weather, quick slots, chunks and records, with
+  Continue and corruption fallback;
+- 62 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
-- Angels have no nests/convergence and their stalk/breach loop has not been PIE-validated;
+- Angels have validated stalk/breach behavior but no authored nests or convergence;
 - POIs are authored/planned but not indexed/populated;
 - light/power infrastructure and cameras are not implemented;
 - items are still block proxies, so loot/crafting depth is limited;
-- save/load covers chunks and entity records, not inventories/POIs/effects;
+- save/load does not yet carry POI instance state or active effects;
 - performance at large render distances and 192-block height is unproven.
 
 ---
@@ -78,11 +80,11 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 52 automation tests green; deterministic simulation foundation in shadow mode.
+- [x] 62 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
-Known debt accepted into M1: Blueprint CDO stat drift, `LogTemp` usage, no CI, no automated PIE
-runner.
+Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
+CI are resolved (CONTENT-01, QA-03).
 
 ### M1 — Playable Horror Slice (Target end Q1 2027, medium confidence)
 
@@ -91,22 +93,26 @@ Goal: a 15-minute loop that a new player can complete without developer interven
 Scope:
 
 1. **Angel runtime loop**
-   - PIE-verify stalk, observation latch, contact kill, breach, and invulnerability.
-   - First Angel nest at an authored POI; dormancy/activation through entity records.
-   - Basic convergence behavior at night.
+   - [x] PIE-verify stalk, observation latch, contact kill, breach, and invulnerability
+     (2026-12-12 evidence).
+   - [ ] First Angel nest at an authored POI; dormancy/activation through entity records.
+   - [ ] Basic convergence behavior at night.
 2. **First POI**
-   - Section-local POI index and deterministic placement for one authored POI type.
-   - Loot/evidence props and a functional Angel nest.
-   - POI persisted and restored across save/load.
+   - [x] Authoring brief for one POI type (`design/levels/poi-01-abandoned-chapel.md`).
+   - [ ] Section-local POI index and deterministic placement for one authored POI type.
+   - [ ] Loot/evidence props and a functional Angel nest.
+   - [ ] POI persisted and restored across save/load.
 3. **Light and power v1**
-   - Torch/fuel budget, first generator, first powered light.
-   - Darkness still gates Angel movement; powered light is a real resource sink.
+   - [ ] Torch/fuel budget, first generator, first powered light.
+   - [ ] Darkness still gates Angel movement; powered light is a real resource sink.
 4. **Combat feedback**
-   - Hit VFX/SFX, damage vignette, death screen, respawn feedback.
-   - Damage types v1 (melee, projectile, explosion, fire, fall) and one death pipeline.
+   - [ ] Hit VFX/SFX, damage vignette, death screen, respawn feedback.
+   - [ ] Damage types v1 (melee, projectile, explosion, fire, fall) and one death pipeline.
 5. **Save/load v2**
-   - World, chunks, entity records, player position/vitals, POI state.
-   - Continue button loads the saved state; corruption fallback.
+   - [x] World, chunks, entity records, player position/vitals, time/weather, quick slots
+     (2026-12-12, ADR-0026).
+   - [ ] POI state (blocked on POI-02); active effects remain COMBAT-04.
+   - [x] Continue button loads the saved state; corruption fallback.
 6. **Performance gate**
    - 60 FPS target on the reference machine; gameplay systems under 4 ms.
    - No new synchronous generation/remesh spikes in the 15-minute route.

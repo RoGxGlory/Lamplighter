@@ -20,6 +20,7 @@
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
 #include "UI/LamplighterUIStyle.h"
+#include "World/WorldSaveSystem.h"
 
 #define LOCTEXT_NAMESPACE "LamplighterUI"
 
@@ -294,24 +295,31 @@ void UMainMenuWidget::HandleNewWorldClicked()
 
 void UMainMenuWidget::HandleContinueClicked()
 {
-	// Find the first saved world and travel to it.
-	const FString SaveDir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
-	TArray<FString> WorldDirs;
-	IFileManager::Get().FindFiles(WorldDirs, *(SaveDir / TEXT("World_*")), true, true);
-
-	if (WorldDirs.Num() == 0)
+	// Resume the most recently written world. The save carries the authored name; legacy
+	// directories without World.dat fall back to the seed encoded in the folder name.
+	const FString WorldDirectory = LamplighterSave::FindLatestWorldDirectory();
+	if (WorldDirectory.IsEmpty())
 	{
 		return;
 	}
 
-	// Extract seed from "World_<seed>".
-	const FString DirName = WorldDirs[0];
-	const FString SeedStr = DirName.Replace(TEXT("World_"), TEXT(""));
-	const int32 Seed = FCString::Atoi(*SeedStr);
-
 	FWorldDescriptor Descriptor;
-	Descriptor.WorldName = FString::Printf(TEXT("Monde %d"), Seed);
-	Descriptor.Seed = Seed != 0 ? Seed : 1337;
+	FString SavedName;
+	int32 SavedSeed = 0;
+	if (LamplighterSave::ReadWorldSummary(WorldDirectory, SavedName, SavedSeed))
+	{
+		Descriptor.WorldName = SavedName.IsEmpty() ? TEXT("Monde sans nom") : SavedName;
+		Descriptor.Seed = SavedSeed;
+	}
+	else
+	{
+		const FString DirName = FPaths::GetCleanFilename(WorldDirectory);
+		const FString SeedStr = DirName.Replace(TEXT("World_"), TEXT(""));
+		const int32 Seed = FCString::Atoi(*SeedStr);
+		Descriptor.WorldName = FString::Printf(TEXT("Monde %d"), Seed);
+		Descriptor.Seed = Seed != 0 ? Seed : 1337;
+	}
+
 	Descriptor.DreadPreset = TEXT("Standard");
 
 	OnNewWorldRequested.Broadcast(Descriptor);
@@ -393,10 +401,7 @@ void UMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 bool UMainMenuWidget::HasSavedWorlds() const
 {
-	const FString SaveDir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
-	TArray<FString> WorldDirs;
-	IFileManager::Get().FindFiles(WorldDirs, *(SaveDir / TEXT("World_*")), true, true);
-	return WorldDirs.Num() > 0;
+	return !LamplighterSave::FindLatestWorldDirectory().IsEmpty();
 }
 
 void UMainMenuWidget::HandleBackClicked()

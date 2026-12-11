@@ -120,6 +120,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|QuickSlots")
 	static TArray<FQuickSlotData> GetAllQuickSlots();
 
+	/** Empties all 9 quick slots. Used when a new world starts or a save has no inventory. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|QuickSlots")
+	static void ClearAllQuickSlots();
+
 	/**
 	 * Drops 1 item from the player's inventory.
 	 * If not in an inventory panel: drops 1 from the currently highlighted quickslot (launched ~2.5 blocks forward).

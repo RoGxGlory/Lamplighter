@@ -146,9 +146,18 @@ void UWeepingAngelComponent::EnsureWorldReferences()
 	if (!WorldGenerator.IsValid() && OwnerMob->WorldGenerator.IsValid())
 	{
 		WorldGenerator = OwnerMob->WorldGenerator;
-		if (WorldGenerator.IsValid())
+	}
+
+	if (WorldGenerator.IsValid())
+	{
+		CachedBlockScale = FMath::Max(WorldGenerator->BlockScale, 1.0f);
+
+		// DayNight can legitimately be unresolved on the first pass (the component may begin
+		// playing before the mob has received its world generator). Re-resolve it every pass
+		// while it is missing; otherwise IsInDarkness() would stay false forever and the Angel
+		// would never leave Statue at night.
+		if (!DayNight.IsValid())
 		{
-			CachedBlockScale = FMath::Max(WorldGenerator->BlockScale, 1.0f);
 			DayNight = WorldGenerator->FindComponentByClass<UDayNightCycleSystem>();
 		}
 	}
@@ -459,13 +468,21 @@ bool UWeepingAngelComponent::HasLineOfSightTo(const FVector& Target) const
 		+ FVector(0.0f, 0.0f, OwnerMob->GetSimpleCollisionHalfHeight() * 0.5f);
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AngelSight), true, OwnerMob.Get());
+
+	// The trace ends inside the player capsule. Ignore the player so the endpoint itself is not
+	// reported as a blocker; any other blocking hit before the target means the Angel cannot see.
+	if (APawn* Player = GetPlayerPawn())
+	{
+		Params.AddIgnoredActor(Player);
+	}
+
 	const bool bHit = OwnerMob->GetWorld()->LineTraceSingleByChannel(
 		Hit,
 		Start,
 		Target,
 		ECC_Visibility,
 		Params);
-	return !bHit || Hit.GetActor() != OwnerMob.Get();
+	return !bHit;
 }
 
 bool UWeepingAngelComponent::TryBreach(const float DeltaTime)

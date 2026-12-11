@@ -1,7 +1,7 @@
 # LAMPLIGHTER Kanban
 
 **Status:** Active
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 **Board owner:** Producer
 **Work source:** `production/BACKLOG.md`
 **Milestones:** `production/ROADMAP.md`
@@ -35,7 +35,7 @@
 ### Definition of Done
 
 - Code builds (`LamplighterEditor`).
-- Full automation suite green (currently **52/52**).
+- Full automation suite green (currently **62/62**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
 - No P0/P1 regression.
@@ -149,16 +149,22 @@ The full-scope alternative is **~Q3 2029**. This is a product decision, not a sc
 
 | Backlog | Ready | In Progress | Verify | Done |
 |---|---|---|---|---|
-| **POI-01** — first POI + Angel nest brief · S · 0.5 d · blocked by AI-01 | **CONTENT-01** — clean `BP_Mob_*` CDO stats · S · 0.5 d | **AI-01** — Angel PIE validation: stalk, latch, contact, breach, dormancy · M · 3.5 d | — | **ARCH-01/02/03** — paths, ADR index, roadmap/backlog · Done 2026-12-09 |
-| | **QA-03** — CI: build + automation suite · M · 3.5 d (pulled forward from `Later`) | | | **QA-01** — full suite **52/52** · Done 2026-12-09 |
+| — | — | — | — | **AI-01** — Angel PIE validation: stalk, latch, contact, breach, dormancy · Done 2026-12-12 (evidence: `production/evidence/ai-01-angel-pie-2026-12-12.md`) |
+| | | | | **CONTENT-01** — clean `BP_Mob_*` CDO stats · Done 2026-12-12 (`PostCDOCompiled` guard + folder compile; Skeleton MobType corrected) |
+| | | | | **POI-01** — first POI + Angel nest brief · Done 2026-12-12 (`design/levels/poi-01-abandoned-chapel.md`) |
+| | | | | **QA-03** — CI: build + automation suite · Done (`.github/workflows/build-ue.yml`) |
+| | | | | **QA-01** — full suite **62/62** · Done 2026-12-12 |
+| | | | | **ARCH-01/02/03** — paths, ADR index, roadmap/backlog · Done 2026-12-09 |
 | | | | | **REL-01** — historical release banners · Done 2026-12-09 |
 | | | | | **SKY-02** — new worlds start at noon · Done 2026-12-09 |
+| | | | | **SAVE-01a/b** — world/player/time/weather/quick slots, atomic `World.dat`, corruption fallback, Continue · Done 2026-12-12 (POI state waits on POI-02) |
+| | | | | **ENT-03** — section/chunk spatial index for records · Done 2026-12-12 (pulled forward from S02) |
+| | | | | **CRAFT furnace v1** — Input/Fuel/Output slots, 8 s cook, carry-over burn, output-full pause · Done 2026-12-12 (grid/items/per-furnace state remain M2) |
 
-**Next action:** finish `AI-01` evidence, then start `CONTENT-01` and write `POI-01`; `QA-03` runs
-in parallel as the infrastructure track.
+**Next action:** start S02 with `POI-02` (section-local POI index) and `SPWN-02` (nest tickets),
+then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline card.
 
-**S01 exit:** at least `AI-01`, `CONTENT-01`, `POI-01`, `QA-03` Done; if `AI-01` slips, `POI-01`
-moves to S02 and `CONTENT-01`/`QA-03` keep the sprint useful.
+**S01 exit:** met — `AI-01`, `CONTENT-01`, `POI-01`, `QA-03` Done; suite green at 62/62.
 
 ---
 
@@ -326,9 +332,15 @@ M5 gate: **~2029-08**. Goal: beta, certification, launch.
 
 M0 and the current sprint, so the board does not re-open them:
 
-- ARCH-01/02/03 — paths to `D:`, ADR index 0001–0025, roadmap and backlog.
-- QA-01 — full suite **52/52** (2026-12-09).
+- ARCH-01/02/03 — paths to `F:`, ADR index 0001–0026, roadmap and backlog.
+- QA-01 — full suite **62/62** (2026-12-12).
 - QA-02 — PIE combat/spawn/movement/grounding/respawn smoke.
+- AI-01 — Angel stalk/latch/contact/breach/dormancy PIE evidence (2026-12-12).
+- CONTENT-01 — `BP_Mob_*` CDOs re-synced and saved (2026-12-12).
+- POI-01 — abandoned-chapel brief (2026-12-12).
+- SAVE-01a/b — world/player/time/weather/quick slots, atomic `World.dat`, Continue (2026-12-12).
+- ENT-03 — record chunk spatial index (2026-12-12).
+- CRAFT furnace v1 — slots, 8 s cook, carry-over burn, output pause (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.

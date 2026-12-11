@@ -103,4 +103,71 @@ bool FEntityRecordPersistenceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FEntityRecordSpatialIndexTest,
+	"Lamplighter.Entities.SpatialIndex",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEntityRecordSpatialIndexTest::RunTest(const FString& Parameters)
+{
+	UEntityRecordSubsystem* Records = NewObject<UEntityRecordSubsystem>(GetTransientPackage());
+	TestNotNull(TEXT("record subsystem created"), Records);
+	if (!Records)
+	{
+		return false;
+	}
+
+	constexpr float BlockScale = 100.0f;
+	const float ChunkWidth = static_cast<float>(CHUNK_SIZE_X) * BlockScale;
+	const float ChunkLength = static_cast<float>(CHUNK_SIZE_Y) * BlockScale;
+
+	AMobCharacter* A = NewObject<AMobCharacter>(GetTransientPackage());
+	AMobCharacter* B = NewObject<AMobCharacter>(GetTransientPackage());
+	AMobCharacter* C = NewObject<AMobCharacter>(GetTransientPackage());
+	if (!A || !B || !C)
+	{
+		return false;
+	}
+
+	A->SetActorLocation(FVector(50.0, 50.0, 100.0));
+	B->SetActorLocation(FVector(ChunkWidth + 50.0, 50.0, 100.0));
+	C->SetActorLocation(FVector(50.0, ChunkLength + 50.0, 100.0));
+	Records->RegisterActor(A);
+	Records->RegisterActor(B);
+	Records->RegisterActor(C);
+
+	TestEqual(TEXT("origin chunk holds one record"), Records->GetRecordCountInChunk(FChunkCoord(0, 0)), 1);
+	TestEqual(TEXT("chunk +X holds one record"), Records->GetRecordCountInChunk(FChunkCoord(1, 0)), 1);
+	TestEqual(TEXT("chunk +Y holds one record"), Records->GetRecordCountInChunk(FChunkCoord(0, 1)), 1);
+	TestEqual(TEXT("total remains three records"), Records->GetRecordCount(), 3);
+
+	FChunkCoord RecordChunk;
+	TestTrue(TEXT("record chunk query works"), Records->GetRecordChunk(A->EntityId, RecordChunk));
+	TestTrue(TEXT("record chunk is the origin"), RecordChunk == FChunkCoord(0, 0));
+
+	TArray<FEntityRecord> InChunk;
+	Records->GetRecordsInChunk(FChunkCoord(1, 0), InChunk);
+	TestEqual(TEXT("chunk query returns one record"), InChunk.Num(), 1);
+	if (InChunk.Num() == 1)
+	{
+		TestEqual(TEXT("chunk query returns the right entity"), InChunk[0].EntityId, B->EntityId);
+	}
+
+	// Moving a record between chunks updates the index instead of leaving a stale entry.
+	A->SetActorLocation(FVector(ChunkWidth + 60.0, 60.0, 100.0));
+	Records->UpdateRecordFromActor(A);
+	TestEqual(TEXT("old chunk is emptied"), Records->GetRecordCountInChunk(FChunkCoord(0, 0)), 0);
+	TestEqual(TEXT("new chunk now holds two records"), Records->GetRecordCountInChunk(FChunkCoord(1, 0)), 2);
+
+	Records->RemoveRecord(B->EntityId);
+	TestEqual(TEXT("removed record leaves the index"), Records->GetRecordCountInChunk(FChunkCoord(1, 0)), 1);
+	TestEqual(TEXT("removed record is gone"), Records->GetRecordCount(), 2);
+
+	Records->ClearAll();
+	TestEqual(TEXT("clear resets the index"), Records->GetRecordCountInChunk(FChunkCoord(1, 0)), 0);
+	TestEqual(TEXT("clear resets records"), Records->GetRecordCount(), 0);
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

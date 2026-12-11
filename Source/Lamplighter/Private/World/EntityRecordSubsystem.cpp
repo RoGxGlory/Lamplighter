@@ -54,6 +54,11 @@ FEntityRecord UEntityRecordSubsystem::RegisterActor(AMobCharacter* Mob)
 		Mob->bEntityIdAssigned = true;
 	}
 
+	if (FEntityRecord* Existing = Records.Find(Mob->EntityId))
+	{
+		UnindexRecord(*Existing);
+	}
+
 	FEntityRecord& Record = Records.FindOrAdd(Mob->EntityId);
 	Record.EntityId = Mob->EntityId;
 	Record.MobType = Mob->MobType;
@@ -63,6 +68,7 @@ FEntityRecord UEntityRecordSubsystem::RegisterActor(AMobCharacter* Mob)
 	Record.bAlive = Mob->bIsAlive;
 	Record.bPersistent = Mob->bPersistent;
 	ActiveActors.Add(Mob->EntityId, Mob);
+	IndexRecord(Record);
 	return Record;
 }
 
@@ -79,6 +85,11 @@ void UEntityRecordSubsystem::RegisterActiveActor(AMobCharacter* Mob)
 		return;
 	}
 
+	if (FEntityRecord* Existing = Records.Find(Mob->EntityId))
+	{
+		UnindexRecord(*Existing);
+	}
+
 	FEntityRecord& Record = Records.FindOrAdd(Mob->EntityId);
 	Record.EntityId = Mob->EntityId;
 	Record.MobType = Mob->MobType;
@@ -88,6 +99,7 @@ void UEntityRecordSubsystem::RegisterActiveActor(AMobCharacter* Mob)
 	Record.bAlive = Mob->bIsAlive;
 	Record.bPersistent = Mob->bPersistent;
 	ActiveActors.Add(Mob->EntityId, Mob);
+	IndexRecord(Record);
 }
 
 void UEntityRecordSubsystem::UnregisterActiveActor(AMobCharacter* Mob)
@@ -103,6 +115,10 @@ void UEntityRecordSubsystem::RemoveRecord(const uint64 EntityId)
 	if (EntityId == 0)
 	{
 		return;
+	}
+	if (const FEntityRecord* Existing = Records.Find(EntityId))
+	{
+		UnindexRecord(*Existing);
 	}
 	ActiveActors.Remove(EntityId);
 	Records.Remove(EntityId);
@@ -121,12 +137,20 @@ void UEntityRecordSubsystem::UpdateRecordFromActor(AMobCharacter* Mob)
 		return;
 	}
 
+	if (Mob->WorldGenerator.IsValid())
+	{
+		IndexWorldGenerator = Mob->WorldGenerator;
+	}
+
+	const FChunkCoord OldChunk = ComputeChunkForLocation(Record->Location);
 	Record->MobType = Mob->MobType;
 	Record->Location = Mob->GetActorLocation();
 	Record->Yaw = Mob->GetActorRotation().Yaw;
 	Record->Health = Mob->CurrentHealth;
 	Record->bAlive = Mob->bIsAlive;
 	Record->bPersistent = Mob->bPersistent;
+	const FChunkCoord NewChunk = ComputeChunkForLocation(Record->Location);
+	MoveRecordInIndex(Mob->EntityId, OldChunk, NewChunk);
 }
 
 void UEntityRecordSubsystem::DeactivateActor(AMobCharacter* Mob)
@@ -207,6 +231,11 @@ void UEntityRecordSubsystem::UpdateActivation(AWorldGenerator* WorldGenerator)
 		return;
 	}
 
+	if (!bSpatialIndexBuilt || IndexWorldGenerator.Get() != WorldGenerator)
+	{
+		RebuildSpatialIndex(WorldGenerator);
+	}
+
 	// First capture/destroy actors that left entity-ticking chunks.
 	TArray<AMobCharacter*> ActorsToDeactivate;
 	for (const TPair<uint64, TWeakObjectPtr<AMobCharacter>>& Pair : ActiveActors)
@@ -226,29 +255,31 @@ void UEntityRecordSubsystem::UpdateActivation(AWorldGenerator* WorldGenerator)
 		DeactivateActor(Mob);
 	}
 
-	// Then reactivate records whose chunks are simulated again, under a small per-pass budget.
-	TArray<uint64> RecordsToActivate;
-	for (const TPair<uint64, FEntityRecord>& Pair : Records)
+	// Then reactivate records whose chunks are simulated again. Only chunks that actually hold
+	// records are visited; candidates are sorted by entity id so the activation order is
+	// deterministic regardless of TMap iteration order.
+	TArray<uint64> Candidates;
+	for (const TPair<FChunkCoord, TSet<uint64>>& Pair : RecordsByChunk)
 	{
-		const FEntityRecord& Record = Pair.Value;
-		if (!Record.bAlive || ActiveActors.Contains(Record.EntityId))
+		if (!WorldGenerator->IsChunkEntityTicking(Pair.Key))
 		{
 			continue;
 		}
-		if (WorldGenerator->IsChunkEntityTicking(
-			WorldGenerator->WorldLocationToChunkCoord(Record.Location)))
+		for (const uint64 EntityId : Pair.Value)
 		{
-			RecordsToActivate.Add(Record.EntityId);
-			if (RecordsToActivate.Num() >= MaxActivationsPerPass)
+			const FEntityRecord* Record = Records.Find(EntityId);
+			if (Record && Record->bAlive && !ActiveActors.Contains(EntityId))
 			{
-				break;
+				Candidates.Add(EntityId);
 			}
 		}
 	}
 
-	for (const uint64 EntityId : RecordsToActivate)
+	Candidates.Sort();
+	const int32 ActivationCount = FMath::Min(Candidates.Num(), MaxActivationsPerPass);
+	for (int32 Index = 0; Index < ActivationCount; ++Index)
 	{
-		if (const FEntityRecord* Record = Records.Find(EntityId))
+		if (const FEntityRecord* Record = Records.Find(Candidates[Index]))
 		{
 			ActivateRecord(*Record, WorldGenerator);
 		}
@@ -299,7 +330,7 @@ bool UEntityRecordSubsystem::SaveRecords(const AWorldGenerator* WorldGenerator)
 	return FFileHelper::SaveArrayToFile(Archive, *FilePath);
 }
 
-bool UEntityRecordSubsystem::LoadRecords(const AWorldGenerator* WorldGenerator)
+bool UEntityRecordSubsystem::LoadRecords(AWorldGenerator* WorldGenerator)
 {
 	if (!WorldGenerator)
 	{
@@ -353,6 +384,8 @@ bool UEntityRecordSubsystem::LoadRecords(const AWorldGenerator* WorldGenerator)
 			NextEntityId = FMath::Max<uint64>(NextEntityId, Record.EntityId + 1);
 		}
 	}
+
+	RebuildSpatialIndex(WorldGenerator);
 	return !Reader.IsError();
 }
 
@@ -360,6 +393,9 @@ void UEntityRecordSubsystem::ClearAll()
 {
 	Records.Reset();
 	ActiveActors.Reset();
+	RecordsByChunk.Reset();
+	IndexWorldGenerator.Reset();
+	bSpatialIndexBuilt = false;
 	NextEntityId = 1;
 }
 
@@ -381,6 +417,118 @@ bool UEntityRecordSubsystem::GetRecord(const uint64 EntityId, FEntityRecord& Out
 		return true;
 	}
 	return false;
+}
+
+int32 UEntityRecordSubsystem::GetRecordCountInChunk(const FChunkCoord& Coord) const
+{
+	const TSet<uint64>* Found = RecordsByChunk.Find(Coord);
+	return Found ? Found->Num() : 0;
+}
+
+void UEntityRecordSubsystem::GetRecordsInChunk(const FChunkCoord& Coord, TArray<FEntityRecord>& OutRecords) const
+{
+	OutRecords.Reset();
+	const TSet<uint64>* Found = RecordsByChunk.Find(Coord);
+	if (!Found)
+	{
+		return;
+	}
+
+	TArray<uint64> Ids = Found->Array();
+	Ids.Sort();
+	OutRecords.Reserve(Ids.Num());
+	for (const uint64 EntityId : Ids)
+	{
+		if (const FEntityRecord* Record = Records.Find(EntityId))
+		{
+			OutRecords.Add(*Record);
+		}
+	}
+}
+
+bool UEntityRecordSubsystem::GetRecordChunk(const uint64 EntityId, FChunkCoord& OutChunk) const
+{
+	const FEntityRecord* Record = Records.Find(EntityId);
+	if (!Record)
+	{
+		return false;
+	}
+	OutChunk = ComputeChunkForLocation(Record->Location);
+	return true;
+}
+
+FChunkCoord UEntityRecordSubsystem::ComputeChunkForLocation(const FVector& Location) const
+{
+	if (IndexWorldGenerator.IsValid())
+	{
+		return IndexWorldGenerator->WorldLocationToChunkCoord(Location);
+	}
+
+	// Fallback for records registered before a WorldGenerator is known (and for unit tests):
+	// the shipped default block scale is 100 cm.
+	constexpr float DefaultBlockScale = 100.0f;
+	return FChunkCoord(
+		FMath::FloorToInt(Location.X / (static_cast<float>(CHUNK_SIZE_X) * DefaultBlockScale)),
+		FMath::FloorToInt(Location.Y / (static_cast<float>(CHUNK_SIZE_Y) * DefaultBlockScale)));
+}
+
+void UEntityRecordSubsystem::IndexRecord(const FEntityRecord& Record)
+{
+	if (Record.EntityId == 0)
+	{
+		return;
+	}
+	RecordsByChunk.FindOrAdd(ComputeChunkForLocation(Record.Location)).Add(Record.EntityId);
+}
+
+void UEntityRecordSubsystem::UnindexRecord(const FEntityRecord& Record)
+{
+	if (Record.EntityId == 0)
+	{
+		return;
+	}
+	const FChunkCoord Chunk = ComputeChunkForLocation(Record.Location);
+	if (TSet<uint64>* Ids = RecordsByChunk.Find(Chunk))
+	{
+		Ids->Remove(Record.EntityId);
+		if (Ids->Num() == 0)
+		{
+			RecordsByChunk.Remove(Chunk);
+		}
+	}
+}
+
+void UEntityRecordSubsystem::MoveRecordInIndex(
+	const uint64 EntityId,
+	const FChunkCoord& OldChunk,
+	const FChunkCoord& NewChunk)
+{
+	if (EntityId == 0 || OldChunk == NewChunk)
+	{
+		return;
+	}
+
+	if (TSet<uint64>* OldIds = RecordsByChunk.Find(OldChunk))
+	{
+		OldIds->Remove(EntityId);
+		if (OldIds->Num() == 0)
+		{
+			RecordsByChunk.Remove(OldChunk);
+		}
+	}
+	RecordsByChunk.FindOrAdd(NewChunk).Add(EntityId);
+}
+
+void UEntityRecordSubsystem::RebuildSpatialIndex(AWorldGenerator* WorldGenerator)
+{
+	IndexWorldGenerator = WorldGenerator;
+	RecordsByChunk.Reset();
+	RecordsByChunk.Reserve(Records.Num());
+	for (const TPair<uint64, FEntityRecord>& Pair : Records)
+	{
+		IndexRecord(Pair.Value);
+	}
+	bSpatialIndexBuilt = WorldGenerator != nullptr;
 }
 
 AMobCharacter* UEntityRecordSubsystem::FindMobForRecord(const uint64 EntityId) const
