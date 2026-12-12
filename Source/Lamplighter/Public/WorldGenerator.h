@@ -832,9 +832,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Power")
 	int32 GetPowerLightAt(const FIntVector& Voxel) const;
 
-	/** Adds a small generator/lamp/coal kit to the player's quick slots (playtest aid). */
+	/** Battery charge in seconds at a voxel (0 when no battery is tracked there). */
+	UFUNCTION(BlueprintPure, Category = "Power")
+	float GetBatteryChargeAt(const FIntVector& BatteryVoxel) const;
+
+	/** True when a charged battery powers the lamp at this voxel. */
+	UFUNCTION(BlueprintPure, Category = "Power")
+	bool IsBatteryPoweringLamp(const FIntVector& LampVoxel) const;
+
+	/** Adds a small generator/lamp/coal/battery kit to the player's quick slots (playtest aid). */
 	UFUNCTION(BlueprintCallable, Category = "Power")
-	void GivePowerKit(int32 Generators = 1, int32 Lamps = 2, int32 Coal = 4);
+	void GivePowerKit(int32 Generators = 1, int32 Lamps = 2, int32 Coal = 4, int32 Batteries = 1);
 
 	// ==================== BLOCK INTERACTION ====================
 
@@ -1033,6 +1041,15 @@ private:
 
 	float PowerTickAccumulator = 0.0f;
 	bool bPowerStateDirty = false;
+
+	/** Battery charges in seconds, keyed by world voxel. Not persisted yet. */
+	TMap<FIntVector, float> BatteryCharges;
+
+	/** Charge/discharge tracked batteries and refresh power lights on on/off transitions. */
+	void TickBatteries(float DeltaSeconds);
+
+	/** True when a lamp light source is within RadiusBlocks of Voxel. */
+	bool HasLampNearVoxel(const FIntVector& Voxel, int32 RadiusBlocks) const;
 
 	/** True when GeneratorVoxel identifies a live Generator block (X may be negative). */
 	bool bGeneratorRegistered = false;

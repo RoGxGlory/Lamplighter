@@ -110,7 +110,8 @@ Scope:
 3. **Light and power v1**
    - [x] Generator, coal fuel budget and first powered lamp (LIGHT-01, ADR-0031, 2026-12-12). Torches stay infinite.
    - [x] Darkness still gates Angel movement; powered light is a real resource sink.
-   - [ ] Cables, battery, EU accounting and circuit shedding (LIGHT-02/phase 3).
+   - [x] Battery backup (LIGHT-02a, 2026-12-12; charge/discharge, generator-or-battery lamps).
+   - [ ] Cables/network, battery persistence/indicator, EU accounting and circuit shedding (LIGHT-02b/c).
 4. **Combat feedback**
    - [x] Damage vignette, low-health pulse and player death screen (UI-01a, 2026-12-12).
    - [x] Hit cue, camera shake, type-coloured vignette and procedural impact VFX/SFX (COMBAT-06 v1, 2026-12-12).

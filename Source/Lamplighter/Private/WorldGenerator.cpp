@@ -514,6 +514,7 @@ void AWorldGenerator::InitializeBlockCache()
 	RegisterDefault(27, 5, 5, 5, 5);           // Coal Ore (5 coal_ore)
 	RegisterDefault(28, 28, 28, 28, 19);       // Generator (iron casing, furnace front)
 	RegisterDefault(29, 24, 24, 24, 24);       // Electric Lamp (gold/sodium block)
+	RegisterDefault(30, 8, 8, 8, 8);           // Battery (iron casing, provisional)
 
 	// If a DataTable is assigned, read its actual row properties via reflection
 	if (BlockDataTable)
@@ -858,7 +859,7 @@ void AWorldGenerator::EnsureMeshLookupCache() const
 		return;
 	}
 
-	const int32 HighestBlockID = static_cast<int32>(EBlockType::Electric_Lamp);
+	const int32 HighestBlockID = static_cast<int32>(EBlockType::Battery);
 	const int32 FaceCount = (HighestBlockID + 1) * 6;
 	MeshFaceTextureCache.SetNumZeroed(FaceCount);
 	MeshTransparentCache.SetNumZeroed(HighestBlockID + 1);
@@ -1436,22 +1437,41 @@ void AWorldGenerator::ReleaseTorchLight(UPointLightComponent* Light)
 
 bool AWorldGenerator::IsLampPoweredAt(const FIntVector& LampVoxel) const
 {
-	if (!bGeneratorActive || !bGeneratorRegistered)
+	if (bGeneratorActive
+		&& bGeneratorRegistered
+		&& LamplighterPower::IsInPowerField(LampVoxel, GeneratorVoxel, PowerFieldRadius))
 	{
-		return false;
+		return true;
 	}
-	return LamplighterPower::IsInPowerField(LampVoxel, GeneratorVoxel, PowerFieldRadius);
+	return IsBatteryPoweringLamp(LampVoxel);
+}
+
+bool AWorldGenerator::IsBatteryPoweringLamp(const FIntVector& LampVoxel) const
+{
+	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
+	{
+		if (Pair.Value > 0.0f
+			&& LamplighterPower::IsInPowerField(
+				LampVoxel, Pair.Key, LamplighterPower::BatteryPowerRadius))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float AWorldGenerator::GetBatteryChargeAt(const FIntVector& BatteryVoxel) const
+{
+	if (const float* Charge = BatteryCharges.Find(BatteryVoxel))
+	{
+		return *Charge;
+	}
+	return 0.0f;
 }
 
 int32 AWorldGenerator::GetPowerLightAt(const FIntVector& Voxel) const
 {
-	if (!bGeneratorActive || !bGeneratorRegistered)
-	{
-		return 0;
-	}
-
-	const int32 Reach = PowerFieldRadius + LamplighterPower::LampLightRadius;
-	if (!LamplighterPower::IsInPowerField(Voxel, GeneratorVoxel, Reach))
+	if (!bGeneratorActive && BatteryCharges.Num() == 0)
 	{
 		return 0;
 	}
@@ -1499,6 +1519,110 @@ int32 AWorldGenerator::GetPowerLightAt(const FIntVector& Voxel) const
 	return BestLight;
 }
 
+bool AWorldGenerator::HasLampNearVoxel(const FIntVector& Voxel, const int32 RadiusBlocks) const
+{
+	if (RadiusBlocks <= 0)
+	{
+		return false;
+	}
+
+	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
+	const int32 MinChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X - RadiusBlocks) / CHUNK_SIZE_X);
+	const int32 MaxChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X + RadiusBlocks) / CHUNK_SIZE_X);
+	const int32 MinChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y - RadiusBlocks) / CHUNK_SIZE_Y);
+	const int32 MaxChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y + RadiusBlocks) / CHUNK_SIZE_Y);
+	for (int32 ChunkX = MinChunkX; ChunkX <= MaxChunkX; ++ChunkX)
+	{
+		for (int32 ChunkY = MinChunkY; ChunkY <= MaxChunkY; ++ChunkY)
+		{
+			const AChunkActor* Chunk = ActiveChunks.FindRef(FChunkCoord(ChunkX, ChunkY));
+			if (!IsValid(Chunk))
+			{
+				continue;
+			}
+			for (const FVoxelLightSource& Source : Chunk->GetLightSources())
+			{
+				if (Source.BlockID != Lamp)
+				{
+					continue;
+				}
+				const FIntVector Delta = Source.Position - Voxel;
+				if (FMath::Max3(FMath::Abs(Delta.X), FMath::Abs(Delta.Y), FMath::Abs(Delta.Z))
+					<= RadiusBlocks)
+				{
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+void AWorldGenerator::TickBatteries(const float DeltaSeconds)
+{
+	if (DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+
+	constexpr uint8 Battery = static_cast<uint8>(EBlockType::Battery);
+	TSet<FIntVector> Seen;
+	bool bPowerStateChanged = false;
+
+	for (const TPair<FChunkCoord, AChunkActor*>& ChunkPair : ActiveChunks)
+	{
+		const AChunkActor* Chunk = ChunkPair.Value;
+		if (!IsValid(Chunk))
+		{
+			continue;
+		}
+		for (const FVoxelLightSource& Source : Chunk->GetLightSources())
+		{
+			if (Source.BlockID != Battery)
+			{
+				continue;
+			}
+
+			Seen.Add(Source.Position);
+			float& Charge = BatteryCharges.FindOrAdd(Source.Position);
+			const bool bCharging = bGeneratorActive
+				&& bGeneratorRegistered
+				&& LamplighterPower::IsInPowerField(
+					Source.Position, GeneratorVoxel, PowerFieldRadius);
+			// The battery is a backup: it only drains while the generator is offline and a lamp
+			// is close enough to draw from it.
+			const bool bDischarging = !bGeneratorActive
+				&& HasLampNearVoxel(Source.Position, LamplighterPower::BatteryPowerRadius);
+
+			const bool bWasOn = Charge > 0.0f;
+			Charge = LamplighterPower::TickBatteryCharge(
+				Charge, DeltaSeconds, bCharging, bDischarging);
+			const bool bIsOn = Charge > 0.0f;
+			if (bWasOn != bIsOn)
+			{
+				bPowerStateChanged = true;
+			}
+		}
+	}
+
+	for (auto It = BatteryCharges.CreateIterator(); It; ++It)
+	{
+		if (!Seen.Contains(It.Key()))
+		{
+			if (It.Value() > 0.0f)
+			{
+				bPowerStateChanged = true;
+			}
+			It.RemoveCurrent();
+		}
+	}
+
+	if (bPowerStateChanged)
+	{
+		bPowerStateDirty = true;
+	}
+}
+
 bool AWorldGenerator::HasNearbyTorch(const FIntVector& Voxel, const int32 RadiusBlocks) const
 {
 	if (RadiusBlocks <= 0)
@@ -1540,7 +1664,11 @@ bool AWorldGenerator::IsVoxelSkyExposed(const FIntVector& Voxel) const
 		Voxel.Z);
 }
 
-void AWorldGenerator::GivePowerKit(const int32 Generators, const int32 Lamps, const int32 Coal)
+void AWorldGenerator::GivePowerKit(
+	const int32 Generators,
+	const int32 Lamps,
+	const int32 Coal,
+	const int32 Batteries)
 {
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Player)
@@ -1556,10 +1684,12 @@ void AWorldGenerator::GivePowerKit(const int32 Generators, const int32 Lamps, co
 		Player, static_cast<uint8>(EBlockType::Electric_Lamp), FMath::Max(0, Lamps), Remaining);
 	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 		Player, static_cast<uint8>(EBlockType::Coal_Ore), FMath::Max(0, Coal), Remaining);
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, static_cast<uint8>(EBlockType::Battery), FMath::Max(0, Batteries), Remaining);
 
 	UE_LOG(LogWorldGenerator, Log,
-		TEXT("Power kit: %d generator(s), %d lamp(s), %d coal."),
-		Generators, Lamps, Coal);
+		TEXT("Power kit: %d generator(s), %d lamp(s), %d coal, %d batter(ies)."),
+		Generators, Lamps, Coal, Batteries);
 }
 
 void AWorldGenerator::TickPower(const float DeltaTime)
@@ -1627,6 +1757,9 @@ void AWorldGenerator::TickPower(const float DeltaTime)
 			}
 		}
 	}
+
+	// Batteries charge from the active generator field and drain only while it is offline.
+	TickBatteries(Step);
 
 	if (bPowerStateDirty)
 	{

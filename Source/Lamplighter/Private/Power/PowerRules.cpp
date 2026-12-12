@@ -31,6 +31,30 @@ namespace LamplighterPower
 		return FMath::Max(0, LampLightLevel - Distance);
 	}
 
+	float TickBatteryCharge(
+		const float Charge,
+		const float DeltaSeconds,
+		const bool bCharging,
+		const bool bDischarging,
+		const float Capacity,
+		const float ChargePerSecond,
+		const float DischargePerSecond)
+	{
+		const float ClampedCapacity = FMath::Max(0.0f, Capacity);
+		float Result = FMath::Clamp(Charge, 0.0f, ClampedCapacity);
+		const float Step = FMath::Max(0.0f, DeltaSeconds);
+
+		if (bCharging)
+		{
+			return FMath::Clamp(Result + Step * FMath::Max(0.0f, ChargePerSecond), 0.0f, ClampedCapacity);
+		}
+		if (bDischarging)
+		{
+			return FMath::Clamp(Result - Step * FMath::Max(0.0f, DischargePerSecond), 0.0f, ClampedCapacity);
+		}
+		return Result;
+	}
+
 	FGeneratorTickResult TickGenerator(
 		const bool bActive,
 		const float BurnRemaining,

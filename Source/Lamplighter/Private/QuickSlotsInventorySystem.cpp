@@ -473,6 +473,10 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
 		{
 			BlockRowName = FName(TEXT("Electric Lamp"));
 		}
+		else if (BlockID == static_cast<uint8>(EBlockType::Battery))
+		{
+			BlockRowName = FName(TEXT("Battery"));
+		}
 	}
 
 	// Resolve active on-screen WB_QuickSlots widget via AC_Inventory / WB_HUD / Viewport

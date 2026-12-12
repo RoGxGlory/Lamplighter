@@ -298,7 +298,7 @@ Dates are sprint buckets, not calendar promises.
 | M3-S20 | POI-03b | Deterministic structure placement | L | 7.5 | POI-03a | Same seed → same POIs; no overlap; boundary tests. |
 | M3-S21 | CAM-01a | Powered camera actor + observation | L | 7.5 | LIGHT-01 | Camera observes the Angel and feeds the observation latch. |
 | M3-S22 | CAM-01b | Camera operator + power dependency | L | 7.5 | CAM-01a, LIGHT-01 | Operator staffing; power loss disables observation. |
-| M3-S23 | LIGHT-02 | Power shedding/generator/battery loop | L | 7.5 | LIGHT-01 | Load shedding, battery, generator fuel loop. |
+| M3-S23 | LIGHT-02 | Power shedding/generator/battery loop | L | 7.5 | LIGHT-01 | **02a battery done 2026-12-12**; cables/network, persistence, shedding remain. |
 | M3-S24 | COLONY-01a | NPC records + schedules | L | 7.5 | POI-03b | NPC records, daily schedules, save/load. |
 | M3-S25 | COLONY-01b | Jobs + recruitment | L | 7.5 | COLONY-01a | Jobs, recruitment, persistence, no duplicate labour. |
 | M3-S26 | QA-04 | Automated PIE scenario runner | L | 7.5 | — | Scripted explore/encounter/save scenario runs unattended. |
@@ -400,6 +400,7 @@ M0 and the current sprint, so the board does not re-open them:
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).
+- LIGHT-02a - battery backup: charge 5 s/s in the generator field, 1 s/s draw when offline, 600 s capacity; generator-or-battery lamp power; 98/98 (2026-12-12).
 - VOX-02 - edit-safe heightmaps and heightmap-led spawn scan (2026-12-12).
 - LOOT-02 - chapel container one-time loot and persisted looted ids (ADR-0032) (2026-12-12).
 - UI-02a - live 9-slot inventory and Angel threat rim (ADR-0033) (2026-12-12).

@@ -56,6 +56,17 @@ bool FPowerRulesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("generator goes offline without fuel"), Result.bActive);
 	TestFalse(TEXT("no fuel means no consumption"), Result.bConsumeFuel);
 	TestEqual(TEXT("offline burn budget is zero"), Result.BurnRemaining, 0.0f, 0.001f);
+
+	float Charge = LamplighterPower::TickBatteryCharge(0.0f, 10.0f, true, false);
+	TestEqual(TEXT("battery charges at 5 seconds per second"), Charge, 50.0f, 0.001f);
+	Charge = LamplighterPower::TickBatteryCharge(Charge, 1000.0f, true, false);
+	TestEqual(TEXT("battery charge clamps at capacity"), Charge, 600.0f, 0.001f);
+	Charge = LamplighterPower::TickBatteryCharge(Charge, 10.0f, false, true);
+	TestEqual(TEXT("battery drains at 1 second per second"), Charge, 590.0f, 0.001f);
+	Charge = LamplighterPower::TickBatteryCharge(Charge, 1000.0f, false, true);
+	TestEqual(TEXT("battery discharge floors at zero"), Charge, 0.0f, 0.001f);
+	Charge = LamplighterPower::TickBatteryCharge(200.0f, 5.0f, true, true);
+	TestEqual(TEXT("charging wins over discharging"), Charge, 225.0f, 0.001f);
 	return true;
 }
 

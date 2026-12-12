@@ -23,6 +23,31 @@ namespace LamplighterPower
 	/** A lamp must be within this Chebyshev radius of an active generator. */
 	constexpr int32 PowerFieldRadius = 8;
 
+	/** A charged battery powers lamps within this Chebyshev radius. */
+	constexpr int32 BatteryPowerRadius = 8;
+
+	/** Full battery capacity, in seconds of one-lamp draw. */
+	constexpr float BatteryCapacitySeconds = 600.0f;
+
+	/** Charging speed while the generator field reaches the battery. */
+	constexpr float BatteryChargePerSecond = 5.0f;
+
+	/** Discharge speed while the battery powers at least one lamp. */
+	constexpr float BatteryDischargePerSecond = 1.0f;
+
+	/**
+	 * Advance a battery charge in [0, Capacity]. Charging wins over discharging; the result is
+	 * a pure value so the economy can be tested without a world.
+	 */
+	LAMPLIGHTER_API float TickBatteryCharge(
+		float Charge,
+		float DeltaSeconds,
+		bool bCharging,
+		bool bDischarging,
+		float Capacity = BatteryCapacitySeconds,
+		float ChargePerSecond = BatteryChargePerSecond,
+		float DischargePerSecond = BatteryDischargePerSecond);
+
 	/** One coal block burns for this long. */
 	constexpr float CoalBurnSeconds = 80.0f;
 
