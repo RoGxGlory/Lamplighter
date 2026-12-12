@@ -840,6 +840,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Power")
 	bool IsBatteryPoweringLamp(const FIntVector& LampVoxel) const;
 
+	/** Debug: build a generator -> cables -> lamp + battery network next to the player. */
+	void DebugBuildPowerNetwork();
+
+	/** Debug: log the current cable/battery/lamp power state. */
+	void DebugReportPowerNetwork() const;
+
+	/** Debug: remove the coal around the generator and force it offline (battery test). */
+	void DebugStopGenerator();
+
+	/** Debug: restore the blocks captured by DebugBuildPowerNetwork. */
+	void DebugRemovePowerNetwork();
+
 	/** Adds a small generator/lamp/coal/battery/cable kit to the player's quick slots (playtest aid). */
 	UFUNCTION(BlueprintCallable, Category = "Power")
 	void GivePowerKit(
@@ -1065,6 +1077,10 @@ private:
 
 	/** True when a lamp light source is within RadiusBlocks of Voxel. */
 	bool HasLampNearVoxel(const FIntVector& Voxel, int32 RadiusBlocks) const;
+
+	FIntVector DebugLampVoxel = FIntVector(-1, -1, -1);
+	FIntVector DebugBatteryVoxel = FIntVector(-1, -1, -1);
+	TArray<TPair<FIntVector, uint8>> DebugPowerOriginalBlocks;
 
 	/** True when GeneratorVoxel identifies a live Generator block (X may be negative). */
 	bool bGeneratorRegistered = false;

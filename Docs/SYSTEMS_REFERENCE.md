@@ -806,7 +806,8 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Cables (LIGHT-02b)**: Cable block 31. `FloodPoweredCables` floods 6-neighbour cable blocks
   from the active generator and charged batteries; lamps adjacent to a powered cable are powered.
   `RebuildPowerNetwork` runs around `TickBatteries`; a battery drains only when not charging and
-  a local or network lamp draws from it.
+  a local or network lamp draws from it. Standalone report: generator on → 2 cables/1 lamp/battery
+  charging; generator off → cables/lamp still powered by the battery and charge dropping.
 - **Battery persistence (LIGHT-02c)**: `World.dat` v4 adds `FSavedBattery` voxel+charge entries;
   v1–v3 still load with an empty battery list. Charges are clamped to capacity and pruned when the
   battery block disappears. A visible charge indicator and EU/shedding are still pending.

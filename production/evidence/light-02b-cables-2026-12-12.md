@@ -31,9 +31,16 @@ Automation: **98/98**.
   cable stays dark, a second source powers the second segment; battery charge/discharge rules
   unchanged.
 - Full suite **98/98**.
-- **PIE soak pending**: place generator → cables → lamp and a battery; verify the cable lamp
-  lights beyond the generator field and that the battery drains only while supplying lamps.
-  This is the next acceptance step before marking the slice fully done.
+- **Standalone PIE/`-game` validation** (`-VoxelBenchPowerTest`, fixed pose, focused):
+  - built generator (5,2,77) → cables (6,2,77)/(7,2,77) → lamp (8,2,77), battery (6,1,77),
+    coal in the generator neighbourhood;
+  - report with generator online: `poweredCables=2 networkLamps=1 lamp=1 battery=3.0`;
+  - generator forced offline at frame 200 (coal removed):
+    `poweredCables=2 networkLamps=1 lamp=1 battery=8.1`, then `battery=7.7` on the next report;
+  - cleanup restored the captured blocks; no errors.
+  The lamp stays lit from the **battery through the cables** after the generator is offline, and
+  the battery drains while supplying it. The 62 ms hitch in the run is the debug block
+  placement/remesh, not steady-state gameplay.
 
 ## Remaining (LIGHT-02c)
 

@@ -23,9 +23,9 @@ Automation: **98/98**.
   suite **98/98**.
 - Version 3 files without a battery section decode with an empty battery list.
 
-## Remaining (LIGHT-02c)
+## Remaining (LIGHT-02d)
 
 - A visible battery charge indicator (block tint/light or HUD).
 - EU accounting, source priority and circuit shedding.
-- The PIE cable/battery soak (place generator → cables → lamp → battery; verify network lighting
-  and drain) remains the acceptance step for LIGHT-02b/c.
+- A longer mixed-network soak (multiple batteries/circuits) once shedding exists; the single
+  generator→cables→lamp→battery loop is validated in `light-02b-cables-2026-12-12.md`.

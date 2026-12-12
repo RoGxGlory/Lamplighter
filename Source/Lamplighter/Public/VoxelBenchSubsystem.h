@@ -119,6 +119,9 @@ private:
 	/** Open the native inventory once recording starts (screenshot validation). */
 	bool bBenchOpenInventory = false;
 
+	/** Build a cable/battery network next to the pose, force the generator offline at frame 200. */
+	bool bBenchPowerTest = false;
+
 	bool bBenchSetupApplied = false;
 
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */

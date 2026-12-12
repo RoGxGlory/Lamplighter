@@ -1775,6 +1775,122 @@ bool AWorldGenerator::IsVoxelSkyExposed(const FIntVector& Voxel) const
 		Voxel.Z);
 }
 
+void AWorldGenerator::DebugBuildPowerNetwork()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		UE_LOG(LogWorldGenerator, Warning, TEXT("Power debug network: no pawn."));
+		return;
+	}
+
+	FVector Location = Pawn->GetActorLocation();
+	int32 PX = 0;
+	int32 PY = 0;
+	int32 PZ = 0;
+	WorldLocationToVoxelCoord(Location, PX, PY, PZ);
+
+	const FIntVector Base(PX + 3, PY, PZ - 1);
+	constexpr uint8 GeneratorID = static_cast<uint8>(EBlockType::Generator);
+	constexpr uint8 CableID = static_cast<uint8>(EBlockType::Cable);
+	constexpr uint8 LampID = static_cast<uint8>(EBlockType::Electric_Lamp);
+	constexpr uint8 BatteryID = static_cast<uint8>(EBlockType::Battery);
+	constexpr uint8 CoalID = static_cast<uint8>(EBlockType::Coal_Ore);
+
+	DebugPowerOriginalBlocks.Reset();
+	auto RememberAndSet = [this](const FIntVector& Voxel, const uint8 BlockID)
+	{
+		uint8 Original = 0;
+		GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, Original);
+		DebugPowerOriginalBlocks.Add(TPair<FIntVector, uint8>(Voxel, Original));
+		SetBlockSilently(Voxel, BlockID);
+	};
+
+	RememberAndSet(Base, GeneratorID);
+	RememberAndSet(Base + FIntVector(1, 0, 0), CableID);
+	RememberAndSet(Base + FIntVector(2, 0, 0), CableID);
+	RememberAndSet(Base + FIntVector(3, 0, 0), LampID);
+	// Battery adjacent to the first cable (not diagonal) and inside the generator field, so it
+	// both charges and can feed the cable network after the generator goes offline.
+	RememberAndSet(Base + FIntVector(1, -1, 0), BatteryID);
+	RememberAndSet(Base + FIntVector(1, 0, 1), CoalID);
+
+	GeneratorVoxel = Base;
+	bGeneratorRegistered = true;
+	bGeneratorScanDone = true;
+	bPowerStateDirty = true;
+	DebugLampVoxel = Base + FIntVector(3, 0, 0);
+	DebugBatteryVoxel = Base + FIntVector(1, -1, 0);
+	UE_LOG(LogWorldGenerator, Display,
+		TEXT("Power debug network at (%d,%d,%d): cables (%d,%d,%d)/(%d,%d,%d), lamp (%d,%d,%d), battery (%d,%d,%d)."),
+		Base.X, Base.Y, Base.Z,
+		Base.X + 1, Base.Y, Base.Z,
+		Base.X + 2, Base.Y, Base.Z,
+		DebugLampVoxel.X, DebugLampVoxel.Y, DebugLampVoxel.Z,
+		DebugBatteryVoxel.X, DebugBatteryVoxel.Y, DebugBatteryVoxel.Z);
+}
+
+void AWorldGenerator::DebugReportPowerNetwork() const
+{
+	UE_LOG(LogWorldGenerator, Display,
+		TEXT("Power report: generator=%d burn=%.1f poweredCables=%d networkLamps=%d lamp=%d battery=%.1f."),
+		bGeneratorActive ? 1 : 0,
+		GeneratorBurnRemaining,
+		PoweredCables.Num(),
+		NetworkPoweredLamps.Num(),
+		IsLampPoweredAt(DebugLampVoxel) ? 1 : 0,
+		GetBatteryChargeAt(DebugBatteryVoxel));
+}
+
+void AWorldGenerator::DebugStopGenerator()
+{
+	if (bGeneratorRegistered)
+	{
+		for (int32 Dz = -1; Dz <= 1; ++Dz)
+		{
+			for (int32 Dy = -1; Dy <= 1; ++Dy)
+			{
+				for (int32 Dx = -1; Dx <= 1; ++Dx)
+				{
+					const FIntVector Voxel = GeneratorVoxel + FIntVector(Dx, Dy, Dz);
+					uint8 BlockID = 0;
+					if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, BlockID)
+						&& BlockID == static_cast<uint8>(EBlockType::Coal_Ore))
+					{
+						SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Air));
+					}
+				}
+			}
+		}
+	}
+
+	bGeneratorActive = false;
+	GeneratorBurnRemaining = 0.0f;
+	bPowerStateDirty = true;
+	UE_LOG(LogWorldGenerator, Display, TEXT("Power debug: generator forced offline and coal removed."));
+}
+
+void AWorldGenerator::DebugRemovePowerNetwork()
+{
+	for (const TPair<FIntVector, uint8>& Saved : DebugPowerOriginalBlocks)
+	{
+		SetBlockSilently(Saved.Key, Saved.Value);
+	}
+	DebugPowerOriginalBlocks.Reset();
+
+	BatteryCharges.Reset();
+	PoweredCables.Reset();
+	NetworkPoweredLamps.Reset();
+	BatteriesPoweringLamps.Reset();
+	GeneratorVoxel = FIntVector(-1, -1, -1);
+	bGeneratorRegistered = false;
+	bGeneratorActive = false;
+	GeneratorBurnRemaining = 0.0f;
+	bPowerStateDirty = true;
+	UE_LOG(LogWorldGenerator, Display, TEXT("Power debug network removed; original blocks restored."));
+}
+
 void AWorldGenerator::GivePowerKit(
 	const int32 Generators,
 	const int32 Lamps,

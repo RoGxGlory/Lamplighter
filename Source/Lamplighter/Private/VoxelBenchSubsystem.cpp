@@ -142,6 +142,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchGiveItem="), BenchGiveItem);
 	bBenchClearInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchClearInventory"));
 	bBenchOpenInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchOpenInventory"));
+	bBenchPowerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerTest"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -435,6 +436,26 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			{
 				GameplayPC->ToggleInventory();
 			}
+		}
+		if (bBenchPowerTest)
+		{
+			ResolveGenerator()->DebugBuildPowerNetwork();
+		}
+	}
+
+	if (bBenchPowerTest)
+	{
+		if (Rows.Num() == 200)
+		{
+			ResolveGenerator()->DebugStopGenerator();
+		}
+		if (Rows.Num() > 0 && Rows.Num() % 100 == 0)
+		{
+			ResolveGenerator()->DebugReportPowerNetwork();
+		}
+		if (Rows.Num() == 350)
+		{
+			ResolveGenerator()->DebugRemovePowerNetwork();
 		}
 	}
 

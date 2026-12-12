@@ -111,7 +111,7 @@ Scope:
    - [x] Generator, coal fuel budget and first powered lamp (LIGHT-01, ADR-0031, 2026-12-12). Torches stay infinite.
    - [x] Darkness still gates Angel movement; powered light is a real resource sink.
    - [x] Battery backup (LIGHT-02a, 2026-12-12; charge/discharge, generator-or-battery lamps).
-   - [x] Cable network (LIGHT-02b code, 2026-12-12; 6-neighbour flood fill; PIE cable soak pending).
+   - [x] Cable network (LIGHT-02b, 2026-12-12; 6-neighbour flood fill; standalone generator→cables→lamp→battery validated).
    - [x] Battery persistence (LIGHT-02c, 2026-12-12; World.dat v4, v1–v3 readable).
    - [ ] PIE cable/battery soak, charge indicator, EU accounting and circuit shedding (LIGHT-02d).
 4. **Combat feedback**
