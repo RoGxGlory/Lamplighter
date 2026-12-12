@@ -83,6 +83,10 @@ public:
 	/** Height map: highest solid block Z for each (X, Y) column (Size: 16 * 16). */
 	TArray<uint8> HeightMap;
 
+	/** Highest solid block Z in a local column, or -1 for an invalid coordinate. */
+	UFUNCTION(BlueprintPure, Category = "Voxel|Height")
+	int32 GetHeightAt(int32 X, int32 Y) const;
+
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).
 	 *
@@ -259,6 +263,9 @@ public:
 
 	/** Re-evaluate torch/lamp light-pool acquisition after a power-state change. */
 	void RefreshLightSources();
+
+	/** Recompute one column after an edit (non-solid blocks never raise the height). */
+	void RefreshHeightColumn(int32 X, int32 Y);
 
 	/** Player edit with rotation/state data. Flags the chunk as modified. */
 	void SetBlockWithMeta(int32 X, int32 Y, int32 Z, uint8 BlockID, uint8 MetaRotation);

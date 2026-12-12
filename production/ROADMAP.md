@@ -19,8 +19,8 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **74/74 Success** (2026-12-12) |
-| Working tree | LIGHT-01 slice (generator/lamp) under commit; unrelated content/editor changes excluded |
+| Automation | **75/75 Success** (2026-12-12) |
+| Working tree | VOX-02 slice (heightmaps) under commit; unrelated content/editor changes excluded |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Item registry/inventory depth (ITEM-01) and multi-nest convergence ecology (AI-02b) |
@@ -31,13 +31,14 @@ What is already playable:
   slots, day/night, weather, UI menu/pause/settings/loading;
 - four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
 - GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn,
-  damage vignette, player death screen (UI-01a), damage-type combat cues, generator/lamp;
+  damage vignette, player death screen (UI-01a), damage-type combat cues, generator/lamp,
+  edit-safe heightmaps;
 - entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
 - one deterministic authored POI (abandoned chapel) with a two-Angel nest, persisted across
   save/load;
 - world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
   with Continue and corruption fallback;
-- 74 automation tests and a deterministic simulation foundation in shadow mode.
+- 75 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
@@ -83,7 +84,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 74 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
+- [x] 75 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
@@ -215,7 +216,7 @@ post-launch plan. Gate: `/release-checklist` and `/launch-checklist` pass.
 ### Sprint 02 — Async voxel foundation
 
 - [ ] Paletted section storage types and tests.
-- [ ] Heightmap types and tests.
+- [x] Heightmap maintenance, queries and spawn scan start (VOX-02, 2026-12-12).
 - [ ] Immutable chunk snapshot and revision publication types.
 - [ ] Worker generation/meshing prototype behind a CVar; no default switch.
 - [ ] Benchmark before/after on a fixed route.

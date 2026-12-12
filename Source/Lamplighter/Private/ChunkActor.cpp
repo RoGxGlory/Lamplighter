@@ -136,7 +136,49 @@ void AChunkActor::SetBlock(int32 X, int32 Y, int32 Z, uint8 BlockID)
 	{
 		BlockData[GetBlockIndex(X, Y, Z)] = BlockID;
 		bIsModified = true;
+
+		const int32 Column = Y * CHUNK_SIZE_X + X;
+		if (BlockID != 0
+			&& !FBlockHelpers::IsNonSolidBlock(BlockID)
+			&& Z > HeightMap[Column])
+		{
+			HeightMap[Column] = static_cast<uint8>(Z);
+		}
+		else if (Z >= HeightMap[Column])
+		{
+			RefreshHeightColumn(X, Y);
+		}
 	}
+}
+
+int32 AChunkActor::GetHeightAt(const int32 X, const int32 Y) const
+{
+	if (X < 0 || X >= CHUNK_SIZE_X || Y < 0 || Y >= CHUNK_SIZE_Y || HeightMap.Num() != CHUNK_SIZE_X * CHUNK_SIZE_Y)
+	{
+		return -1;
+	}
+	return HeightMap[Y * CHUNK_SIZE_X + X];
+}
+
+void AChunkActor::RefreshHeightColumn(const int32 X, const int32 Y)
+{
+	if (X < 0 || X >= CHUNK_SIZE_X || Y < 0 || Y >= CHUNK_SIZE_Y)
+	{
+		return;
+	}
+
+	const int32 Column = Y * CHUNK_SIZE_X + X;
+	const int32 StartZ = FMath::Clamp(static_cast<int32>(HeightMap[Column]), 0, ChunkHeight - 1);
+	for (int32 Z = StartZ; Z >= 0; --Z)
+	{
+		const uint8 BlockID = BlockData[GetBlockIndex(X, Y, Z)];
+		if (BlockID != 0 && !FBlockHelpers::IsNonSolidBlock(BlockID))
+		{
+			HeightMap[Column] = static_cast<uint8>(Z);
+			return;
+		}
+	}
+	HeightMap[Column] = 0;
 }
 
 void AChunkActor::SetBlockGenerated(int32 X, int32 Y, int32 Z, uint8 BlockID)
@@ -235,6 +277,18 @@ void AChunkActor::SetBlockWithMeta(int32 X, int32 Y, int32 Z, uint8 BlockID, uin
 		}
 
 		bIsModified = true;
+
+		const int32 Column = Y * CHUNK_SIZE_X + X;
+		if (BlockID != 0
+			&& !FBlockHelpers::IsNonSolidBlock(BlockID)
+			&& Z > HeightMap[Column])
+		{
+			HeightMap[Column] = static_cast<uint8>(Z);
+		}
+		else if (Z >= HeightMap[Column])
+		{
+			RefreshHeightColumn(X, Y);
+		}
 	}
 }
 
@@ -1203,7 +1257,8 @@ void AChunkActor::ApplyPendingData()
 			uint8 TopZ = 0;
 			for (int32 Z = ChunkHeight - 1; Z >= 0; --Z)
 			{
-				if (BlockData[GetBlockIndex(X, Y, Z)] != 0)
+				const uint8 BlockID = BlockData[GetBlockIndex(X, Y, Z)];
+				if (BlockID != 0 && !FBlockHelpers::IsNonSolidBlock(BlockID))
 				{
 					TopZ = static_cast<uint8>(Z);
 					break;

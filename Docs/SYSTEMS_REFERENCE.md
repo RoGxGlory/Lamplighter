@@ -807,6 +807,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: cables, battery, EU accounting, multiple circuits/shedding, crafting
   acquisition, authored art/data rows.
 
+### 23. Heightmaps (VOX-02)
+
+- **Data**: `AChunkActor::HeightMap` stores the highest **solid** block Z per 16×16 column.
+  `FBlockHelpers::IsNonSolidBlock` (torch, future seeds/flowers) never raises it.
+- **Maintenance**: `SetBlock` and `SetBlockWithMeta` update the affected column incrementally:
+  a solid placed above the current top raises it; a removal at/above the top scans down to the
+  next solid. `ApplyPendingData` rebuilds the whole map from generated data with the same rule.
+- **Queries**: `AChunkActor::GetHeightAt(X,Y)` returns the local column height or -1;
+  `AWorldGenerator::GetHeightAtVoxel(X,Y)` resolves the chunk column and returns -1 when the
+  chunk is not loaded.
+- **Spawner**: `UMobSpawnerSystem::FindSpawnSurfaceZ` starts its downward scan at the heightmap
+  value instead of `ChunkHeight - 1`, while keeping the spawnable-floor and two-air-block checks
+  and the physical floor trace.
+- **Tests/evidence**: `Lamplighter.Voxel.HeightMap`; PIE evidence in
+  `production/evidence/vox-02-heightmap-2026-12-12.md`; suite 75/75.
+- **Reference**: ADR-0011 (data-oriented chunk store); no new ADR.
+- **Not yet implemented**: persisted heightmaps (rebuilt from blocks on load), the legacy
+  `FChunkData::RebuildHeightMap` alignment, and the 192-height migration (`VOX-06`).
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

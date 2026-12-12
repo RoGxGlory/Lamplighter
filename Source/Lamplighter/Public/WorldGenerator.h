@@ -614,6 +614,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	void WorldLocationToVoxelCoord(const FVector& WorldLocation, int32& OutX, int32& OutY, int32& OutZ) const;
 
+	/** Highest solid block Z in a world column, or -1 when the chunk is not loaded. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
+	int32 GetHeightAtVoxel(int32 WorldBlockX, int32 WorldBlockY) const;
+
 	// ==================== MINING QUEUE & TOOLS FACADE ====================
 
 	/** Current tool tier (Hand = 1 slot, Wood = 2, Stone = 3, Iron = 4, Diamond = 5, Obsidian = 6) */

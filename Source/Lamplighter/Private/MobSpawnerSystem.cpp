@@ -504,7 +504,14 @@ bool UMobSpawnerSystem::FindSpawnSurfaceZ(
 		return false;
 	}
 
-	for (int32 Z = WorldGenerator->ChunkHeight - 1; Z >= 0; --Z)
+	const int32 HeightMapZ = WorldGenerator->GetHeightAtVoxel(VoxelX, VoxelY);
+	if (HeightMapZ < 0)
+	{
+		// The column is not streamed; never spawn from predicted terrain.
+		return false;
+	}
+
+	for (int32 Z = FMath::Min(HeightMapZ, WorldGenerator->ChunkHeight - 1); Z >= 0; --Z)
 	{
 		uint8 BlockID = 0;
 		if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, Z, BlockID))

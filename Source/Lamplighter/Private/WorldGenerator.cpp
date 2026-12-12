@@ -726,6 +726,21 @@ bool AWorldGenerator::GetVoxelAt(int32 WorldBlockX, int32 WorldBlockY, int32 Wor
 	return false;
 }
 
+int32 AWorldGenerator::GetHeightAtVoxel(const int32 WorldBlockX, const int32 WorldBlockY) const
+{
+	const int32 ChunkX = FMath::FloorToInt(static_cast<float>(WorldBlockX) / static_cast<float>(CHUNK_SIZE_X));
+	const int32 ChunkY = FMath::FloorToInt(static_cast<float>(WorldBlockY) / static_cast<float>(CHUNK_SIZE_Y));
+	AChunkActor* const* FoundChunk = ActiveChunks.Find(FChunkCoord(ChunkX, ChunkY));
+	if (!FoundChunk || !IsValid(*FoundChunk))
+	{
+		return -1;
+	}
+
+	const int32 LocalX = WorldBlockX - ChunkX * CHUNK_SIZE_X;
+	const int32 LocalY = WorldBlockY - ChunkY * CHUNK_SIZE_Y;
+	return (*FoundChunk)->GetHeightAt(LocalX, LocalY);
+}
+
 bool AWorldGenerator::GetBlockAtWorldLocation(const FVector& WorldLocation, uint8& OutBlockID) const
 {
 	int32 VoxelX, VoxelY, VoxelZ;

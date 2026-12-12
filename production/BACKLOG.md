@@ -44,7 +44,7 @@ next. Update status on the board, not here, so there is one source of truth.
 |---|---|---|
 | ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0026 indexed |
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
-| VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | **Critical blocker** |
+| VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | Heightmaps done 2026-12-12; async gen/light/mesh remains the critical blocker |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
 | AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
@@ -61,7 +61,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 74 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 75 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -97,7 +97,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ID | Item | Epic | Size | Status | Depends | Source |
 |---|---|---|---|---|---|---|
 | VOX-01 | Paletted section storage + packed words | VOX | XL | **Next** | — | ADR-0011 |
-| VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Next** | — | Gap register §2 |
+| VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Done** | — | ADR-0011; edit-safe heightmaps + spawn scan, PIE 2026-12-12 |
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
 | VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
 | VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
@@ -280,7 +280,12 @@ next. Update status on the board, not here, so there is one source of truth.
 ### VOX-01 / VOX-02 - Paletted storage + heightmaps
 
 - Section storage supports direct, paletted, and packed representations with stable IDs.
-- Heightmaps match full column scans on generated and edited chunks.
+- Heightmaps match full column scans on generated and edited chunks (VOX-02, 2026-12-12):
+  `SetBlock`/`SetBlockWithMeta` maintain the column incrementally, `ApplyPendingData` rebuilds,
+  `GetHeightAt`/`GetHeightAtVoxel` expose it, and the spawner starts at the heightmap.
+- PIE evidence: `production/evidence/vox-02-heightmap-2026-12-12.md`; test
+  `Lamplighter.Voxel.HeightMap`.
+- Remaining: persisted heightmaps, legacy `FChunkData` alignment, 192-height migration (VOX-06).
 - Round-trip and boundary tests pass; no Game Thread behavior change until VOX-03.
 
 ### VOX-03 — Snapshot/publication
