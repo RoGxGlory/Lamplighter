@@ -51,6 +51,16 @@ namespace
 			Data.QuickSlots.Add(Slot);
 		}
 
+		FSavedBattery BatteryA;
+		BatteryA.Voxel = FIntVector(-120, 340, 77);
+		BatteryA.Charge = 412.5f;
+		Data.Batteries.Add(BatteryA);
+
+		FSavedBattery BatteryB;
+		BatteryB.Voxel = FIntVector(1210, -40, 65);
+		BatteryB.Charge = 0.0f;
+		Data.Batteries.Add(BatteryB);
+
 		FPOIInstance POI;
 		POI.RegionCoord = FIntPoint(1, -2);
 		POI.Type = EPOIType::Chapel;
@@ -132,6 +142,19 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Summary reads"), LamplighterSave::ReadWorldSummary(Directory, SummaryName, SummarySeed));
 	TestEqual(TEXT("Summary name"), SummaryName, Expected.WorldName);
 	TestEqual(TEXT("Summary seed"), SummarySeed, Expected.WorldSeed);
+
+	TestEqual(TEXT("Battery count"), Loaded.Batteries.Num(), Expected.Batteries.Num());
+	if (Loaded.Batteries.Num() == Expected.Batteries.Num())
+	{
+		for (int32 Index = 0; Index < Expected.Batteries.Num(); ++Index)
+		{
+			TestTrue(TEXT("Battery voxel round-trips"),
+				Loaded.Batteries[Index].Voxel == Expected.Batteries[Index].Voxel);
+			TestTrue(TEXT("Battery charge round-trips"),
+				FMath::IsNearlyEqual(Loaded.Batteries[Index].Charge,
+					Expected.Batteries[Index].Charge, 0.01f));
+		}
+	}
 
 	TestEqual(TEXT("POI count"), Loaded.POIs.Num(), Expected.POIs.Num());
 	if (Loaded.POIs.Num() == Expected.POIs.Num() && Loaded.POIs.Num() > 0)

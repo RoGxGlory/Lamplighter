@@ -296,6 +296,7 @@ void AWorldGenerator::BeginPlay()
 	if (!bHasLoadedSaveData)
 	{
 		UQuickSlotsInventorySystem::ClearAllQuickSlots();
+		BatteryCharges.Reset();
 	}
 
 	// Initial player positioning check. A resumed world streams around the saved position even
@@ -4259,6 +4260,14 @@ bool AWorldGenerator::LoadWorldState()
 		}
 	}
 
+	BatteryCharges.Reset();
+	for (const FSavedBattery& Battery : Data.Batteries)
+	{
+		BatteryCharges.Add(
+			Battery.Voxel,
+			FMath::Clamp(Battery.Charge, 0.0f, LamplighterPower::BatteryCapacitySeconds));
+	}
+
 	if (Data.ToolTier <= static_cast<uint8>(EToolTier::Obsidian))
 	{
 		CurrentToolTier = static_cast<EToolTier>(Data.ToolTier);
@@ -4391,6 +4400,15 @@ bool AWorldGenerator::SaveWorldState()
 	if (UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr)
 	{
 		Data.POIs = POI->GetInstancesArray();
+	}
+
+	Data.Batteries.Reset();
+	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
+	{
+		FSavedBattery Battery;
+		Battery.Voxel = Pair.Key;
+		Battery.Charge = Pair.Value;
+		Data.Batteries.Add(Battery);
 	}
 
 	FString Error;

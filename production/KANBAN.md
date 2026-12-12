@@ -402,6 +402,7 @@ M0 and the current sprint, so the board does not re-open them:
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).
 - LIGHT-02a - battery backup: charge 5 s/s in the generator field, 1 s/s draw when offline, 600 s capacity; generator-or-battery lamp power; 98/98 (2026-12-12).
 - LIGHT-02b - cable network: Cable block, 6-neighbour flood fill from generator/batteries, network lamps and battery drain attribution; 98/98; PIE cable soak pending (2026-12-12).
+- LIGHT-02c - battery persistence: World.dat v4 battery voxel/charge table, v1–v3 readable, clamps; 98/98; indicator/EU/shedding remain (2026-12-12).
 - VOX-02 - edit-safe heightmaps and heightmap-led spawn scan (2026-12-12).
 - LOOT-02 - chapel container one-time loot and persisted looted ids (ADR-0032) (2026-12-12).
 - UI-02a - live 9-slot inventory and Angel threat rim (ADR-0033) (2026-12-12).

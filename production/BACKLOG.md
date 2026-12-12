@@ -160,7 +160,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | COLONY-01 | NPC schedules/jobs/recruitment | COLONY | XL | **Later** | POI-03 | `npc-colony.md` |
 | LIGHT-02a | Battery backup (charge/discharge) | LIGHT | M | **Done** | LIGHT-01 | 98/98; 600 s capacity, 5 s/s charge, 1 s/s backup draw, generator-or-battery lamp power; no persistence yet |
 | LIGHT-02b | Cable power network (6-neighbour flood fill) | LIGHT | M | **Done (code; PIE soak pending)** | LIGHT-02a | 98/98; cables/generator/batteries → lamps, battery network attribution; persistence/indicator/shedding remain |
-| LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Next** (02c) | LIGHT-02b | PIE cable soak, battery persistence/indicator, EU accounting, circuit shedding |
+| LIGHT-02c | Battery persistence (save v4) | LIGHT | S | **Done** | LIGHT-02a | 98/98; battery voxel+charge in World.dat v4, v1–v3 readable, clamps; indicator/EU/shedding remain |
+| LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Next** (02d) | LIGHT-02b/c | PIE cable soak, battery indicator, EU accounting, circuit shedding |
 | AI-04 | Multi-observer/last-seen Angel behavior | AI | L | **Later** | AI-02 | `weeping-angels.md` |
 | PERF-02 | Mob LODs + dithered fade | PERF | M | **Later** | — | `p1-remaining-plan.md` |
 | AUDIO-02 | Ambience, Angel cues, music | AUDIO | L | **Later** | AUDIO-01 | Audio GDD |

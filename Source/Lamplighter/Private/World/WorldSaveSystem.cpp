@@ -1,5 +1,7 @@
 #include "World/WorldSaveSystem.h"
 
+#include "Power/PowerRules.h"
+
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
@@ -86,6 +88,16 @@ namespace
 				Slot.BlockID = 0;
 				Slot.ItemCount = 0;
 			}
+		}
+
+		Data.Batteries.SetNum(FMath::Min(Data.Batteries.Num(), LamplighterSave::MaxSavedBatteries));
+		for (FSavedBattery& Battery : Data.Batteries)
+		{
+			Battery.Voxel.X = FMath::Clamp(Battery.Voxel.X, -1000000, 1000000);
+			Battery.Voxel.Y = FMath::Clamp(Battery.Voxel.Y, -1000000, 1000000);
+			Battery.Voxel.Z = FMath::Clamp(Battery.Voxel.Z, -1000000, 1000000);
+			Battery.Charge = FMath::Clamp(
+				Battery.Charge, 0.0f, LamplighterPower::BatteryCapacitySeconds);
 		}
 
 		Data.POIs.SetNum(FMath::Min(Data.POIs.Num(), MaxSavedPOIs));
@@ -229,6 +241,20 @@ bool LamplighterSave::SaveWorldState(
 		{
 			WriteBoundedString(Archive, Looted.ToString());
 		}
+	}
+
+	int32 BatteryCount = Sanitized.Batteries.Num();
+	Archive << BatteryCount;
+	for (const FSavedBattery& Battery : Sanitized.Batteries)
+	{
+		int32 X = Battery.Voxel.X;
+		int32 Y = Battery.Voxel.Y;
+		int32 Z = Battery.Voxel.Z;
+		float Charge = Battery.Charge;
+		Archive << X;
+		Archive << Y;
+		Archive << Z;
+		Archive << Charge;
 	}
 
 	const FString FinalPath = GetWorldSaveFilePath(WorldDirectory);
@@ -456,6 +482,39 @@ bool LamplighterSave::LoadWorldState(
 			POI.bVillageLit = (Flags & 8) != 0;
 			POI.AngelAnchors = MoveTemp(Anchors);
 			POI.LootedContainers = MoveTemp(Looted);
+		}
+	}
+
+	if (Version >= 4)
+	{
+		int32 BatteryCount = 0;
+		Reader << BatteryCount;
+		if (BatteryCount < 0 || BatteryCount > MaxSavedBatteries)
+		{
+			OutError = TEXT("The battery count is out of range.");
+			return false;
+		}
+
+		const int64 RemainingBatteryBytes = Reader.TotalSize() - Reader.Tell();
+		if (RemainingBatteryBytes < static_cast<int64>(BatteryCount) * (4 + 4 + 4 + 4))
+		{
+			OutError = TEXT("The battery table is truncated.");
+			return false;
+		}
+
+		Data.Batteries.SetNum(BatteryCount);
+		for (FSavedBattery& Battery : Data.Batteries)
+		{
+			int32 X = 0;
+			int32 Y = 0;
+			int32 Z = 0;
+			float Charge = 0.0f;
+			Reader << X;
+			Reader << Y;
+			Reader << Z;
+			Reader << Charge;
+			Battery.Voxel = FIntVector(X, Y, Z);
+			Battery.Charge = Charge;
 		}
 	}
 

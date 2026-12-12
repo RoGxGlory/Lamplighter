@@ -806,7 +806,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Cables (LIGHT-02b)**: Cable block 31. `FloodPoweredCables` floods 6-neighbour cable blocks
   from the active generator and charged batteries; lamps adjacent to a powered cable are powered.
   `RebuildPowerNetwork` runs around `TickBatteries`; a battery drains only when not charging and
-  a local or network lamp draws from it. Persistence/indicator/shedding are LIGHT-02c.
+  a local or network lamp draws from it.
+- **Battery persistence (LIGHT-02c)**: `World.dat` v4 adds `FSavedBattery` voxel+charge entries;
+  v1–v3 still load with an empty battery list. Charges are clamped to capacity and pruned when the
+  battery block disappears. A visible charge indicator and EU/shedding are still pending.
 - **Gameplay light**: `GetPowerLightAt` returns `max(0, 15 - distance)` within 8 blocks;
   `VoxelLightQuery::CalculateLightLevel` takes the max of sky, torch and powered-lamp light, so
   mob spawning and the Angel darkness gate respect lamps. An unpowered lamp contributes 0.

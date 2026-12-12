@@ -11,6 +11,13 @@
  * Kept as a plain value type instead of FQuickSlotData so the save format does not depend on
  * the inventory widget layer. The converter lives in the world save implementation.
  */
+/** One tracked battery: world voxel and stored charge in seconds (v4+). */
+struct LAMPLIGHTER_API FSavedBattery
+{
+	FIntVector Voxel = FIntVector::ZeroValue;
+	float Charge = 0.0f;
+};
+
 struct LAMPLIGHTER_API FSavedQuickSlot
 {
 	/** Stable item id (v3+). */
@@ -58,6 +65,9 @@ struct LAMPLIGHTER_API FWorldSaveData
 
 	/** POI instance records. Geometry is regenerated; only these small records are stored. */
 	TArray<FPOIInstance> POIs;
+
+	/** Battery charge states (v4+). Missing entries start empty. */
+	TArray<FSavedBattery> Batteries;
 };
 
 /**
@@ -70,10 +80,11 @@ struct LAMPLIGHTER_API FWorldSaveData
  *   uint8 ToolTier | float TimeOfDay | int32 DayCount | int32 CurrentWeather |
  *   int32 TargetWeather | float TransitionAlpha | float TimeRemaining |
  *   int32 SlotCount | SlotCount * (int32 ItemID, int32 Count, int32 MaxStack) |
- *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids)
+ *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids) |
+ *   int32 BatteryCount | BatteryCount * (int32 X, Y, Z, float Charge)
  *
- * Version 1 (no POI section) and version 2 (uint8 BlockID per slot) are still readable;
- * version 3 adds the stable item id.
+ * Version 1 (no POI section), version 2 (uint8 BlockID per slot) and version 3 (int32 ItemID)
+ * are still readable; version 4 adds battery charge states.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -81,7 +92,7 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 3;
+	inline constexpr int32 WorldSaveVersion = 4;
 
 	/** Oldest schema still readable (v1 has no POI section). */
 	inline constexpr int32 MinWorldSaveVersion = 1;
@@ -91,6 +102,9 @@ namespace LamplighterSave
 
 	/** Maximum accepted quick-slot entries in a save file. */
 	inline constexpr int32 MaxSavedQuickSlots = 64;
+
+	/** Maximum accepted battery entries in a save file. */
+	inline constexpr int32 MaxSavedBatteries = 4096;
 
 	/** Absolute path of `World.dat` inside a world directory. */
 	LAMPLIGHTER_API FString GetWorldSaveFilePath(const FString& WorldDirectory);
