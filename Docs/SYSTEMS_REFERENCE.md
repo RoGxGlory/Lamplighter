@@ -996,19 +996,21 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   at 1440p and above), Custom (50–100 % slider). Stored as `GraphicsPreset` + `ResolutionScale` in
   `[Lamplighter.GameSettings]`, applied at GameInstance init and on every change.
 - **Upscalers**: TSR (built in), DLSS 4.5 (optional NVIDIA plugin), FSR 4.1.2 (optional project
-  plugin). `Upscaler` is persisted; only available entries are listed; applying one disables the
-  other. Defaults stay TSR/Quality.
+  plugin) and TAA (native, cheaper AA). `Upscaler` is persisted; only available entries are listed;
+  applying one disables the others. Defaults stay TSR/Quality below 1440p, TSR/Performance at 1440p.
 - **Renderer mapping**: `r.AntiAliasingMethod=4` + `r.TemporalAA.Upsampling=1`; TSR uses
   `r.ScreenPercentage`, DLSS `r.NGX.DLSS.Enable` + screen percentage, FSR
-  `r.FidelityFX.FSR.Enabled` + `QualityMode` (100/67/59/50 → Native/Quality/Balanced/Performance).
+  `r.FidelityFX.FSR.Enabled` + `QualityMode` (100/67/59/50 → Native/Quality/Balanced/Performance),
+  TAA `r.AntiAliasingMethod=2` + screen percentage.
 - **UI**: "Upscaler" dropdown, "Profil graphique" dropdown, "Résolution interne (%)" slider and
   a note that changes with the selected technique.
 - **Measured** (RTX 4070 Ti, clean pass, no background game): 1600×900 67 % — TSR 6.27 ms / GPU
   5.58, DLSS 6.22 / 5.48, FSR 6.09 / 5.26; 2560×1440 67 % — TSR 7.98 / 7.26, DLSS 7.64 / 6.78,
   FSR 7.42 / 6.61; 1440p native Quality 11.33 / 10.62 (~88 FPS); 1440p 50 % 7.05 / 6.21. Peak
   VRAM 6.3 GB. TSR remains the default; all three are competitive.
-- **Native 1440p budget**: Lumen GI+reflections 1.09 ms, shadows 0.67 ms, volumetrics 0.71 ms;
-  the remaining ~8 ms is base pass + TSR + post + submission. Resolution preset is the real lever.
+- **Native 1440p budget**: Lumen GI+reflections 1.09 ms, shadows 0.67 ms, volumetrics 0.71 ms,
+  TSR→TAA 1.48 ms; the remaining ~8 ms is base pass + post + submission. Resolution preset is the
+  main lever; TAA is the optional native AA economy.
 - **Install**: DLSS in `Engine/Plugins/Marketplace/DLSS` (v8.9.0); FSR in `Plugins/FSR`
   (v4.1.2, git-ignored) with `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch`; plugins are
   optional in the uproject. See `Docs/architecture/adr-0035-dlss-fsr-upscalers.md`.

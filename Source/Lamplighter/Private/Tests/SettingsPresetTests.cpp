@@ -85,6 +85,10 @@ bool FSettingsPresetScaleMappingTest::RunTest(const FString& Parameters)
 		static_cast<int32>(UGameSettingsSubsystem::DefaultPresetForHeight(900)),
 		static_cast<int32>(ELamplighterGraphicsPreset::Quality));
 
+	TestTrue(
+		TEXT("TAA is always available"),
+		UGameSettingsSubsystem::IsUpscalerAvailable(3));
+
 	return true;
 }
 

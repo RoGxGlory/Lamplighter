@@ -221,7 +221,7 @@ void UGameSettingsSubsystem::ApplyClamps()
 	Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(
 		FMath::Clamp(static_cast<int32>(Settings.GraphicsPreset), 0, 2));
 	Settings.ResolutionScale = FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100);
-	Settings.Upscaler = FMath::Clamp(Settings.Upscaler, 0, 2);
+	Settings.Upscaler = FMath::Clamp(Settings.Upscaler, 0, 3);
 	if (!IsUpscalerAvailable(Settings.Upscaler))
 	{
 		UE_LOG(LogGameSettings, Warning,
@@ -334,7 +334,7 @@ void UGameSettingsSubsystem::SetResolutionScale(const int32 Value)
 
 void UGameSettingsSubsystem::SetUpscaler(const int32 Value)
 {
-	const int32 Requested = FMath::Clamp(Value, 0, 2);
+	const int32 Requested = FMath::Clamp(Value, 0, 3);
 	if (!IsUpscalerAvailable(Requested))
 	{
 		UE_LOG(LogGameSettings, Warning,
@@ -396,7 +396,6 @@ void UGameSettingsSubsystem::ApplyGraphicsSettings()
 	// All three upscalers are temporal: keep the engine in TSR mode so the plugin can replace
 	// the temporal upscale pass. The internal percentage drives TSR and DLSS; FSR maps it to a
 	// quality mode and ignores the screen percentage.
-	SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
 	SetIntCVar(TEXT("r.TemporalAA.Upsampling"), 1);
 
 	const int32 Scale = FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100);
@@ -410,18 +409,27 @@ void UGameSettingsSubsystem::ApplyGraphicsSettings()
 	switch (EffectiveUpscaler)
 	{
 	case 1:
+		SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
 		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
 		SetDLSSEnabled(true);
 		SetIntCVar(TEXT("r.NGX.DLSS.Enable"), 1);
 		break;
 
 	case 2:
+		SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
 		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
 		SetIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), FSRQualityModeForScale(Scale));
 		SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), 1);
 		break;
 
+	case 3:
+		// Native TAA: ~1.6 ms cheaper than TSR at 1440p, at the cost of more aliasing/ghosting.
+		SetIntCVar(TEXT("r.AntiAliasingMethod"), 2);
+		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
+		break;
+
 	default:
+		SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
 		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
 		break;
 	}

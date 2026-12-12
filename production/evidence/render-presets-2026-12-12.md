@@ -8,7 +8,8 @@ background**; its numbers are invalid and were replaced by the clean pass below.
 ## Implementation
 
 - `FGameSettings` gains `GraphicsPreset` (`ELamplighterGraphicsPreset`), `ResolutionScale` (50–100)
-  and `Upscaler` (0 TSR, 1 DLSS, 2 FSR). They persist in `[Lamplighter.GameSettings]`.
+  and `Upscaler` (0 TSR, 1 DLSS, 2 FSR, 3 TAA native). They persist in
+  `[Lamplighter.GameSettings]`.
 - `UGameSettingsSubsystem::ApplyGraphicsSettings()` sets `r.AntiAliasingMethod=4`,
   `r.TemporalAA.Upsampling=1`, then the selected technique:
   - TSR: `r.ScreenPercentage=<scale>`;
@@ -67,8 +68,12 @@ Applying one disables the other; TSR remains the default.
 | DLSS 4.5 | 6.22 / 5.48 ms | 7.64 / 6.78 ms |
 | FSR 4.1.2 (patched, 3.1 provider) | 6.09 / 5.26 ms | 7.42 / 6.61 ms |
 
-- All three are **within 0.2 ms at 1600×900 and 0.6 ms at 1440p**. FSR is marginally ahead in
-  this run, then DLSS, then TSR; the gap is inside run-to-run variance, not a product ranking.
+**TAA native** is also selectable: at 1440p 100 % it runs **9.85 ms / GPU 9.13** versus TSR
+11.33 / 10.62 (−13 %), with more aliasing/ghosting. It is an option, not the default. The pattern
+is the same at 1600×900; TSR remains the authored AA and the default.
+
+- All three upscalers are **within 0.2 ms at 1600×900 and 0.6 ms at 1440p**. FSR is marginally ahead
+  in this run, then DLSS, then TSR; the gap is inside run-to-run variance, not a product ranking.
 - **FSR plugin patch**: the stock UE 5.8 build asserts in
   `FFXD3D12Backend::GetAvailableVRAM()` during loading-screen passes because the D3D12 adapter is
   not chosen yet. `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch` guards `HasAdapter()` and

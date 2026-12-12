@@ -56,7 +56,7 @@ struct FGameSettings
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	int32 ResolutionScale = 100;
 
-	/** 0 = TSR (built in), 1 = NVIDIA DLSS, 2 = AMD FSR. */
+	/** 0 = TSR (built in), 1 = NVIDIA DLSS, 2 = AMD FSR, 3 = TAA (native, cheaper AA). */
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	int32 Upscaler = 0;
 

@@ -50,23 +50,21 @@ Performance **125**, 50 % **142**.
 4. **Wrong layer**: chunk generation, worker meshing, UI ticks and collisions are CPU/load work;
    the steady-state limiter is the GPU at native resolution.
 
-## Native Quality pass budget (1440p, TSR 100 %)
-
-Diagnostics were applied through `[SystemSettings]` because the scalability system overrides
-`-ExecCmds` values for these CVars. They are **not shipped**; they tell us where the 10.6 ms GPU
-budget goes.
+## Native Quality budget (1440p)
 
 | Variant | Frame p50 | GPU p50 | Delta |
 |---|---:|---:|---:|
-| Baseline Quality | 11.33 ms | 10.62 ms | — |
-| Lumen GI + reflections off | 10.24 ms | 9.47 ms | **−1.09 ms** |
-| Shadows off (`r.ShadowQuality=0`) | 10.66 ms | 9.92 ms | **−0.67 ms** |
-| Volumetric fog + clouds off | 10.62 ms | 9.77 ms | **−0.71 ms** |
+| Baseline Quality (TSR) | 11.33 ms | 10.62 ms | — |
+| Lumen GI + reflections off | 10.24 ms | 9.47 ms | −1.09 ms |
+| Shadows off | 10.66 ms | 9.92 ms | −0.67 ms |
+| Volumetrics off | 10.62 ms | 9.77 ms | −0.71 ms |
+| TAA at native (in-game option) | **9.85 ms** | **9.13 ms** | **−1.48 ms** |
+| No AA (diagnostic) | 9.81 ms | 9.07 ms | −1.52 ms |
 
-Each of the three is under 1.1 ms and costs a visible feature; none justifies changing the authored
-look. The remaining **~8 ms** is the deferred base pass, TSR reconstruction, post-processing and
-draw submission — the same conclusion the 1600×900 shadow test reached. The practical native-safe
-lever is the internal-resolution preset: 67 % = 7.98 ms (~125 FPS), 50 % = 7.05 ms (~142 FPS).
+TSR is the most expensive anti-aliasing path at native 1440p: TAA saves ~1.5 ms (−13 %) but shows
+more aliasing/ghosting. It is exposed as **TAA (natif)** in the upscaler dropdown, not the default.
+The remaining ~8–9 ms is the deferred base pass, TSR/TAA reconstruction, post-processing and draw
+submission; Lumen/shadow/volumetric knobs are each under 1.1 ms and remove visible features.
 
 ## Default preset by resolution
 
