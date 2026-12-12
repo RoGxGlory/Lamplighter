@@ -191,9 +191,54 @@ FText UContainerWidget::GetContainerTitle() const
 	return ContainerDisplayName(ContainerId);
 }
 
+void UContainerStackProxy::HandleClicked()
+{
+	if (Owner.IsValid())
+	{
+		Owner->TakeStack(Index);
+	}
+}
+
+void UContainerWidget::TakeStack(const int32 Index)
+{
+	AWorldGenerator* Generator = ContainerGenerator.Get();
+	if (!Generator)
+	{
+		return;
+	}
+
+	FName ContainerIdOut = NAME_None;
+	FPOIItemStack Taken;
+	int32 RemainingStacks = 0;
+	if (!Generator->TakePOIContainerStackAtVoxel(
+		ContainerVoxel, GetOwningPlayerPawn(), Index,
+		ContainerIdOut, Taken, RemainingStacks))
+	{
+		if (StatusText)
+		{
+			StatusText->SetText(LOCTEXT("ContainerAlreadyLooted", "DÉJÀ VIDE"));
+		}
+		return;
+	}
+
+	if (Stacks.IsValidIndex(Index))
+	{
+		Stacks.RemoveAt(Index);
+	}
+	if (RemainingStacks <= 0)
+	{
+		HideContainer();
+		return;
+	}
+
+	RefreshRows();
+}
+
 void UContainerWidget::RefreshRows()
 {
 	using namespace LamplighterUI;
+
+	StackProxies.Reset();
 
 	if (TitleText)
 	{
@@ -221,8 +266,9 @@ void UContainerWidget::RefreshRows()
 		return;
 	}
 
-	for (const FPOIItemStack& Stack : Stacks)
+	for (int32 StackIndex = 0; StackIndex < Stacks.Num(); ++StackIndex)
 	{
+		const FPOIItemStack& Stack = Stacks[StackIndex];
 		if (Stack.BlockID == 0 || Stack.Count <= 0)
 		{
 			continue;
@@ -266,6 +312,26 @@ void UContainerWidget::RefreshRows()
 		if (UHorizontalBoxSlot* CountSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(Count)))
 		{
 			CountSlot->SetVerticalAlignment(VAlign_Center);
+			CountSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		}
+
+		UButton* TakeButton = WidgetTree->ConstructWidget<UButton>();
+		TakeButton->SetBackgroundColor(Raised());
+		UTextBlock* TakeLabel = WidgetTree->ConstructWidget<UTextBlock>();
+		TakeLabel->SetText(LOCTEXT("ContainerTakeOne", "PRENDRE"));
+		TakeLabel->SetFont(MonoFont(10));
+		TakeLabel->SetColorAndOpacity(FSlateColor(Bone()));
+		TakeButton->AddChild(TakeLabel);
+
+		UContainerStackProxy* Proxy = NewObject<UContainerStackProxy>(this);
+		Proxy->Owner = this;
+		Proxy->Index = StackIndex;
+		StackProxies.Add(Proxy);
+		TakeButton->OnClicked.AddDynamic(Proxy, &UContainerStackProxy::HandleClicked);
+
+		if (UHorizontalBoxSlot* TakeSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(TakeButton)))
+		{
+			TakeSlot->SetVerticalAlignment(VAlign_Center);
 		}
 	}
 }

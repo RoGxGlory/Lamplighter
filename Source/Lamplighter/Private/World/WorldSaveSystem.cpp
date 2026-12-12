@@ -115,6 +115,21 @@ namespace
 				Anchor.Z = FMath::Clamp(Anchor.Z, 0, 4096);
 			}
 			POI.LootedContainers.SetNum(FMath::Min(POI.LootedContainers.Num(), MaxSavedLootedContainers));
+			POI.ContainerStates.SetNum(FMath::Min(
+				POI.ContainerStates.Num(), LamplighterSave::MaxSavedContainerStates));
+			for (FPOIContainerState& State : POI.ContainerStates)
+			{
+				State.Remaining.SetNum(FMath::Min(
+					State.Remaining.Num(), LamplighterSave::MaxSavedContainerStacks));
+				for (FPOIItemStack& Stack : State.Remaining)
+				{
+					Stack.Count = FMath::Clamp(Stack.Count, 0, MaxQuickSlotCount);
+				}
+				State.Remaining.RemoveAll([](const FPOIItemStack& Stack)
+				{
+					return Stack.BlockID == 0 || Stack.Count <= 0;
+				});
+			}
 		}
 	}
 }
@@ -240,6 +255,22 @@ bool LamplighterSave::SaveWorldState(
 		for (const FName& Looted : POI.LootedContainers)
 		{
 			WriteBoundedString(Archive, Looted.ToString());
+		}
+
+		int32 ContainerStateCount = POI.ContainerStates.Num();
+		Archive << ContainerStateCount;
+		for (const FPOIContainerState& State : POI.ContainerStates)
+		{
+			WriteBoundedString(Archive, State.Id.ToString());
+			int32 StackCount = State.Remaining.Num();
+			Archive << StackCount;
+			for (const FPOIItemStack& Stack : State.Remaining)
+			{
+				uint8 BlockID = Stack.BlockID;
+				int32 Count = Stack.Count;
+				Archive << BlockID;
+				Archive << Count;
+			}
 		}
 	}
 
@@ -469,6 +500,46 @@ bool LamplighterSave::LoadWorldState(
 					return false;
 				}
 				Looted.Add(FName(*ContainerId));
+			}
+
+			if (Version >= 5)
+			{
+				int32 ContainerStateCount = 0;
+				Reader << ContainerStateCount;
+				if (ContainerStateCount < 0 || ContainerStateCount > MaxSavedContainerStates)
+				{
+					OutError = TEXT("The POI container-state count is out of range.");
+					return false;
+				}
+				POI.ContainerStates.SetNum(ContainerStateCount);
+				for (FPOIContainerState& State : POI.ContainerStates)
+				{
+					FString StateId;
+					if (!ReadBoundedString(Reader, StateId))
+					{
+						OutError = TEXT("The POI container-state id is corrupted.");
+						return false;
+					}
+					State.Id = FName(*StateId);
+
+					int32 StackCount = 0;
+					Reader << StackCount;
+					if (StackCount < 0 || StackCount > MaxSavedContainerStacks)
+					{
+						OutError = TEXT("The POI container stack count is out of range.");
+						return false;
+					}
+					State.Remaining.SetNum(StackCount);
+					for (FPOIItemStack& Stack : State.Remaining)
+					{
+						uint8 BlockID = 0;
+						int32 Count = 0;
+						Reader << BlockID;
+						Reader << Count;
+						Stack.BlockID = BlockID;
+						Stack.Count = Count;
+					}
+				}
 			}
 
 			POI.RegionCoord = FIntPoint(RegionX, RegionY);

@@ -47,6 +47,19 @@ struct LAMPLIGHTER_API FPOIContainerSpec
 	TArray<FPOIItemStack> DefaultContents;
 };
 
+/** Remaining stacks of one opened container (v5+); defaults are generated on first open. */
+USTRUCT(BlueprintType)
+struct LAMPLIGHTER_API FPOIContainerState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "POI")
+	FName Id;
+
+	UPROPERTY(BlueprintReadOnly, Category = "POI")
+	TArray<FPOIItemStack> Remaining;
+};
+
 /**
  * Deterministic, value-only layout for one region.
  *
@@ -125,6 +138,10 @@ struct LAMPLIGHTER_API FPOIInstance
 	/** Container ids whose loot has already been taken. */
 	UPROPERTY(BlueprintReadOnly, Category = "POI")
 	TArray<FName> LootedContainers;
+
+	/** Per-container remaining stacks for partially looted containers (v5+). */
+	UPROPERTY(BlueprintReadOnly, Category = "POI")
+	TArray<FPOIContainerState> ContainerStates;
 
 	bool IsValid() const { return Type != EPOIType::None; }
 };

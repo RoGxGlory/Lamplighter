@@ -80,11 +80,12 @@ struct LAMPLIGHTER_API FWorldSaveData
  *   uint8 ToolTier | float TimeOfDay | int32 DayCount | int32 CurrentWeather |
  *   int32 TargetWeather | float TransitionAlpha | float TimeRemaining |
  *   int32 SlotCount | SlotCount * (int32 ItemID, int32 Count, int32 MaxStack) |
- *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids) |
+ *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids,
+ *                                container states) |
  *   int32 BatteryCount | BatteryCount * (int32 X, Y, Z, float Charge)
  *
- * Version 1 (no POI section), version 2 (uint8 BlockID per slot) and version 3 (int32 ItemID)
- * are still readable; version 4 adds battery charge states.
+ * Version 1 (no POI section), version 2 (uint8 BlockID per slot), version 3 (int32 ItemID) and
+ * version 4 (batteries) are still readable; version 5 adds per-container remaining stacks.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -92,7 +93,7 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 4;
+	inline constexpr int32 WorldSaveVersion = 5;
 
 	/** Oldest schema still readable (v1 has no POI section). */
 	inline constexpr int32 MinWorldSaveVersion = 1;
@@ -105,6 +106,12 @@ namespace LamplighterSave
 
 	/** Maximum accepted battery entries in a save file. */
 	inline constexpr int32 MaxSavedBatteries = 4096;
+
+	/** Maximum accepted container-state entries per POI. */
+	inline constexpr int32 MaxSavedContainerStates = 64;
+
+	/** Maximum accepted remaining stacks per container. */
+	inline constexpr int32 MaxSavedContainerStacks = 32;
 
 	/** Absolute path of `World.dat` inside a world directory. */
 	LAMPLIGHTER_API FString GetWorldSaveFilePath(const FString& WorldDirectory);

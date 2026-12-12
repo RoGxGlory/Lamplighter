@@ -858,13 +858,16 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `UContainerWidget`; **TOUT PRENDRE** calls `AWorldGenerator::LootPOIContainerAtVoxel` (the
   existing one-time loot + `OnPOIContainerLooted`). Headless paths without a panel still loot
   immediately.
-- **Panel (ITEM-02d)**: kicker CHAPELLE ABANDONNÉE, title from the container id (RELIQUAIRE,
+- **Panel (ITEM-02d/e)**: kicker CHAPELLE ABANDONNÉE, title from the container id (RELIQUAIRE,
   CACHE DE BOUGIES, BUREAU DE LA SACRISTIE, JOURNAL), one row per stack with block icon, registry
-  name and count, BUTIN UNIQUE note, TOUT PRENDRE/FERMER. Evidence containers show PREUVE — 10 XP.
+  name, count and a **PRENDRE** button; TOUT PRENDRE/FERMER. Evidence containers show PREUVE —
+  10 XP.
 - **Delivery**: stacks go to the existing quick slots; overflow spawns `ABlockItemPickup` at the
   container. Evidence containers without block contents grant 10 XP.
-- **Persistence**: only `FPOIInstance::LootedContainers` is saved; contents are regenerated from
-  the layout. A second interaction returns false. `World.dat` v2+ carries the ids.
+- **Persistence**: `FPOIInstance::LootedContainers` + `FPOIInstance::ContainerStates` (remaining
+  stacks) are saved; the state is initialised from the authored layout on first open and the
+  container becomes looted when the last stack is taken. `World.dat` v5 carries the states;
+  v1–v4 load with defaults.
 - **Tests/evidence**: `Lamplighter.POI.ContainerLookup`; PIE evidence
   `production/evidence/loot-01-container-2026-12-12.md`; panel screenshot
   `production/evidence/container-panel.png`; suite **98/98**.

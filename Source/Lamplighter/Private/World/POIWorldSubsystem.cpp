@@ -125,68 +125,20 @@ void UPOIWorldSubsystem::RegisterLayout(const FPOILayout& Layout, AWorldGenerato
 	IndexInstance(Instance, WorldGenerator);
 }
 
-bool UPOIWorldSubsystem::GetContainerContentsAtVoxel(
+bool UPOIWorldSubsystem::ResolveContainerAtVoxel(
 	const FIntVector& Voxel,
-	FName& OutContainerId,
-	TArray<FPOIItemStack>& OutContents)
+	FPOIInstance*& OutInstance,
+	FPOIContainerSpec& OutSpec,
+	FVector& OutCenter,
+	float& OutBlockScale,
+	AWorldGenerator*& OutGenerator)
 {
-	OutContainerId = NAME_None;
-	OutContents.Reset();
+	OutInstance = nullptr;
+	OutGenerator = nullptr;
+	OutBlockScale = 1.0f;
 
 	AWorldGenerator* WorldGenerator = ResolveWorldGenerator();
 	if (!WorldGenerator)
-	{
-		return false;
-	}
-
-	const float BlockScale = ResolveBlockScale(WorldGenerator);
-	const FVector Center(
-		(static_cast<float>(Voxel.X) + 0.5f) * BlockScale,
-		(static_cast<float>(Voxel.Y) + 0.5f) * BlockScale,
-		(static_cast<float>(Voxel.Z) + 0.5f) * BlockScale);
-
-	const FPOIInstance* Instance = FindInstanceAtLocation(Center);
-	if (!Instance || Instance->Type != EPOIType::Chapel)
-	{
-		return false;
-	}
-
-	const FPOILayout Layout = LamplighterPOI::BuildLayout(
-		Instance->RegionCoord,
-		WorldGenerator->WorldSeed,
-		WorldGenerator->ChunkHeight,
-		[WorldGenerator](const int32 X, const int32 Y)
-		{
-			return WorldGenerator->GetPredictedTerrainHeight(X, Y);
-		},
-		[WorldGenerator](const int32 X, const int32 Y)
-		{
-			return WorldGenerator->SampleBiomeAt(X, Y);
-		},
-		WorldGenerator->bForceChapelPOI);
-
-	const FPOIContainerSpec* Spec = LamplighterPOI::FindContainerAtVoxel(Layout, Voxel);
-	if (!Spec || Instance->LootedContainers.Contains(Spec->Id))
-	{
-		return false;
-	}
-
-	OutContainerId = Spec->Id;
-	OutContents = Spec->DefaultContents;
-	return true;
-}
-
-bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
-	const FIntVector& Voxel,
-	AActor* Player,
-	FName& OutContainerId,
-	TArray<FPOIItemStack>& OutLoot)
-{
-	OutContainerId = NAME_None;
-	OutLoot.Reset();
-
-	AWorldGenerator* WorldGenerator = ResolveWorldGenerator();
-	if (!WorldGenerator || !Player)
 	{
 		return false;
 	}
@@ -218,44 +170,204 @@ bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
 		WorldGenerator->bForceChapelPOI);
 
 	const FPOIContainerSpec* Spec = LamplighterPOI::FindContainerAtVoxel(Layout, Voxel);
-	if (!Spec || Instance->LootedContainers.Contains(Spec->Id))
+	if (!Spec)
 	{
 		return false;
 	}
 
-	OutContainerId = Spec->Id;
-	OutLoot = Spec->DefaultContents;
+	OutInstance = Instance;
+	OutSpec = *Spec;
+	OutCenter = Center;
+	OutBlockScale = BlockScale;
+	OutGenerator = WorldGenerator;
+	return true;
+}
+
+FPOIContainerState* UPOIWorldSubsystem::FindOrCreateContainerState(
+	FPOIInstance& Instance,
+	const FPOIContainerSpec& Spec)
+{
+	if (FPOIContainerState* Existing = Instance.ContainerStates.FindByPredicate(
+		[&Spec](const FPOIContainerState& State)
+		{
+			return State.Id == Spec.Id;
+		}))
+	{
+		return Existing;
+	}
+
+	FPOIContainerState NewState;
+	NewState.Id = Spec.Id;
+	NewState.Remaining = Spec.DefaultContents;
+	Instance.ContainerStates.Add(NewState);
+	return &Instance.ContainerStates.Last();
+}
+
+void UPOIWorldSubsystem::DeliverContainerStack(
+	AActor* Player,
+	AWorldGenerator* WorldGenerator,
+	const FPOIItemStack& Stack,
+	const FVector& Center,
+	const float BlockScale)
+{
+	if (!Player || !WorldGenerator || Stack.BlockID == 0 || Stack.Count <= 0)
+	{
+		return;
+	}
+
+	int32 Remaining = 0;
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, Stack.BlockID, Stack.Count, Remaining);
+
+	if (Remaining > 0 && WorldGenerator->GetWorld())
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ABlockItemPickup* Pickup = WorldGenerator->GetWorld()->SpawnActor<ABlockItemPickup>(
+			ABlockItemPickup::StaticClass(),
+			Center + FVector(0.0f, 0.0f, BlockScale * 0.5f),
+			FRotator::ZeroRotator,
+			SpawnParams))
+		{
+			Pickup->InitializePickup(Stack.BlockID, Remaining, WorldGenerator->TerrainMaterial);
+		}
+	}
+}
+
+bool UPOIWorldSubsystem::GetContainerContentsAtVoxel(
+	const FIntVector& Voxel,
+	FName& OutContainerId,
+	TArray<FPOIItemStack>& OutContents)
+{
+	OutContainerId = NAME_None;
+	OutContents.Reset();
+
+	FPOIInstance* Instance = nullptr;
+	FPOIContainerSpec Spec;
+	FVector Center;
+	float BlockScale = 1.0f;
+	AWorldGenerator* WorldGenerator = nullptr;
+	if (!ResolveContainerAtVoxel(Voxel, Instance, Spec, Center, BlockScale, WorldGenerator))
+	{
+		return false;
+	}
+
+	if (Instance->LootedContainers.Contains(Spec.Id))
+	{
+		return false;
+	}
+
+	FPOIContainerState* State = FindOrCreateContainerState(*Instance, Spec);
+	OutContainerId = Spec.Id;
+	OutContents = State->Remaining;
+	return true;
+}
+
+bool UPOIWorldSubsystem::TakeContainerStackAtVoxel(
+	const FIntVector& Voxel,
+	AActor* Player,
+	const int32 StackIndex,
+	FName& OutContainerId,
+	FPOIItemStack& OutTaken,
+	int32& OutRemainingStacks)
+{
+	OutContainerId = NAME_None;
+	OutTaken = FPOIItemStack();
+	OutRemainingStacks = 0;
+
+	if (!Player)
+	{
+		return false;
+	}
+
+	FPOIInstance* Instance = nullptr;
+	FPOIContainerSpec Spec;
+	FVector Center;
+	float BlockScale = 1.0f;
+	AWorldGenerator* WorldGenerator = nullptr;
+	if (!ResolveContainerAtVoxel(Voxel, Instance, Spec, Center, BlockScale, WorldGenerator))
+	{
+		return false;
+	}
+	if (Instance->LootedContainers.Contains(Spec.Id))
+	{
+		return false;
+	}
+
+	FPOIContainerState* State = FindOrCreateContainerState(*Instance, Spec);
+	if (!State->Remaining.IsValidIndex(StackIndex))
+	{
+		return false;
+	}
+
+	const FPOIItemStack Stack = State->Remaining[StackIndex];
+	if (Stack.BlockID == 0 || Stack.Count <= 0)
+	{
+		return false;
+	}
+
+	DeliverContainerStack(Player, WorldGenerator, Stack, Center, BlockScale);
+	State->Remaining.RemoveAt(StackIndex);
+
+	OutContainerId = Spec.Id;
+	OutTaken = Stack;
+	OutRemainingStacks = State->Remaining.Num();
+	if (State->Remaining.Num() == 0)
+	{
+		Instance->LootedContainers.AddUnique(Spec.Id);
+	}
+
+	UE_LOG(LogTemp, Log,
+		TEXT("POI: took stack %d from container %s (%d remaining)."),
+		StackIndex, *Spec.Id.ToString(), OutRemainingStacks);
+	return true;
+}
+
+bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
+	const FIntVector& Voxel,
+	AActor* Player,
+	FName& OutContainerId,
+	TArray<FPOIItemStack>& OutLoot)
+{
+	OutContainerId = NAME_None;
+	OutLoot.Reset();
+
+	if (!Player)
+	{
+		return false;
+	}
+
+	FPOIInstance* Instance = nullptr;
+	FPOIContainerSpec Spec;
+	FVector Center;
+	float BlockScale = 1.0f;
+	AWorldGenerator* WorldGenerator = nullptr;
+	if (!ResolveContainerAtVoxel(Voxel, Instance, Spec, Center, BlockScale, WorldGenerator))
+	{
+		return false;
+	}
+	if (Instance->LootedContainers.Contains(Spec.Id))
+	{
+		return false;
+	}
+
+	FPOIContainerState* State = FindOrCreateContainerState(*Instance, Spec);
+	OutContainerId = Spec.Id;
+	OutLoot = State->Remaining;
 
 	int32 TotalItems = 0;
-	for (const FPOIItemStack& Stack : Spec->DefaultContents)
+	for (const FPOIItemStack& Stack : State->Remaining)
 	{
 		if (Stack.BlockID == 0 || Stack.Count <= 0)
 		{
 			continue;
 		}
-
-		int32 Remaining = 0;
-		UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
-			Player, Stack.BlockID, Stack.Count, Remaining);
+		DeliverContainerStack(Player, WorldGenerator, Stack, Center, BlockScale);
 		TotalItems += Stack.Count;
-
-		if (Remaining > 0 && WorldGenerator->GetWorld())
-		{
-			FActorSpawnParameters SpawnParams;
-			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			if (ABlockItemPickup* Pickup = WorldGenerator->GetWorld()->SpawnActor<ABlockItemPickup>(
-				ABlockItemPickup::StaticClass(),
-				Center + FVector(0.0f, 0.0f, BlockScale * 0.5f),
-				FRotator::ZeroRotator,
-				SpawnParams))
-			{
-				Pickup->InitializePickup(Stack.BlockID, Remaining, WorldGenerator->TerrainMaterial);
-			}
-		}
 	}
 
 	// Evidence containers (journal pages, notes) have no block contents: grant XP instead.
-	if (Spec->DefaultContents.Num() == 0)
+	if (Spec.DefaultContents.Num() == 0)
 	{
 		if (UPlayerVitalSystem* Vitals = Player->FindComponentByClass<UPlayerVitalSystem>())
 		{
@@ -263,10 +375,11 @@ bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
 		}
 	}
 
-	Instance->LootedContainers.Add(Spec->Id);
+	State->Remaining.Reset();
+	Instance->LootedContainers.AddUnique(Spec.Id);
 	UE_LOG(LogTemp, Log,
 		TEXT("POI: looted container %s (%d item(s))."),
-		*Spec->Id.ToString(),
+		*Spec.Id.ToString(),
 		TotalItems);
 	return true;
 }

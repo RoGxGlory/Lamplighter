@@ -74,6 +74,15 @@ namespace
 		POI.AngelAnchors.Add(FIntVector(1220, -1878, 73));
 		POI.AngelAnchors.Add(FIntVector(1210, -1888, 73));
 		POI.LootedContainers.Add(FName(TEXT("Reliquary")));
+
+		FPOIContainerState PartialContainer;
+		PartialContainer.Id = FName(TEXT("CandleCache"));
+		FPOIItemStack Torches;
+		Torches.BlockID = static_cast<uint8>(EBlockType::Torch);
+		Torches.Count = 6;
+		PartialContainer.Remaining.Add(Torches);
+		POI.ContainerStates.Add(PartialContainer);
+
 		Data.POIs.Add(POI);
 
 		return Data;
@@ -173,6 +182,20 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 		if (P.LootedContainers.Num() == 1)
 		{
 			TestEqual(TEXT("POI loot id"), P.LootedContainers[0], FName(TEXT("Reliquary")));
+		}
+		TestEqual(TEXT("POI container state count"), P.ContainerStates.Num(), 1);
+		if (P.ContainerStates.Num() == 1)
+		{
+			const FPOIContainerState& State = P.ContainerStates[0];
+			TestEqual(TEXT("POI container state id"), State.Id, FName(TEXT("CandleCache")));
+			TestEqual(TEXT("POI container stack count"), State.Remaining.Num(), 1);
+			if (State.Remaining.Num() == 1)
+			{
+				TestEqual(TEXT("POI container stack block"),
+					static_cast<int32>(State.Remaining[0].BlockID),
+					static_cast<int32>(EBlockType::Torch));
+				TestEqual(TEXT("POI container stack count"), State.Remaining[0].Count, 6);
+			}
 		}
 	}
 

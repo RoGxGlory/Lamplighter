@@ -75,6 +75,19 @@ public:
 		FName& OutContainerId,
 		TArray<FPOIItemStack>& OutContents);
 
+	/**
+	 * Take one remaining stack from a container by index. The remaining state is updated and
+	 * persisted; the container becomes looted when the last stack is taken.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "POI")
+	bool TakeContainerStackAtVoxel(
+		const FIntVector& Voxel,
+		AActor* Player,
+		int32 StackIndex,
+		FName& OutContainerId,
+		FPOIItemStack& OutTaken,
+		int32& OutRemainingStacks);
+
 	/** Run one nest activation/count pass. Called by the timer and by tests. */
 	void UpdateNests(AWorldGenerator* WorldGenerator);
 
@@ -90,6 +103,26 @@ private:
 	int32 CountNestAngels(const FPOIInstance& Instance) const;
 	void SpawnNestAngels(FPOIInstance& Instance, AWorldGenerator* WorldGenerator);
 	AWorldGenerator* ResolveWorldGenerator();
+
+	/** Resolve the POI instance and authored container at a voxel; copies the spec by value. */
+	bool ResolveContainerAtVoxel(
+		const FIntVector& Voxel,
+		FPOIInstance*& OutInstance,
+		FPOIContainerSpec& OutSpec,
+		FVector& OutCenter,
+		float& OutBlockScale,
+		AWorldGenerator*& OutGenerator);
+
+	FPOIContainerState* FindOrCreateContainerState(
+		FPOIInstance& Instance,
+		const FPOIContainerSpec& Spec);
+
+	void DeliverContainerStack(
+		AActor* Player,
+		AWorldGenerator* WorldGenerator,
+		const FPOIItemStack& Stack,
+		const FVector& Center,
+		float BlockScale);
 
 	TMap<FIntPoint, FPOIInstance> Instances;
 	TMap<FChunkCoord, TSet<FIntPoint>> ChunkIndex;

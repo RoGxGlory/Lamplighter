@@ -9,8 +9,25 @@
 
 class AWorldGenerator;
 class UButton;
+class UContainerWidget;
 class UTextBlock;
 class UVerticalBox;
+
+/** Per-row click proxy: UMG dynamic delegates cannot bind lambdas with an index. */
+UCLASS()
+class LAMPLIGHTER_API UContainerStackProxy : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY()
+	TWeakObjectPtr<UContainerWidget> Owner;
+
+	int32 Index = 0;
+
+	UFUNCTION()
+	void HandleClicked();
+};
 
 /**
  * Native panel for an authored POI container. Shows the authored stacks (icon/name/count) and
@@ -32,6 +49,9 @@ public:
 	void HideContainer();
 
 	bool IsContainerVisible() const { return IsVisible(); }
+
+	/** Take one remaining stack by index (row PRENDRE button). */
+	void TakeStack(int32 Index);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -64,6 +84,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UButton> CloseButton;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UContainerStackProxy>> StackProxies;
 
 	TWeakObjectPtr<AWorldGenerator> ContainerGenerator;
 	FIntVector ContainerVoxel = FIntVector::ZeroValue;

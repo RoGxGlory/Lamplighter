@@ -844,6 +844,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool LootPOIContainerAtVoxel(const FIntVector& Voxel, AActor* Player);
 
+	/** Take one remaining stack from a container and broadcast the taken amount. */
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	bool TakePOIContainerStackAtVoxel(
+		const FIntVector& Voxel,
+		AActor* Player,
+		int32 StackIndex,
+		FName& OutContainerId,
+		FPOIItemStack& OutTaken,
+		int32& OutRemainingStacks);
+
 	/** Debug: build a generator -> cables -> lamp + battery network next to the player. */
 	void DebugBuildPowerNetwork();
 

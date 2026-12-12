@@ -5402,6 +5402,25 @@ bool AWorldGenerator::LootPOIContainerAtVoxel(const FIntVector& Voxel, AActor* P
 	return true;
 }
 
+bool AWorldGenerator::TakePOIContainerStackAtVoxel(
+	const FIntVector& Voxel,
+	AActor* Player,
+	const int32 StackIndex,
+	FName& OutContainerId,
+	FPOIItemStack& OutTaken,
+	int32& OutRemainingStacks)
+{
+	UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr;
+	if (!POI || !POI->TakeContainerStackAtVoxel(
+		Voxel, Player, StackIndex, OutContainerId, OutTaken, OutRemainingStacks))
+	{
+		return false;
+	}
+
+	OnPOIContainerLooted.Broadcast(OutContainerId, OutTaken.Count);
+	return true;
+}
+
 bool AWorldGenerator::InteractWithTargetBlock()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
