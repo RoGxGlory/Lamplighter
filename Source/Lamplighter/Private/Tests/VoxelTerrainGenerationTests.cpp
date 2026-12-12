@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Async/ParallelFor.h"
 #include "VoxelDataTypes.h"
 #include "World/VoxelTerrainGenerator.h"
 
@@ -145,6 +146,54 @@ bool FVoxelTerrainSeedIsolationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("different seeds produce different terrain"),
 		First.Blocks.Num() == Second.Blocks.Num()
 		&& FMemory::Memcmp(First.Blocks.GetData(), Second.Blocks.GetData(), First.Blocks.Num()) != 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FVoxelTerrainParallelDeterminismTest,
+	"Lamplighter.Voxel.TerrainParallelDeterministic",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVoxelTerrainParallelDeterminismTest::RunTest(const FString& Parameters)
+{
+	// VOX-04a: the same chunk generated on several workers at once must match the
+	// synchronous result byte for byte. This guards the worker-safety promise of
+	// FVoxelTerrainSettings (plain copy, const noise sampling).
+	const FVoxelTerrainSettings Settings = MakeSettings(777);
+
+	constexpr int32 ChunkCount = 16;
+	TArray<FChunkCoord> Coords;
+	Coords.Reserve(ChunkCount);
+
+	TArray<FVoxelTerrainResult> Sequential;
+	Sequential.SetNum(ChunkCount);
+
+	for (int32 Index = 0; Index < ChunkCount; ++Index)
+	{
+		Coords.Add(FChunkCoord(Index - 8, (Index % 4) - 2));
+		LamplighterTerrain::GenerateChunk(Settings, Coords[Index], Sequential[Index]);
+	}
+
+	TArray<FVoxelTerrainResult> Parallel;
+	Parallel.SetNum(ChunkCount);
+	ParallelFor(ChunkCount, [&Settings, &Coords, &Parallel](const int32 Index)
+	{
+		LamplighterTerrain::GenerateChunk(Settings, Coords[Index], Parallel[Index]);
+	});
+
+	bool bAllMatch = true;
+	for (int32 Index = 0; Index < ChunkCount; ++Index)
+	{
+		if (!Parallel[Index].IsValid()
+			|| Parallel[Index].Blocks != Sequential[Index].Blocks
+			|| Parallel[Index].ColumnBiomes != Sequential[Index].ColumnBiomes
+			|| Parallel[Index].ColumnHeights != Sequential[Index].ColumnHeights)
+		{
+			bAllMatch = false;
+		}
+	}
+
+	TestTrue(TEXT("parallel worker results match synchronous generation"), bAllMatch);
 	return true;
 }
 

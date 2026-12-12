@@ -102,7 +102,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | VOX-03a | Immutable chunk snapshots + revision rejection | VOX | M | **Done** |
 | VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Done** | — | ADR-0011; edit-safe heightmaps + spawn scan, PIE 2026-12-12 |
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
-| VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
+| VOX-04a | Worker terrain generation + nearest-first publication | VOX | L | **Done** | VOX-03b | ADR-0037; 86/86; load 15.2 → 8.5 s; streaming p99 22.35 → 19.92 ms; async default |
+| VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Next** (04b/04c) | VOX-04a | ADR-0011/0012; collision must be a dedicated representation before any async cook |
 | VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
 | ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
 | POI-02 | Section-local POI index | POI | L | **Done** | POI-01 | Gap register §13 |

@@ -220,8 +220,8 @@ post-launch plan. Gate: `/release-checklist` and `/launch-checklist` pass.
 - [x] Immutable chunk snapshot and revision rejection types (VOX-03a, 2026-12-12).
 - [x] Worker mesh prototype over immutable snapshots behind a CVar (VOX-03b, 2026-12-12; default off).
 - [x] Streaming perf pass: deferred neighbour remesh, cached lookups, async cook by distance; async mesh default on (2026-12-12; p99 31.27 → 14.90 ms).
-- [ ] Worker chunk generation behind a CVar (VOX-04a).
-- [ ] Benchmark before/after on a fixed route.
+- [x] Worker chunk generation behind a CVar (VOX-04a, 2026-12-12; async default, 86/86).
+- [x] Benchmark before/after on a fixed route (VOX-04a: streaming p99 22.35 → 19.92 ms; load 15.2 → 8.5 s).
 
 ### Sprint 03 — Async publication and POI index
 

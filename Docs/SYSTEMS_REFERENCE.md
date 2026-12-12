@@ -1020,6 +1020,31 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   optional in the uproject. See `Docs/architecture/adr-0035-dlss-fsr-upscalers.md`.
 - **Evidence**: `production/evidence/render-presets-2026-12-12.md`.
 
+### 33. Worker terrain generation (VOX-04a)
+
+- **Worker pass**: `LaunchAsyncTerrainGeneration` copies `FVoxelTerrainSettings` and runs
+  `LamplighterTerrain::GenerateChunk` on `EAsyncExecution::ThreadPool`; the worker writes only
+  `FVoxelTerrainResult` (no UObject, no chunk actor).
+- **Publication**: `PublishGeneratedChunk` stays on the Game Thread and applies trees, village,
+  POI, saved deltas, `ApplyPendingData` and the mesh launch. Results publish nearest-first;
+  stale chunks are dropped and an invalid result forces a synchronous rebuild.
+- **Bounds**: at most 128 worker passes are in flight (`MaxPendingTerrainGens`); the nearest-first
+  `GenerationQueue` keeps the rest for the next tick.
+- **Mesh coalescing**: one snapshot mesh job per chunk. Repeated neighbour requests set a dirty
+  flag and rebuild once when the job lands; neighbours without data are skipped.
+- **CVar**: `mdw.Voxel.AsyncGeneration` defaults to **1**; `0` is a tested fallback.
+- **Load safety**: persistent mobs activate only after `IsPlayerReleased()`, restored records are
+  snapped onto the floor, and the player ignores damage while the loading gate is closed.
+- **Measured** (standalone, focused): load 15.2 → **8.4–8.6 s** after coalescing; flying route
+  600 frames: sync 7.26/18.85/22.35 ms (p50/p95/p99) vs worker **7.56/16.59/19.92**;
+  over-16.7 ms 9.3 % → 5.0 %. Fixed pose unchanged (7.68 vs 7.66 ms). Mesh throughput
+  (~30/s) is now the load bottleneck.
+- **Tests**: `Lamplighter.Voxel.TerrainParallelDeterministic` plus the existing determinism and
+  invariant tests; suite **86/86**.
+- **Evidence**: `production/evidence/vox-04a-worker-generation-2026-12-12.md`; ADR-0037.
+- **Next**: VOX-04b dedicated voxel collision representation (collision-only greedy mesh); no
+  async cook on `UProceduralMeshComponent`.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

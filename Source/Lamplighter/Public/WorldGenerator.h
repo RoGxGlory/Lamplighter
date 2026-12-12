@@ -643,6 +643,13 @@ public:
 	bool IsWorldLoadComplete() const;
 
 	/**
+	 * True once the loading gate released the pawn. Gameplay that could harm or move the
+	 * player (damage, mob activation) stays paused while this is false.
+	 */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Streaming")
+	bool IsPlayerReleased() const { return bPlayerReleased; }
+
+	/**
 	 * Generate the target column if needed, then place the local player on solid ground.
 	 * Used by respawn so a death in an unloaded column cannot drop the pawn through the world.
 	 */
@@ -926,15 +933,6 @@ private:
 	TSet<FChunkCoord> GeneratingChunks;
 	TArray<FChunkCoord> GenerationQueue;
 
-	/** A chunk generation launched on a background thread, awaiting completion on the game thread. */
-	struct FPendingAsyncChunkGen
-	{
-		FChunkCoord Coord;
-		TWeakObjectPtr<AChunkActor> Chunk;
-		TFuture<void> Future;
-	};
-	TArray<FPendingAsyncChunkGen> PendingAsyncGens;
-
 	/** Plain terrain result computed on a worker, awaiting Game Thread publication. */
 	struct FPendingTerrainGen
 	{
@@ -945,14 +943,17 @@ private:
 	};
 	TArray<FPendingTerrainGen> PendingTerrainGens;
 
-	/** A chunk meshing pass launched on a background thread, awaiting completion on the game thread. */
-	struct FPendingAsyncChunkMesh
-	{
-		FChunkCoord Coord;
-		TWeakObjectPtr<AChunkActor> Chunk;
-		TFuture<void> Future;
-	};
-	TArray<FPendingAsyncChunkMesh> PendingAsyncMeshes;
+	/** Bound the worker queue so fast travel cannot pile up thousands of results. */
+	static constexpr int32 MaxPendingTerrainGens = 128;
+
+	/** True when a worker terrain pass is already running for this chunk. */
+	bool IsTerrainGenerationPending(const FChunkCoord& Coord) const;
+
+	/** One snapshot mesh job per chunk; repeated requests coalesce instead of piling up. */
+	TSet<FChunkCoord> PendingSnapshotMeshCoords;
+
+	/** Chunks that requested another mesh while their job was already in flight. */
+	TSet<FChunkCoord> DirtySnapshotMeshCoords;
 
 	/** Worker mesh built from an immutable snapshot; published only if the revision matches. */
 	struct FPendingSnapshotMesh
@@ -1093,14 +1094,17 @@ private:
 
 	TArray<FChunkCoord> PendingNeighborRemeshes;
 	TSet<FChunkCoord> PendingNeighborRemeshSet;
-	void ProcessCompletedAsyncGens();
-	void ProcessCompletedAsyncMeshes();
 
 	AChunkActor* SpawnChunk(const FChunkCoord& Coord);
 	void GenerateChunkData(AChunkActor* Chunk, bool bImmediateMesh = false);
 
 	/** Freeze the pawn (no input, no gravity) while spawn terrain is being prepared. */
 	void FreezePlayerForSpawn(APawn* Pawn, APlayerController* PC);
+
+	/** Throttled 1 Hz progress line while the loading gate is waiting for the ring. */
+	void LogLoadProgress();
+
+	double NextLoadTraceSeconds = 0.0;
 
 	/** Generate and mesh the 5x5 area around a chunk before the player is placed. */
 	void EnsureSpawnChunksAround(const FChunkCoord& Coord);

@@ -281,7 +281,7 @@ Dates are sprint buckets, not calendar promises.
 | M3-S3 | VOX-02 | Heightmaps for spawn/light queries | L | 7.5 | — | Heightmaps match column scans on generated and edited chunks. |
 | M3-S4 | VOX-03a | Immutable chunk snapshots | L | 7.5 | VOX-01b | Snapshot types; no UObject pointers cross the worker boundary. |
 | M3-S5 | VOX-03b | Revision publication + cancellation | L | 7.5 | VOX-03a | Stale results rejected; atomic Game Thread publication; cancellation tested. |
-| M3-S6 | VOX-04a | Worker chunk generation | L | 7.5 | VOX-03b | Generation on workers behind a CVar; Game Thread fallback. |
+| M3-S6 | VOX-04a | Worker chunk generation | L | 7.5 | VOX-03b | **Done 2026-12-12** (ADR-0037): async default, nearest-first, mesh coalescing, 86/86. |
 | M3-S7 | VOX-04b | Worker light | L | 7.5 | VOX-04a | Light on workers; incremental hooks; boundary tests. |
 | M3-S8 | VOX-04c | Worker meshing/collision | L | 7.5 | VOX-04b | Meshing/collision on workers; chunk seam tests. |
 | M3-S9 | VOX-05a | Incremental sky light | L | 7.5 | VOX-03b | Propagation/removal across chunk boundaries. |
@@ -406,6 +406,7 @@ M0 and the current sprint, so the board does not re-open them:
 - VOX-03a - immutable chunk snapshots and revision rejection (2026-12-12).
 - VOX-03b - pure snapshot mesher, parity test and opt-in async publication (2026-12-12).
 - VOX-03b-perf - deferred neighbour remesh, dirty-only light scan, cached mesh lookups, async cook by distance; async mesh now default (2026-12-12).
+- VOX-04a - worker terrain generation with nearest-first publication, mesh-job coalescing, load-safe mob activation and damage gate; load 15.2 -> 8.5 s, streaming p99 22.35 -> 19.92 ms, 86/86 (ADR-0037) (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

@@ -71,7 +71,7 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarAsyncGeneration(
 		TEXT("mdw.Voxel.AsyncGeneration"),
-		0,
+		1,
 		TEXT("Compute terrain/caves/ores on a worker; trees, POIs and saved deltas publish on the Game Thread (0 = synchronous generation)."),
 		ECVF_Default);
 
@@ -275,6 +275,7 @@ void AWorldGenerator::BeginPlay()
 	bWorldSpawnReady = false;
 	bPlayerReleased = false;
 	WorldSpawnGateStartSeconds = FPlatformTime::Seconds();
+	NextLoadTraceSeconds = 0.0;
 	if (PC)
 	{
 		PC->SetIgnoreMoveInput(true);
@@ -336,7 +337,6 @@ void AWorldGenerator::Tick(float DeltaTime)
 	RescueFallenPlayer();
 
 	ProcessGenerationQueue();
-	ProcessCompletedAsyncMeshes();
 	ProcessNeighborRemeshes();
 	ProcessRemeshQueue();
 	UpdateTargetBlockHighlight();
@@ -388,6 +388,7 @@ void AWorldGenerator::Tick(float DeltaTime)
 	// just before ProcessGenerationQueue publishes another chunk and queues its neighbours.
 	if (bWorldSpawnReady && !bPlayerReleased)
 	{
+		LogLoadProgress();
 		const bool bLoadComplete = IsWorldLoadComplete();
 		if (bLoadComplete || (FPlatformTime::Seconds() - WorldSpawnGateStartSeconds) > 20.0)
 		{
@@ -1146,66 +1147,6 @@ void AWorldGenerator::UpdateChunkStreaming()
 	LastFrameStats.StreamingMs += (FPlatformTime::Seconds() - StreamingStartSeconds) * 1000.0;
 }
 
-void AWorldGenerator::ProcessCompletedAsyncGens()
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedAsyncGens);
-
-	const double BudgetStartSeconds = FPlatformTime::Seconds();
-	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
-
-	for (int32 i = PendingAsyncGens.Num() - 1; i >= 0; --i)
-	{
-		FPendingAsyncChunkGen& Pending = PendingAsyncGens[i];
-		if (!Pending.Future.IsReady())
-		{
-			continue;
-		}
-
-		// Time budget for the game-thread apply (data copy + mesh launch).
-		const double ElapsedMs = (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0;
-		if (ElapsedMs >= BudgetMs && i < PendingAsyncGens.Num() - 1)
-		{
-			// Defer remaining applies to the next frame.
-			break;
-		}
-
-		AChunkActor* Chunk = Pending.Chunk.Get();
-		if (IsValid(Chunk))
-		{
-			// Step 1: Apply pending data (copy temp buffer to BlockData) on game thread.
-			{
-				TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ApplyPendingData);
-				Chunk->ApplyPendingData();
-			}
-
-			// Step 2: Launch meshing on a worker thread.
-			{
-				const double MeshLaunchStartSeconds = FPlatformTime::Seconds();
-				TFuture<void> MeshFuture = Async(EAsyncExecution::Thread, [this, Chunk]()
-				{
-					TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_GenerateChunkMesh_Async);
-					if (IsValid(Chunk))
-					{
-						Chunk->GenerateMeshData(Chunk->PendingSolidMeshData, Chunk->PendingNonSolidMeshData);
-						Chunk->bHasPendingMesh = true;
-					}
-				});
-				LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - MeshLaunchStartSeconds) * 1000.0;
-
-				FPendingAsyncChunkMesh PendingMesh;
-				PendingMesh.Coord = Pending.Coord;
-				PendingMesh.Chunk = Chunk;
-				PendingMesh.Future = MoveTemp(MeshFuture);
-				PendingAsyncMeshes.Add(MoveTemp(PendingMesh));
-			}
-
-			++LastFrameStats.ChunksGenerated;
-		}
-
-		PendingAsyncGens.RemoveAt(i);
-	}
-}
-
 void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedSnapshotMeshes);
@@ -1231,7 +1172,27 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 		}
 
 		AChunkActor* Chunk = Pending.Chunk.Get();
-		if (IsValid(Chunk))
+		const bool bStillActive = IsValid(Chunk) && ActiveChunks.FindRef(Pending.Coord) == Chunk;
+
+		PendingSnapshotMeshCoords.Remove(Pending.Coord);
+		const bool bNeedsRelaunch = DirtySnapshotMeshCoords.Remove(Pending.Coord) > 0;
+
+		if (!bStillActive)
+		{
+			// The actor this job was built for streamed out. A new chunk may own the coord now
+			// and its mesh request could have coalesced into this dropped job: rebuild it here.
+			if (AChunkActor* const* Live = ActiveChunks.Find(Pending.Coord))
+			{
+				if (IsValid(*Live))
+				{
+					BeginSnapshotMesh(*Live);
+				}
+			}
+			PendingSnapshotMeshes.RemoveAt(i);
+			continue;
+		}
+
+		if (bStillActive)
 		{
 			if (Pending.Snapshot.IsValid() && Pending.Result.IsValid())
 			{
@@ -1244,11 +1205,17 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 				if (bApplied)
 				{
 					++AppliedThisFrame;
+					if (bNeedsRelaunch)
+					{
+						// A neighbour changed while this job was in flight; mesh the newest data.
+						BeginSnapshotMesh(Chunk);
+					}
 				}
 				else
 				{
 					// The chunk changed while the worker was running. Dropping the stale mesh
 					// without a replacement leaves a hole, so rebuild from the live data now.
+					// This also satisfies the coalesced dirty request.
 					Chunk->UpdateMesh();
 				}
 			}
@@ -1263,54 +1230,11 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 	}
 }
 
-void AWorldGenerator::ProcessCompletedAsyncMeshes()
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedAsyncMeshes);
-
-	const double BudgetStartSeconds = FPlatformTime::Seconds();
-	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
-
-	for (int32 i = PendingAsyncMeshes.Num() - 1; i >= 0; --i)
-	{
-		FPendingAsyncChunkMesh& Pending = PendingAsyncMeshes[i];
-		if (!Pending.Future.IsReady())
-		{
-			continue;
-		}
-
-		const double ElapsedMs = (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0;
-		if (ElapsedMs >= BudgetMs && i < PendingAsyncMeshes.Num() - 1)
-		{
-			break;
-		}
-
-		AChunkActor* Chunk = Pending.Chunk.Get();
-		if (IsValid(Chunk))
-		{
-			{
-				const double MeshStartSeconds = FPlatformTime::Seconds();
-				TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ChunkApplyMesh);
-				Chunk->ApplyPendingMesh();
-				LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
-			}
-			{
-				const double NeighborStartSeconds = FPlatformTime::Seconds();
-				TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_UpdateNeighborChunkMeshes);
-				UpdateNeighborChunkMeshes(Pending.Coord);
-				LastFrameStats.MeshMs += (FPlatformTime::Seconds() - NeighborStartSeconds) * 1000.0;
-			}
-		}
-
-		PendingAsyncMeshes.RemoveAt(i);
-	}
-}
-
 void AWorldGenerator::ProcessGenerationQueue()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessGenerationQueue);
 
-	// Drain completed async generations first (budget-bounded upload on the game thread).
-	ProcessCompletedAsyncGens();
+	// Drain completed worker passes first (budget-bounded publication on the game thread).
 	ProcessCompletedTerrainGens();
 	ProcessCompletedSnapshotMeshes();
 
@@ -1349,6 +1273,15 @@ void AWorldGenerator::ProcessGenerationQueue()
 		{
 			GeneratingChunks.Remove(Coord);
 			continue;
+		}
+
+		if (CVarAsyncGeneration.GetValueOnGameThread() != 0
+			&& PendingTerrainGens.Num() >= MaxPendingTerrainGens)
+		{
+			// Keep the coord at the front of the queue and in GeneratingChunks; completed
+			// workers drain on the next tick and free slots for the rest of the ring.
+			GenerationQueue.Insert(Coord, 0);
+			break;
 		}
 
 		AChunkActor* Chunk = SpawnChunk(Coord);
@@ -1802,7 +1735,10 @@ void AWorldGenerator::UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord, 
 			}
 		}
 
-		if (bHasNonAirBorder)
+		// A neighbour without published data has nothing to mesh yet; its own publication will
+		// request the seam remesh. Meshing it now would capture air and later force a
+		// synchronous rebuild when its data arrives.
+		if (bHasNonAirBorder && (*Found)->HasGeneratedData())
 		{
 			if (bQueueOnly)
 			{
@@ -1831,7 +1767,7 @@ void AWorldGenerator::QueueNeighborRemesh(const FChunkCoord& Coord)
 
 void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
 {
-	if (!IsValid(Chunk))
+	if (!IsValid(Chunk) || !Chunk->HasGeneratedData())
 	{
 		return;
 	}
@@ -1842,12 +1778,22 @@ void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
 		return;
 	}
 
+	const FChunkCoord Coord = Chunk->ChunkCoord;
+	if (PendingSnapshotMeshCoords.Contains(Coord))
+	{
+		// The in-flight job captured an older revision. Rebuild once it lands instead of
+		// launching a second worker for the same chunk.
+		DirtySnapshotMeshCoords.Add(Coord);
+		return;
+	}
+	PendingSnapshotMeshCoords.Add(Coord);
+
 	TSharedPtr<FVoxelChunkSnapshot> Snapshot =
 		MakeShared<FVoxelChunkSnapshot>(Chunk->BuildMeshSnapshot());
 	TSharedPtr<FVoxelMeshResult> Result = MakeShared<FVoxelMeshResult>();
 
 	FPendingSnapshotMesh Pending;
-	Pending.Coord = Chunk->ChunkCoord;
+	Pending.Coord = Coord;
 	Pending.Chunk = Chunk;
 	Pending.Snapshot = Snapshot;
 	Pending.Result = Result;
@@ -2291,6 +2237,43 @@ void AWorldGenerator::CompleteWorldSpawn(APawn* Pawn, APlayerController* PC)
 		Pawn ? *Pawn->GetActorLocation().ToString() : TEXT("<none>"));
 }
 
+void AWorldGenerator::LogLoadProgress()
+{
+	const double NowSeconds = FPlatformTime::Seconds();
+	if (NowSeconds < NextLoadTraceSeconds)
+	{
+		return;
+	}
+	NextLoadTraceSeconds = NowSeconds + 1.0;
+
+	int32 WithData = 0;
+	int32 WithMesh = 0;
+	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
+	{
+		const AChunkActor* Chunk = Pair.Value;
+		if (IsValid(Chunk) && Chunk->HasGeneratedData())
+		{
+			++WithData;
+			if (Chunk->GetMeshSectionCount() > 0)
+			{
+				++WithMesh;
+			}
+		}
+	}
+
+	UE_LOG(LogWorldGenerator, Display,
+		TEXT("Load trace: %.1fs active=%d data=%d meshed=%d genQueue=%d pendingGen=%d pendingMesh=%d remesh=%d neighbor=%d"),
+		NowSeconds - WorldSpawnGateStartSeconds,
+		ActiveChunks.Num(),
+		WithData,
+		WithMesh,
+		GenerationQueue.Num(),
+		PendingTerrainGens.Num(),
+		PendingSnapshotMeshes.Num(),
+		RemeshQueue.Num(),
+		PendingNeighborRemeshes.Num());
+}
+
 bool AWorldGenerator::IsWorldLoadComplete() const
 {
 	if (!bWorldSpawnReady)
@@ -2302,11 +2285,11 @@ bool AWorldGenerator::IsWorldLoadComplete() const
 	{
 		return false;
 	}
-	if (PendingTerrainGens.Num() > 0 || PendingAsyncGens.Num() > 0)
+	if (PendingTerrainGens.Num() > 0)
 	{
 		return false;
 	}
-	if (PendingSnapshotMeshes.Num() > 0 || PendingAsyncMeshes.Num() > 0)
+	if (PendingSnapshotMeshes.Num() > 0 || DirtySnapshotMeshCoords.Num() > 0)
 	{
 		return false;
 	}
@@ -2374,10 +2357,6 @@ void AWorldGenerator::AuditActiveChunks()
 	// here rebuilt the same chunk synchronously and produced the 87 false "no mesh" repairs
 	// seen in the audit capture.
 	for (const FPendingSnapshotMesh& PendingMesh : PendingSnapshotMeshes)
-	{
-		Pending.Add(PendingMesh.Coord);
-	}
-	for (const FPendingAsyncChunkMesh& PendingMesh : PendingAsyncMeshes)
 	{
 		Pending.Add(PendingMesh.Coord);
 	}
@@ -2532,13 +2511,26 @@ bool AWorldGenerator::IsLoadingScreenActive() const
 	return false;
 }
 
+bool AWorldGenerator::IsTerrainGenerationPending(const FChunkCoord& Coord) const
+{
+	for (const FPendingTerrainGen& Pending : PendingTerrainGens)
+	{
+		if (Pending.Coord == Coord)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void AWorldGenerator::LaunchAsyncTerrainGeneration(AChunkActor* Chunk)
 {
-	if (!IsValid(Chunk))
+	if (!IsValid(Chunk) || IsTerrainGenerationPending(Chunk->ChunkCoord))
 	{
 		return;
 	}
 
+	// Capture plain data only: the worker never dereferences the actor or the generator.
 	const FVoxelTerrainSettings Settings = BuildTerrainSettings();
 	const FChunkCoord Coord = Chunk->ChunkCoord;
 	TSharedPtr<FVoxelTerrainResult> Result = MakeShared<FVoxelTerrainResult>();
@@ -2567,12 +2559,31 @@ void AWorldGenerator::ProcessCompletedTerrainGens()
 	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
 	int32 Published = 0;
 
-	for (int32 i = PendingTerrainGens.Num() - 1; i >= 0; --i)
+	// Publish the nearest ready chunk first: the generation queue is sorted by distance, so the
+	// oldest results are the closest and must not be starved by far chunks finishing earlier.
+	while (true)
 	{
-		FPendingTerrainGen& Pending = PendingTerrainGens[i];
-		if (!Pending.Future.IsReady())
+		int32 BestIndex = INDEX_NONE;
+		int32 BestDistSq = MAX_int32;
+		for (int32 i = 0; i < PendingTerrainGens.Num(); ++i)
 		{
-			continue;
+			const FPendingTerrainGen& Pending = PendingTerrainGens[i];
+			if (!Pending.Future.IsReady())
+			{
+				continue;
+			}
+			const int32 DistSq = FMath::Square(Pending.Coord.X - CurrentPlayerChunkCoord.X)
+				+ FMath::Square(Pending.Coord.Y - CurrentPlayerChunkCoord.Y);
+			if (DistSq < BestDistSq)
+			{
+				BestDistSq = DistSq;
+				BestIndex = i;
+			}
+		}
+
+		if (BestIndex == INDEX_NONE)
+		{
+			break;
 		}
 
 		if (Published > 0
@@ -2581,16 +2592,34 @@ void AWorldGenerator::ProcessCompletedTerrainGens()
 			break;
 		}
 
+		FPendingTerrainGen Pending = MoveTemp(PendingTerrainGens[BestIndex]);
+		PendingTerrainGens.RemoveAt(BestIndex);
+
 		AChunkActor* Chunk = Pending.Chunk.Get();
-		if (IsValid(Chunk) && Pending.Result.IsValid() && Pending.Result->IsValid())
+
+		// Drop results whose chunk streamed out or was replaced while the worker ran. Publishing
+		// into a stale actor would leak a mesh into a chunk that is no longer in the ring.
+		if (!IsValid(Chunk) || ActiveChunks.FindRef(Pending.Coord) != Chunk)
+		{
+			continue;
+		}
+
+		if (Pending.Result.IsValid() && Pending.Result->IsValid())
 		{
 			const double PublishStartSeconds = FPlatformTime::Seconds();
 			PublishGeneratedChunk(Chunk, *Pending.Result);
 			LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - PublishStartSeconds) * 1000.0;
 			++Published;
 		}
-
-		PendingTerrainGens.RemoveAt(i);
+		else
+		{
+			// A malformed worker result must never leave an invisible chunk: rebuild it now.
+			UE_LOG(LogWorldGenerator, Warning,
+				TEXT("WorldGenerator: worker terrain for chunk (%d,%d) was invalid; regenerating synchronously."),
+				Pending.Coord.X, Pending.Coord.Y);
+			GenerateChunkData(Chunk);
+			++Published;
+		}
 	}
 }
 

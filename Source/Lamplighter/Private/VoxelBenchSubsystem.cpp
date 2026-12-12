@@ -129,6 +129,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	float WarmupSeconds = 0.0f;
 	const bool bWarmupSpecified = FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchWarmup="), WarmupSeconds);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchFrames="), AutoStopAfterFrames);
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchTravelSpeed="), BenchTravelSpeed);
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -160,8 +161,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		WarmupRemainingSeconds = FMath::Max(0.0f, WarmupSeconds);
 		PendingLabel = Label;
 		UE_LOG(LogVoxelBench, Display,
-			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, quit=%d."),
-			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, bQuitWhenDone ? 1 : 0);
+			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, travel=%.0f cm/s, quit=%d."),
+			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, BenchTravelSpeed, bQuitWhenDone ? 1 : 0);
 		return;
 	}
 
@@ -298,6 +299,23 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 		StartRecording(PendingLabel.IsEmpty() ? FString(TEXT("auto")) : PendingLabel);
 		return;
+	}
+
+	// Fly forward through the world to exercise streaming generation and mesh publication.
+	if (BenchTravelSpeed > 0.0f)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (APlayerController* PC = World->GetFirstPlayerController())
+			{
+				if (APawn* Pawn = PC->GetPawn())
+				{
+					FVector Location = Pawn->GetActorLocation();
+					Location.X += BenchTravelSpeed * DeltaTime;
+					Pawn->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
 	}
 
 	AppendRow(*Generator, DeltaTime, nullptr);

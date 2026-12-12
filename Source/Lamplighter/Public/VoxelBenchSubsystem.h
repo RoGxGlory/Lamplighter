@@ -94,6 +94,9 @@ private:
 	bool bHasBenchPose = false;
 	FVector BenchPoseLocation = FVector::ZeroVector;
 	FRotator BenchPoseRotation = FRotator::ZeroRotator;
+
+	/** Optional +X flight speed (cm/s) while recording; forces chunk streaming during the run. */
+	float BenchTravelSpeed = 0.0f;
 	FString PendingLabel;
 
 	TArray<FString> Rows;
