@@ -49,7 +49,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
 | SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done; convergence v1 done; other POI families next |
-| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + unified death pipeline + player death screen done; cues next |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + death pipeline + death screen + cue layer done; final assets/polish next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
@@ -61,7 +61,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 70 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 73 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -110,7 +110,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Done** | COMBAT-01 | Gap register §11 |
 | COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
 | COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Done** | COMBAT-03 | ADR-0029; player panel UI-01a; PIE evidence 2026-12-12 |
-| COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Next** | — | ADR-0023 follow-up |
+| COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Done** | - | ADR-0030; v1 asset-free cues + PIE captures 2026-12-12 |
 | ITEM-01 | Item registry + stack/component model | ITEM | XL | **Later** | — | Gap register §8 |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Gap register §8 |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
@@ -243,9 +243,24 @@ next. Update status on the board, not here, so there is one source of truth.
 - Tests: `Lamplighter.Combat.DeathPipelineMob`, `.DeathPipelinePlayer`; PIE evidence
   `production/evidence/combat-05-death-pipeline-2026-12-12.md`; suite 70/70.
 - ADR: `Docs/architecture/adr-0029-death-pipeline.md`.
-- Remaining: persisted kill statistics, kill-feed UI, cue routing (`COMBAT-06`).
+- Remaining: persisted kill statistics and kill-feed UI.
 
-### VOX-01 / VOX-02 — Paletted storage + heightmaps
+### COMBAT-06 — Combat cues (Done v1, 2026-12-12)
+
+- `LamplighterCombat::MakeCueSpec` maps `EDamageType` (plus lethal) to colour, shake, light
+  radius/intensity, impact scale and procedural sound pitch/volume.
+- `UCombatCueSubsystem` spawns a 0.2 s `AHitCueActor` (point light + emissive core) and a
+  synthesised 0.16 s thump; cosmetic only, no-op on dedicated servers.
+- `UCombatCameraShake` (`ULegacyCameraShake`) is started by the controller on
+  `OnPlayerDamaged`, scaled by `UGameSettingsSubsystem::GetCameraShake()`.
+- `UCombatFeedbackWidget` binds `OnPlayerDamaged` (type-coloured vignette) and
+  `OnPlayerMeleeHit` (0.28 s rotated cross marker); gameplay never calls the widget.
+- Tests: `Lamplighter.Combat.CueRules`, `.ImpactCueSpawnsActor`, `.HitMarkerEvent`; PIE
+  evidence `production/evidence/combat-06-cues-2026-12-12.md`; suite 73/73.
+- ADR: `Docs/architecture/adr-0030-combat-cues.md`.
+- Remaining: final authored VFX/SFX (`AUDIO-01`/art), replication/pooling, respawn cue.
+
+### VOX-01 / VOX-02 - Paletted storage + heightmaps
 
 - Section storage supports direct, paletted, and packed representations with stable IDs.
 - Heightmaps match full column scans on generated and edited chunks.

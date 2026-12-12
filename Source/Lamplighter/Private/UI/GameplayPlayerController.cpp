@@ -1,9 +1,16 @@
 #include "UI/GameplayPlayerController.h"
 
+#include "Camera/PlayerCameraManager.h"
+#include "Combat/CombatCameraShake.h"
+#include "Combat/CombatCueRules.h"
+#include "Combat/CombatCueSubsystem.h"
 #include "Combat/DeathPipelineSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "PlayerVitalSystem.h"
 #include "UI/CombatFeedbackWidget.h"
+#include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
 #include "QuickSlotsInventorySystem.h"
@@ -123,9 +130,51 @@ void AGameplayPlayerController::OnPossess(APawn* InPawn)
 	}
 }
 
+void AGameplayPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(CombatBindTimerHandle);
+	}
+	if (UPlayerVitalSystem* Vitals = BoundVitals.Get())
+	{
+		Vitals->OnPlayerDamaged.RemoveDynamic(this, &AGameplayPlayerController::HandlePlayerDamaged);
+	}
+	BoundVitals.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
 UDeathPipelineSubsystem* AGameplayPlayerController::GetDeathPipeline() const
 {
 	return GetWorld() ? GetWorld()->GetSubsystem<UDeathPipelineSubsystem>() : nullptr;
+}
+
+UCombatCueSubsystem* AGameplayPlayerController::GetCombatCues() const
+{
+	return GetWorld() ? GetWorld()->GetSubsystem<UCombatCueSubsystem>() : nullptr;
+}
+
+void AGameplayPlayerController::HandlePlayerDamaged(const EDamageType DamageType, const float Amount)
+{
+	if (!IsLocalController() || Amount <= 0.0f)
+	{
+		return;
+	}
+
+	float ShakeScale = LamplighterCombat::MakeCueSpec(DamageType).ShakeScale;
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (const UGameSettingsSubsystem* Settings = GameInstance->GetSubsystem<UGameSettingsSubsystem>())
+		{
+			ShakeScale *= Settings->GetCameraShake();
+		}
+	}
+
+	LastCameraShakeScale = ShakeScale;
+	if (ShakeScale > 0.01f && PlayerCameraManager)
+	{
+		PlayerCameraManager->StartCameraShake(UCombatCameraShake::StaticClass(), ShakeScale);
+	}
 }
 
 void AGameplayPlayerController::BindCombatFeedback()
@@ -142,6 +191,16 @@ void AGameplayPlayerController::BindCombatFeedback()
 	if (!Vitals)
 	{
 		return;
+	}
+
+	if (BoundVitals.Get() != Vitals)
+	{
+		if (UPlayerVitalSystem* Previous = BoundVitals.Get())
+		{
+			Previous->OnPlayerDamaged.RemoveDynamic(this, &AGameplayPlayerController::HandlePlayerDamaged);
+		}
+		Vitals->OnPlayerDamaged.AddDynamic(this, &AGameplayPlayerController::HandlePlayerDamaged);
+		BoundVitals = Vitals;
 	}
 
 	CombatFeedbackWidget->BindToVitals(Vitals);

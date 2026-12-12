@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/DamageTypes.h"
 #include "CombatFeedbackWidget.generated.h"
 
 class UBorder;
@@ -31,9 +32,14 @@ public:
 	/** Bind to the player's vitals; safe to call again after a respawn/possession change. */
 	void BindToVitals(UPlayerVitalSystem* InVitals);
 
+	/** True while a melee hit marker is on screen (diagnostics/tests). */
+	UFUNCTION(BlueprintPure, Category = "Combat|Feedback")
+	bool IsHitMarkerActive() const { return HitMarkerTime > 0.0f; }
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void NativeDestruct() override;
 
 private:
 	void BuildLayout();
@@ -46,6 +52,12 @@ private:
 	UFUNCTION()
 	void HandlePlayerDied();
 
+	UFUNCTION()
+	void HandlePlayerDamaged(EDamageType DamageType, float Amount);
+
+	UFUNCTION()
+	void HandleMeleeHit(AActor* Target, float Damage, EDamageType DamageType);
+
 	UPROPERTY()
 	TObjectPtr<UBorder> DamageOverlay;
 
@@ -55,8 +67,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DeathSubtitle;
 
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HitMarker;
+
 	TWeakObjectPtr<UPlayerVitalSystem> Vitals;
+	FLinearColor FlashColor = FLinearColor::White;
+	FLinearColor CurrentOverlayColor = FLinearColor::Transparent;
 	float DamageFlash = 0.0f;
 	float PulseTime = 0.0f;
+	float HitMarkerTime = 0.0f;
 	bool bDead = false;
 };

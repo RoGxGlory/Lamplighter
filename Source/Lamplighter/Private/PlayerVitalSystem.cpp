@@ -1,5 +1,6 @@
 #include "PlayerVitalSystem.h"
 
+#include "Combat/CombatCueSubsystem.h"
 #include "Combat/DeathPipelineSubsystem.h"
 
 #include "AbilitySystemComponent.h"
@@ -317,6 +318,7 @@ float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
 			MaxHealth,
 			InContext.Instigator ? *InContext.Instigator->GetName() : TEXT("None"));
 
+		PublishDamageTaken(InContext, ActualDamage);
 		return ActualDamage;
 	}
 
@@ -342,12 +344,40 @@ float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
 		MaxHealth,
 		InContext.Instigator ? *InContext.Instigator->GetName() : TEXT("None"));
 
+	PublishDamageTaken(InContext, ActualDamage);
+
 	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
 		HandleDeath(InContext);
 	}
 
 	return ActualDamage;
+}
+
+void UPlayerVitalSystem::PublishDamageTaken(const FDamageContext& Context, const float ActualDamage)
+{
+	if (ActualDamage <= 0.0f)
+	{
+		return;
+	}
+
+	OnPlayerDamaged.Broadcast(Context.Type, ActualDamage);
+
+	UWorld* World = GetWorld();
+	UCombatCueSubsystem* Cues = World ? World->GetSubsystem<UCombatCueSubsystem>() : nullptr;
+	if (!Cues)
+	{
+		return;
+	}
+
+	FVector Location = Context.HitLocation;
+	if (Location.IsNearlyZero())
+	{
+		Location = GetOwner()
+			? GetOwner()->GetActorLocation() + FVector(0.0f, 0.0f, 60.0f)
+			: FVector::ZeroVector;
+	}
+	Cues->PlayImpactCue(Location, Context.Type, !bIsAlive);
 }
 
 float UPlayerVitalSystem::Heal(float HealAmount)
@@ -881,6 +911,18 @@ bool UPlayerVitalSystem::TryMeleeAttack()
 	{
 		It->PlayActiveSwingMontage();
 		break;
+	}
+
+	if (Dealt > 0.0f)
+	{
+		OnPlayerMeleeHit.Broadcast(Mob, Dealt, EDamageType::Melee);
+		if (UCombatCueSubsystem* Cues = World->GetSubsystem<UCombatCueSubsystem>())
+		{
+			Cues->PlayImpactCue(
+				Mob->GetActorLocation() + FVector(0.0f, 0.0f, 40.0f),
+				EDamageType::Melee,
+				!Mob->bIsAlive);
+		}
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("PlayerMelee: hit %s for %.1f (requested %.1f)"),

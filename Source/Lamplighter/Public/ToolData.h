@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "Engine/DataTable.h"
 #include "VoxelDataTypes.h"
+#include "ToolTypes.h"
 #include "ToolData.generated.h"
 
 class UStaticMesh;

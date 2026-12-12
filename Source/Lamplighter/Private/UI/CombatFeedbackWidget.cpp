@@ -1,6 +1,7 @@
 #include "UI/CombatFeedbackWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Combat/CombatCueRules.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -51,9 +52,9 @@ void UCombatFeedbackWidget::BuildLayout()
 	// Full-screen rust flash. It is tinted, not a texture: cheap, resolution independent and
 	// readable at every aspect ratio.
 	DamageOverlay = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DamageOverlay"));
-	FLinearColor FlashColor = Rust();
-	FlashColor.A = 0.55f;
-	DamageOverlay->SetBrushColor(FlashColor);
+	FLinearColor OverlayTint = Rust();
+	OverlayTint.A = 0.55f;
+	DamageOverlay->SetBrushColor(OverlayTint);
 	DamageOverlay->SetPadding(FMargin(0.0f));
 	DamageOverlay->SetRenderOpacity(0.0f);
 	DamageOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -99,6 +100,23 @@ void UCombatFeedbackWidget::BuildLayout()
 	{
 		BoxSlot->SetPadding(FMargin(0.0f, 18.0f, 0.0f, 0.0f));
 	}
+
+	// Melee hit marker: a small rotated cross at screen centre, independent of the death panel.
+	HitMarker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HitMarker"));
+	HitMarker->SetText(FText::FromString(TEXT("+")));
+	HitMarker->SetFont(MonoFont(34));
+	HitMarker->SetColorAndOpacity(FSlateColor(Bone()));
+	HitMarker->SetJustification(ETextJustify::Center);
+	HitMarker->SetRenderTransformAngle(45.0f);
+	HitMarker->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	HitMarker->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* MarkerSlot = Root->AddChildToCanvas(HitMarker))
+	{
+		MarkerSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		MarkerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		MarkerSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		MarkerSlot->SetAutoSize(true);
+	}
 }
 
 void UCombatFeedbackWidget::BindToVitals(UPlayerVitalSystem* InVitals)
@@ -112,12 +130,20 @@ void UCombatFeedbackWidget::BindToVitals(UPlayerVitalSystem* InVitals)
 	{
 		Previous->OnHealthChanged.RemoveDynamic(this, &UCombatFeedbackWidget::HandleHealthChanged);
 		Previous->OnPlayerDied.RemoveDynamic(this, &UCombatFeedbackWidget::HandlePlayerDied);
+		Previous->OnPlayerDamaged.RemoveDynamic(this, &UCombatFeedbackWidget::HandlePlayerDamaged);
+		Previous->OnPlayerMeleeHit.RemoveDynamic(this, &UCombatFeedbackWidget::HandleMeleeHit);
 	}
 
 	Vitals = InVitals;
 	bDead = false;
 	DamageFlash = 0.0f;
+	HitMarkerTime = 0.0f;
+	FlashColor = LamplighterCombat::MakeCueSpec(EDamageType::Generic).Color;
 	HideDeath();
+	if (HitMarker)
+	{
+		HitMarker->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	if (DamageOverlay)
 	{
 		DamageOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -128,7 +154,21 @@ void UCombatFeedbackWidget::BindToVitals(UPlayerVitalSystem* InVitals)
 	{
 		InVitals->OnHealthChanged.AddDynamic(this, &UCombatFeedbackWidget::HandleHealthChanged);
 		InVitals->OnPlayerDied.AddDynamic(this, &UCombatFeedbackWidget::HandlePlayerDied);
+		InVitals->OnPlayerDamaged.AddDynamic(this, &UCombatFeedbackWidget::HandlePlayerDamaged);
+		InVitals->OnPlayerMeleeHit.AddDynamic(this, &UCombatFeedbackWidget::HandleMeleeHit);
 	}
+}
+
+void UCombatFeedbackWidget::NativeDestruct()
+{
+	if (UPlayerVitalSystem* Previous = Vitals.Get())
+	{
+		Previous->OnHealthChanged.RemoveDynamic(this, &UCombatFeedbackWidget::HandleHealthChanged);
+		Previous->OnPlayerDied.RemoveDynamic(this, &UCombatFeedbackWidget::HandlePlayerDied);
+		Previous->OnPlayerDamaged.RemoveDynamic(this, &UCombatFeedbackWidget::HandlePlayerDamaged);
+		Previous->OnPlayerMeleeHit.RemoveDynamic(this, &UCombatFeedbackWidget::HandleMeleeHit);
+	}
+	Super::NativeDestruct();
 }
 
 void UCombatFeedbackWidget::HandleHealthChanged(
@@ -146,10 +186,38 @@ void UCombatFeedbackWidget::HandleHealthChanged(
 	}
 }
 
+void UCombatFeedbackWidget::HandlePlayerDamaged(const EDamageType DamageType, const float Amount)
+{
+	if (Amount > 0.0f)
+	{
+		FlashColor = LamplighterCombat::MakeCueSpec(DamageType).Color;
+	}
+}
+
+void UCombatFeedbackWidget::HandleMeleeHit(AActor* Target, float Damage, EDamageType DamageType)
+{
+	if (Damage <= 0.0f || bDead)
+	{
+		return;
+	}
+
+	HitMarkerTime = 0.28f;
+	if (HitMarker)
+	{
+		HitMarker->SetRenderOpacity(1.0f);
+		HitMarker->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
+
 void UCombatFeedbackWidget::HandlePlayerDied()
 {
 	bDead = true;
 	DamageFlash = 0.0f;
+	HitMarkerTime = 0.0f;
+	if (HitMarker)
+	{
+		HitMarker->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	ShowDeath();
 }
 
@@ -210,6 +278,19 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 		DamageFlash = FMath::Max(0.0f, DamageFlash - InDeltaTime / 1.2f);
 	}
 
+	if (HitMarkerTime > 0.0f)
+	{
+		HitMarkerTime = FMath::Max(0.0f, HitMarkerTime - InDeltaTime);
+		if (HitMarker)
+		{
+			HitMarker->SetRenderOpacity(FMath::Clamp(HitMarkerTime / 0.28f, 0.0f, 1.0f));
+			if (HitMarkerTime <= 0.0f)
+			{
+				HitMarker->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+	}
+
 	float LowHealthPulse = 0.0f;
 	if (!bDead)
 	{
@@ -220,6 +301,15 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 				LowHealthPulse = 0.07f + 0.05f * (0.5f + 0.5f * FMath::Sin(PulseTime * 3.2f));
 			}
 		}
+	}
+
+	// The flash keeps the damage category's colour; the low-health pulse falls back to rust.
+	FLinearColor DesiredColor = DamageFlash > 0.002f ? FlashColor : LamplighterUI::Rust();
+	DesiredColor.A = 0.55f;
+	if (!DesiredColor.Equals(CurrentOverlayColor))
+	{
+		DamageOverlay->SetBrushColor(DesiredColor);
+		CurrentOverlayColor = DesiredColor;
 	}
 
 	const float Opacity = FMath::Max(DamageFlash, LowHealthPulse);

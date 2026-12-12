@@ -19,9 +19,9 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **70/70 Success** (2026-12-12) |
-| Working tree | COMBAT-05 slice (death pipeline) under commit; unrelated content/editor changes excluded |
-| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline) |
+| Automation | **73/73 Success** (2026-12-12) |
+| Working tree | COMBAT-06 slice (combat cues) under commit; unrelated content/editor changes excluded |
+| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Item registry/inventory depth (ITEM-01) and multi-nest convergence ecology (AI-02b) |
 
@@ -31,13 +31,13 @@ What is already playable:
   slots, day/night, weather, UI menu/pause/settings/loading;
 - four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
 - GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn,
-  damage vignette and player death screen (UI-01a);
+  damage vignette, player death screen (UI-01a) and damage-type combat cues;
 - entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
 - one deterministic authored POI (abandoned chapel) with a two-Angel nest, persisted across
   save/load;
 - world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
   with Continue and corruption fallback;
-- 70 automation tests and a deterministic simulation foundation in shadow mode.
+- 73 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
@@ -83,7 +83,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 70 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
+- [x] 73 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
@@ -111,7 +111,8 @@ Scope:
    - [ ] Darkness still gates Angel movement; powered light is a real resource sink.
 4. **Combat feedback**
    - [x] Damage vignette, low-health pulse and player death screen (UI-01a, 2026-12-12).
-   - [ ] Hit VFX/SFX, camera feedback and respawn feedback (COMBAT-06).
+   - [x] Hit cue, camera shake, type-coloured vignette and procedural impact VFX/SFX (COMBAT-06 v1, 2026-12-12).
+   - [ ] Final authored hit VFX/SFX and respawn feedback (AUDIO-01/art polish).
    - [x] Damage types v1 (melee, projectile, explosion, fire, fall, poison, contact, magic)
      and typed armor/lethality rules (ADR-0028).
    - [x] One cross-actor death pipeline (COMBAT-05, ADR-0029, 2026-12-12).

@@ -3,14 +3,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/DamageTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/InventoryWidget.h"
 #include "UI/PauseWidget.h"
 #include "UI/SettingsWidget.h"
 #include "GameplayPlayerController.generated.h"
 
+class UCombatCueSubsystem;
 class UCombatFeedbackWidget;
 class UDeathPipelineSubsystem;
+class UPlayerVitalSystem;
 
 UCLASS()
 class LAMPLIGHTER_API AGameplayPlayerController : public APlayerController
@@ -39,13 +42,29 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Death")
 	UDeathPipelineSubsystem* GetDeathPipeline() const;
 
+	/** Last camera-shake scale applied, after the user's setting (diagnostics/tests). */
+	UFUNCTION(BlueprintPure, Category = "Combat|Feedback")
+	float GetLastCameraShakeScale() const { return LastCameraShakeScale; }
+
+	/** World cue executor for diagnostics/tests. */
+	UFUNCTION(BlueprintPure, Category = "Combat|Feedback")
+	UCombatCueSubsystem* GetCombatCues() const;
+
+	/** Combat overlay for diagnostics/PIE (not a gameplay dependency). */
+	UFUNCTION(BlueprintPure, Category = "Combat|Feedback")
+	UCombatFeedbackWidget* GetCombatFeedbackWidget() const { return CombatFeedbackWidget; }
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 
 	/** Bind the combat overlay to the current pawn's vitals. */
 	void BindCombatFeedback();
+
+	UFUNCTION()
+	void HandlePlayerDamaged(EDamageType DamageType, float Amount);
 
 	UFUNCTION()
 	void HandlePausePressed();
@@ -86,6 +105,11 @@ protected:
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;
 	bool bCombatFeedbackBound = false;
+
+	/** Vitals currently bound to the controller's camera feedback. */
+	TWeakObjectPtr<UPlayerVitalSystem> BoundVitals;
+
+	float LastCameraShakeScale = 0.0f;
 
 	bool bInventoryOpen = false;
 

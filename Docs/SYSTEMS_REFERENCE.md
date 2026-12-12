@@ -735,7 +735,7 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   tree is built in C++, so no widget Blueprint is required.
 - **Tests/evidence**: full suite 68/68; PIE evidence with screenshots in
   `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
-- **Not yet implemented**: hit VFX/SFX and camera feedback (`COMBAT-06`), HUD restyle and
+- **Not yet implemented**: final authored hit VFX/SFX (`AUDIO-01`/art pass), HUD restyle and
   accessibility (`UI-01`/`UI-03`).
 
 ### 20. Death pipeline (`UDeathPipelineSubsystem`, `FDeathEvent`)
@@ -758,7 +758,28 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `Lamplighter.Combat.DeathPipelinePlayer`; PIE evidence in
   `production/evidence/combat-05-death-pipeline-2026-12-12.md`; full suite 70/70.
 - **ADR**: `Docs/architecture/adr-0029-death-pipeline.md`.
-- **Not yet implemented**: persisted kill statistics, kill-feed UI, cue routing (`COMBAT-06`).
+- **Not yet implemented**: persisted kill statistics and kill-feed UI.
+
+### 21. Combat cues (`LamplighterCombat::MakeCueSpec`, `UCombatCueSubsystem`, `UCombatCameraShake`)
+
+- **Rules**: `FCombatCueSpec` maps `EDamageType` (plus a lethal modifier) to colour, camera-shake
+  scale, light radius/intensity, impact scale and procedural sound volume/pitch. `MakeCueSpec`
+  is the only place a damage type is translated into presentation values.
+- **World cue**: `UCombatCueSubsystem` spawns a 0.2 s `AHitCueActor` (point light + emissive
+  core, no collision/shadows) and a synthesised 0.16 s thump. It is cosmetic and no-ops on
+  dedicated servers. No Niagara or sound asset is required in v1.
+- **Camera**: `UCombatCameraShake` is a native `ULegacyCameraShake`. `AGameplayPlayerController`
+  starts it on `OnPlayerDamaged`, multiplied by `UGameSettingsSubsystem::GetCameraShake()`.
+- **UI**: `UCombatFeedbackWidget` binds `OnPlayerDamaged` for the type-coloured vignette and
+  `OnPlayerMeleeHit` for the 0.28 s hit marker. Gameplay never calls the widget.
+- **Events**: `UPlayerVitalSystem::OnPlayerDamaged` and `OnPlayerMeleeHit`; the world cue is
+  requested by the vitals component, camera/UI stay local-player concerns.
+- **Tests/evidence**: `Lamplighter.Combat.CueRules`, `.ImpactCueSpawnsActor`,
+  `.HitMarkerEvent`; PIE evidence with fire/poison captures in
+  `production/evidence/combat-06-cues-2026-12-12.md`; full suite 73/73.
+- **ADR**: `Docs/architecture/adr-0030-combat-cues.md`.
+- **Not yet implemented**: final authored VFX/SFX (`AUDIO-01`/art), replication/pooling, a
+  dedicated respawn cue.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

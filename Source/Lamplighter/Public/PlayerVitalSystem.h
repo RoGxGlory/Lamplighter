@@ -25,6 +25,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnXPChanged, int32, CurrentXP, i
 /** Delegate for player death */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerDied);
 
+/** Delegate for a damage event that actually removed health. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlayerDamaged, EDamageType, DamageType, float, Amount);
+
+/** Delegate for a melee hit that actually dealt damage. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnPlayerMeleeHit, AActor*, Target, float, Damage, EDamageType, DamageType);
+
 /** Delegate for level up */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLevelUp, int32, NewLevel);
 
@@ -174,6 +180,12 @@ public:
 	FOnPlayerDied OnPlayerDied;
 
 	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
+	FOnPlayerDamaged OnPlayerDamaged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
+	FOnPlayerMeleeHit OnPlayerMeleeHit;
+
+	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
 	FOnLevelUp OnLevelUp;
 
 	// ==================== HEALTH FUNCTIONS ====================
@@ -298,6 +310,9 @@ private:
 
 	void ProcessRegen(float DeltaTime);
 	void ProcessStaminaRegen(float DeltaTime);
+
+	/** Broadcast OnPlayerDamaged and play the world impact cue for a resolved hit. */
+	void PublishDamageTaken(const FDamageContext& Context, float ActualDamage);
 
 	/** Apply the death transition and publish one FDeathEvent. */
 	void HandleDeath(const FDamageContext& Context);
