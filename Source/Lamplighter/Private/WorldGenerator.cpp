@@ -136,6 +136,22 @@ namespace
 			}
 		}));
 
+	FAutoConsoleCommandWithWorld GPurgePowerTestCommand(
+		TEXT("mdw.Power.PurgeTestNetwork"),
+		TEXT("Removes the power-test network left near the benchmark spawn."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+			{
+				It->PurgePowerTestNetwork();
+				break;
+			}
+		}));
+
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
 		TEXT("mdw.Power.GiveKit"),
 		TEXT("Add one generator, two electric lamps and four coal to the player's quick slots."),
@@ -1889,6 +1905,82 @@ void AWorldGenerator::DebugRemovePowerNetwork()
 	GeneratorBurnRemaining = 0.0f;
 	bPowerStateDirty = true;
 	UE_LOG(LogWorldGenerator, Display, TEXT("Power debug network removed; original blocks restored."));
+}
+
+int32 AWorldGenerator::PurgePowerTestNetwork()
+{
+	// Known debug network positions from the fixed benchmark pose (200,200,7898) cm.
+	const FIntVector SolidVoxels[] = {
+		FIntVector(5, 2, 77), // generator
+		FIntVector(6, 2, 77), // cable
+		FIntVector(7, 2, 77), // cable
+		FIntVector(8, 2, 77), // lamp
+		FIntVector(5, 1, 77), // battery (first variant)
+		FIntVector(6, 1, 77), // battery (second variant)
+	};
+	const FIntVector CoalVoxel(6, 2, 78);
+
+	const uint8 DebugIDs[] = {
+		static_cast<uint8>(EBlockType::Generator),
+		static_cast<uint8>(EBlockType::Cable),
+		static_cast<uint8>(EBlockType::Electric_Lamp),
+		static_cast<uint8>(EBlockType::Battery),
+	};
+
+	int32 Removed = 0;
+	auto IsDebugBlock = [&DebugIDs](const uint8 BlockID)
+	{
+		for (const uint8 DebugID : DebugIDs)
+		{
+			if (BlockID == DebugID)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	for (const FIntVector& Voxel : SolidVoxels)
+	{
+		uint8 BlockID = 0;
+		if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, BlockID) && IsDebugBlock(BlockID))
+		{
+			// Restore a ground-like block instead of leaving a hole in the spawn surface.
+			if (SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Dirt)))
+			{
+				++Removed;
+			}
+		}
+	}
+
+	uint8 CoalBlockID = 0;
+	if (GetVoxelAt(CoalVoxel.X, CoalVoxel.Y, CoalVoxel.Z, CoalBlockID)
+		&& CoalBlockID == static_cast<uint8>(EBlockType::Coal_Ore))
+	{
+		if (SetBlockSilently(CoalVoxel, static_cast<uint8>(EBlockType::Air)))
+		{
+			++Removed;
+		}
+	}
+
+	BatteryCharges.Reset();
+	PoweredCables.Reset();
+	NetworkPoweredLamps.Reset();
+	BatteriesPoweringLamps.Reset();
+	if (bGeneratorRegistered
+		&& GeneratorVoxel.X == 5 && GeneratorVoxel.Y == 2 && GeneratorVoxel.Z == 77)
+	{
+		GeneratorVoxel = FIntVector(-1, -1, -1);
+		bGeneratorRegistered = false;
+		bGeneratorActive = false;
+		GeneratorBurnRemaining = 0.0f;
+	}
+	bPowerStateDirty = true;
+
+	UE_LOG(LogWorldGenerator, Display,
+		TEXT("Power test network purge: removed %d block(s); generator/cables/lamp/batteries cleared."),
+		Removed);
+	return Removed;
 }
 
 void AWorldGenerator::GivePowerKit(

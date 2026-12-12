@@ -852,6 +852,13 @@ public:
 	/** Debug: restore the blocks captured by DebugBuildPowerNetwork. */
 	void DebugRemovePowerNetwork();
 
+	/**
+	 * Purge the power-test network left near the saved spawn by earlier benchmark runs.
+	 * Only known debug block ids are replaced (solid -> Dirt, coal -> Air); anything else is
+	 * left untouched. Chunk deltas are written by SetBlockSilently.
+	 */
+	int32 PurgePowerTestNetwork();
+
 	/** Adds a small generator/lamp/coal/battery/cable kit to the player's quick slots (playtest aid). */
 	UFUNCTION(BlueprintCallable, Category = "Power")
 	void GivePowerKit(

@@ -143,6 +143,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchClearInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchClearInventory"));
 	bBenchOpenInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchOpenInventory"));
 	bBenchPowerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerTest"));
+	bBenchPurgePower = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgePower"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -440,6 +441,11 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		if (bBenchPowerTest)
 		{
 			ResolveGenerator()->DebugBuildPowerNetwork();
+		}
+		if (bBenchPurgePower)
+		{
+			ResolveGenerator()->PurgePowerTestNetwork();
+			ResolveGenerator()->SaveWorld();
 		}
 	}
 
