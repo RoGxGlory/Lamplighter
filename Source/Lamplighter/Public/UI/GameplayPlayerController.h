@@ -15,6 +15,7 @@ class UCombatFeedbackWidget;
 class UFurnaceWidget;
 class UContainerWidget;
 class UCraftingWidget;
+class UQuickSlotCountOverlay;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 
@@ -133,6 +134,9 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UCraftingWidget> CraftingWidget;
+
+	UPROPERTY()
+	TObjectPtr<UQuickSlotCountOverlay> QuickSlotCountOverlay;
 
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;

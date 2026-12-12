@@ -13,6 +13,7 @@
 #include "UI/ContainerWidget.h"
 #include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
+#include "UI/QuickSlotCountOverlay.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
@@ -117,6 +118,14 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		CraftingWidget->AddToViewport(46);
 		CraftingWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	QuickSlotCountOverlay = CreateWidget<UQuickSlotCountOverlay>(
+		this, UQuickSlotCountOverlay::StaticClass());
+	if (QuickSlotCountOverlay)
+	{
+		// Above the Blueprint HUD, below the interactive panels.
+		QuickSlotCountOverlay->AddToViewport(30);
 	}
 
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());
