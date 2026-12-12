@@ -240,7 +240,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
 | S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
 | S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | HUD readable at 16:9/21:9/4:3; no UI-owned state; screenshot evidence. |
-| S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Fresh save → explore/encounter/hide/fight/loot/save/quit/continue; no P0/P1; suite green. |
+| S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Automated 15-min soak done 2026-12-12 (p95 9.99/p99 11.02, save/continue OK); manual explore/encounter/loot route remains. |
 
 **M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
 
@@ -425,6 +425,7 @@ M0 and the current sprint, so the board does not re-open them:
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).
+- PERF-12 - 15-minute acceptance soak: 112,822 frames, avg 7.95 ms, p95 9.99, p99 11.02, 0 empty chunks/falls; EndPlay save + continue load 8.00 ms; evidence `acceptance-soak-15-min-2026-12-12.md` (2026-12-12).
 - PERF-04 - standalone runtime benchmark with GT/RT/GPU/draws and warmup/quit auto-run (2026-12-12).
 - UI idle invalidation guard: damage overlay and threat scan only write when values change (2026-12-12).
 - Research - extreme optimization catalog and 2010/UE5 feasibility report (2026-12-12).

@@ -130,6 +130,8 @@ Scope:
 6. **Performance gate**
    - 60 FPS target on the reference machine; gameplay systems under 4 ms.
    - No new synchronous generation/remesh spikes in the 15-minute route.
+   - [x] Standalone 15-minute soak: avg 7.95 ms, p95 9.99, p99 11.02, 0 empty chunks,
+     save/continue OK (PERF-12, 2026-12-12). Manual route remains.
 
 Exit gate:
 

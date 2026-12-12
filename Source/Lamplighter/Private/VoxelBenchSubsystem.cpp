@@ -136,6 +136,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	float WarmupSeconds = 0.0f;
 	const bool bWarmupSpecified = FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchWarmup="), WarmupSeconds);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchFrames="), AutoStopAfterFrames);
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchSeconds="), AutoStopAfterSeconds);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchTravelSpeed="), BenchTravelSpeed);
 	bBenchWalk = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchWalk"));
 	bBenchJump = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchJump"));
@@ -186,8 +187,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		WarmupRemainingSeconds = FMath::Max(0.0f, WarmupSeconds);
 		PendingLabel = Label;
 		UE_LOG(LogVoxelBench, Display,
-			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, travel=%.0f cm/s, walk=%d, quit=%d."),
-			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, BenchTravelSpeed, bBenchWalk ? 1 : 0, bQuitWhenDone ? 1 : 0);
+			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, %.0f s, travel=%.0f cm/s, walk=%d, quit=%d."),
+			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, AutoStopAfterSeconds, BenchTravelSpeed, bBenchWalk ? 1 : 0, bQuitWhenDone ? 1 : 0);
 		return;
 	}
 
@@ -553,7 +554,9 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 	AppendRow(*Generator, DeltaTime, nullptr);
 
-	if (AutoStopAfterFrames > 0 && Rows.Num() >= AutoStopAfterFrames)
+	const bool bSecondsElapsed = AutoStopAfterSeconds > 0.0f
+		&& FPlatformTime::Seconds() - StartSeconds >= AutoStopAfterSeconds;
+	if ((AutoStopAfterFrames > 0 && Rows.Num() >= AutoStopAfterFrames) || bSecondsElapsed)
 	{
 		StopRecording();
 		if (bQuitWhenDone)

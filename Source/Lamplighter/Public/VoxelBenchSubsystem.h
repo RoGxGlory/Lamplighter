@@ -88,6 +88,8 @@ private:
 	bool bEarlySetupApplied = false;
 	float WarmupRemainingSeconds = 0.0f;
 	int32 AutoStopAfterFrames = 0;
+	/** Wall-clock stop for acceptance soaks (-VoxelBenchSeconds); 0 = frames only. */
+	float AutoStopAfterSeconds = 0.0f;
 	bool bQuitWhenDone = false;
 	bool bApplyGodMode = false;
 	bool bNoMobs = false;
