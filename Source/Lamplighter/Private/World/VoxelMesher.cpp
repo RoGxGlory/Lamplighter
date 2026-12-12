@@ -528,7 +528,14 @@ void FVoxelMesher::GenerateMeshData(FChunkMeshData& OutSolidMeshData, FChunkMesh
 		}
 	}
 
-	for (int32 Z = 0; Z < ChunkHeight; ++Z)
+	int32 MaxSolidZ = 0;
+	for (const uint8 ColumnTop : Snapshot.HeightMap)
+	{
+		MaxSolidZ = FMath::Max(MaxSolidZ, static_cast<int32>(ColumnTop));
+	}
+	const int32 MaxMeshZ = FMath::Min(ChunkHeight - 1, MaxSolidZ + 2);
+
+	for (int32 Z = 0; Z <= MaxMeshZ; ++Z)
 	{
 		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
 		{

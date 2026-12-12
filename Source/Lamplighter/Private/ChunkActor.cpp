@@ -270,7 +270,17 @@ FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
 	const bool bHasWorld = WorldGenerator.IsValid();
 	const int32 BaseX = ChunkCoord.X * CHUNK_SIZE_X;
 	const int32 BaseY = ChunkCoord.Y * CHUNK_SIZE_Y;
-	for (int32 Z = 0; Z < ChunkHeight; ++Z)
+
+	// Terrain tops out near 77 blocks, but the chunk storage is 192. Sampling the border up to
+	// the last solid column (+2 for torches/plants) avoids ~60% of the world queries.
+	int32 MaxSolidZ = 0;
+	for (const uint8 ColumnTop : HeightMap)
+	{
+		MaxSolidZ = FMath::Max(MaxSolidZ, static_cast<int32>(ColumnTop));
+	}
+	const int32 MaxSampleZ = FMath::Min(ChunkHeight - 1, MaxSolidZ + 2);
+
+	for (int32 Z = 0; Z <= MaxSampleZ; ++Z)
 	{
 		uint8* PaddedZ = Snapshot.PaddedBlocks.GetData() + Z * Padded * Padded;
 
@@ -936,7 +946,14 @@ void AChunkActor::GenerateMeshData(FChunkMeshData& OutSolidMeshData, FChunkMeshD
 		}
 	}
 
-	for (int32 Z = 0; Z < ChunkHeight; ++Z)
+	int32 MaxSolidZ = 0;
+	for (const uint8 ColumnTop : HeightMap)
+	{
+		MaxSolidZ = FMath::Max(MaxSolidZ, static_cast<int32>(ColumnTop));
+	}
+	const int32 MaxMeshZ = FMath::Min(ChunkHeight - 1, MaxSolidZ + 2);
+
+	for (int32 Z = 0; Z <= MaxMeshZ; ++Z)
 	{
 		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
 		{
@@ -1249,7 +1266,14 @@ void AChunkActor::UpdateTorchLights()
 	TArray<FLightRequest> Requests;
 
 	AWorldGenerator* Generator = WorldGenerator.Get();
-	for (int32 Z = 0; Z < ChunkHeight; ++Z)
+	int32 MaxSolidZ = 0;
+	for (const uint8 ColumnTop : HeightMap)
+	{
+		MaxSolidZ = FMath::Max(MaxSolidZ, static_cast<int32>(ColumnTop));
+	}
+	const int32 MaxLightZ = FMath::Min(ChunkHeight - 1, MaxSolidZ + 2);
+
+	for (int32 Z = 0; Z <= MaxLightZ; ++Z)
 	{
 		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
 		{

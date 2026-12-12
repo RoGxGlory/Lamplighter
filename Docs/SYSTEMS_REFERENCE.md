@@ -973,6 +973,17 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `Lamplighter.Voxel.NoDegenerateTriangles` covers both meshers. PIE: 0 Chaos warnings.
 - **Evidence**: `production/evidence/phase-a-correctness-2026-12-12.md`; suite **84/84**.
 
+### 31. Height-bounded chunk work
+
+- **Terrain writes**: `FVoxelTerrainGenerator::GenerateChunk` writes only up to `TerrainHeight`;
+  the zeroed buffer already holds air above. Terrain averages 76.6 blocks against 192 storage.
+- **Snapshot/mesh/light**: `BuildMeshSnapshot` border sampling, legacy/snapshot meshing and
+  `UpdateTorchLights` stop at `max(HeightMap) + 2` (torch/plant margin) instead of `ChunkHeight`.
+- **Measured**: focused load 9.2 s, 222 chunks then 214 after teleports, 0 empty meshes; >2 min PIE
+  with 0 Error/Chaos/StateTree. Suite 84/84. No collision/async change.
+- **Evidence**: `production/evidence/height-bounded-chunks-2026-12-12.md`.
+- **Next**: worker generation separately; dedicated voxel collision before any async cook.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

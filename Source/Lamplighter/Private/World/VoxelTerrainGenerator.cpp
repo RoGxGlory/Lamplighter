@@ -200,7 +200,9 @@ namespace LamplighterTerrain
 				OutResult.ColumnBiomes[Column] = static_cast<uint8>(Biome);
 				OutResult.ColumnHeights[Column] = TerrainHeight;
 
-				for (int32 Z = 0; Z < Height; ++Z)
+				// Above TerrainHeight the zero-initialized buffer is already air; writing it
+				// again cost ~60% of the generation writes at the current terrain heights.
+				for (int32 Z = 0; Z <= TerrainHeight; ++Z)
 				{
 					uint8 BlockID = static_cast<uint8>(EBlockType::Air);
 					if (Z == 0)
