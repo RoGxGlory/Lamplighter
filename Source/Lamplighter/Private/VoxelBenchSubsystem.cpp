@@ -30,6 +30,7 @@
 #include "RenderTimer.h"
 #include "Stats/Stats.h"
 #include "UI/GameSettingsSubsystem.h"
+#include "UnrealClient.h"
 #include "XPOrbPickup.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVoxelBench, Log, All);
@@ -458,6 +459,10 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		if (Rows.Num() > 0 && Rows.Num() % 100 == 0)
 		{
 			ResolveGenerator()->DebugReportPowerNetwork();
+		}
+		if (Rows.Num() == 250)
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("light-02d-battery"), false, false);
 		}
 		if (Rows.Num() == 350)
 		{

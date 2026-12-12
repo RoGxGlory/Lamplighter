@@ -1339,6 +1339,7 @@ void AChunkActor::UpdateTorchLights()
 	{
 		FVector Location = FVector::ZeroVector;
 		bool bLamp = false;
+		bool bBattery = false;
 	};
 	TArray<FLightRequest> Requests;
 
@@ -1347,13 +1348,18 @@ void AChunkActor::UpdateTorchLights()
 	{
 		const bool bTorch = Source.BlockID == static_cast<uint8>(EBlockType::Torch);
 		const bool bLamp = Source.BlockID == static_cast<uint8>(EBlockType::Electric_Lamp);
-		if (!bTorch && !bLamp)
+		const bool bBattery = Source.BlockID == static_cast<uint8>(EBlockType::Battery);
+		if (!bTorch && !bLamp && !bBattery)
 		{
 			continue;
 		}
 
-		// Lamps only emit while the generator power field reaches them.
+		// Lamps only emit while powered; batteries glow while they hold charge.
 		if (bLamp && (!Generator || !Generator->IsLampPoweredAt(Source.Position)))
+		{
+			continue;
+		}
+		if (bBattery && (!Generator || Generator->GetBatteryChargeAt(Source.Position) <= 0.0f))
 		{
 			continue;
 		}
@@ -1369,6 +1375,7 @@ void AChunkActor::UpdateTorchLights()
 			(static_cast<float>(LocalZ) + 0.65f) * BlockScale
 		);
 		Request.bLamp = bLamp;
+		Request.bBattery = bBattery;
 		Requests.Add(Request);
 	}
 
@@ -1383,7 +1390,15 @@ void AChunkActor::UpdateTorchLights()
 				break;
 			}
 			Light->SetWorldLocation(Request.Location);
-			if (Request.bLamp)
+			if (Request.bBattery)
+			{
+				// Charge indicator: a dim cyan halo above the battery while it holds charge.
+				Light->SetWorldLocation(Request.Location + FVector(0.0f, 0.0f, BlockScale * 0.6f));
+				Light->SetIntensity(1800.0f);
+				Light->SetAttenuationRadius(650.0f);
+				Light->SetLightColor(FLinearColor(0.35f, 0.75f, 1.0f));
+			}
+			else if (Request.bLamp)
 			{
 				// The lamp is a solid block: keep the light above its top face so the block
 				// geometry cannot occlude the pool. Sodium, brighter and wider than a torch.

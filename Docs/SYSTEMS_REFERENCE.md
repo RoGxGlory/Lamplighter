@@ -810,7 +810,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   charging; generator off → cables/lamp still powered by the battery and charge dropping.
 - **Battery persistence (LIGHT-02c)**: `World.dat` v4 adds `FSavedBattery` voxel+charge entries;
   v1–v3 still load with an empty battery list. Charges are clamped to capacity and pruned when the
-  battery block disappears. A visible charge indicator and EU/shedding are still pending.
+  battery block disappears.
+- **Charge indicator (LIGHT-02d)**: a charged battery acquires a dim cyan pooled point light above
+  it; the light appears/disappears on 0↔positive charge transitions via `RefreshLightSources`.
+  EU accounting/shedding remain.
 - **Gameplay light**: `GetPowerLightAt` returns `max(0, 15 - distance)` within 8 blocks;
   `VoxelLightQuery::CalculateLightLevel` takes the max of sky, torch and powered-lamp light, so
   mob spawning and the Angel darkness gate respect lamps. An unpowered lamp contributes 0.

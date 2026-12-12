@@ -56,13 +56,14 @@ bool FLightSourceExtractionTest::RunTest(const FString& Parameters)
 	FVoxelChunkSnapshot Snapshot = MakeLightSnapshot(FChunkCoord(2, -3));
 	SetSnapshotBlock(Snapshot, 2, 3, 5, static_cast<uint8>(EBlockType::Torch));
 	SetSnapshotBlock(Snapshot, 10, 11, 6, static_cast<uint8>(EBlockType::Electric_Lamp));
+	SetSnapshotBlock(Snapshot, 12, 12, 7, static_cast<uint8>(EBlockType::Battery));
 	SetSnapshotBlock(Snapshot, 4, 4, 4, static_cast<uint8>(EBlockType::Stone));
 
 	TArray<FVoxelLightSource> Sources;
 	LamplighterLight::ExtractSources(Snapshot, Sources);
 
-	TestEqual(TEXT("two light sources"), Sources.Num(), 2);
-	if (Sources.Num() == 2)
+	TestEqual(TEXT("three light sources"), Sources.Num(), 3);
+	if (Sources.Num() == 3)
 	{
 		TestEqual(TEXT("torch world x"), Sources[0].Position.X, 2 * CHUNK_SIZE_X + 2);
 		TestEqual(TEXT("torch world y"), Sources[0].Position.Y, -3 * CHUNK_SIZE_Y + 3);
@@ -75,6 +76,12 @@ bool FLightSourceExtractionTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("lamp z"), Sources[1].Position.Z, 6);
 		TestEqual(TEXT("lamp id"), static_cast<int32>(Sources[1].BlockID),
 			static_cast<int32>(EBlockType::Electric_Lamp));
+
+		TestEqual(TEXT("battery world x"), Sources[2].Position.X, 2 * CHUNK_SIZE_X + 12);
+		TestEqual(TEXT("battery world y"), Sources[2].Position.Y, -3 * CHUNK_SIZE_Y + 12);
+		TestEqual(TEXT("battery z"), Sources[2].Position.Z, 7);
+		TestEqual(TEXT("battery id"), static_cast<int32>(Sources[2].BlockID),
+			static_cast<int32>(EBlockType::Battery));
 	}
 
 	return true;
