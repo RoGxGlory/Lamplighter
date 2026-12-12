@@ -1112,12 +1112,18 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   display/icon proxy (block id or provisional icon block). `InitializePickupById` uses the
   registry for identity/max stack and the proxy texture for the mini-cube; world merge and the
   inventory grant use ItemID. `DropItemFromInventory` now drops non-block items.
-- **Not yet**: furnace UI item wiring, container records/UI, item view model/drag-drop, authored
-  item meshes/icons, legacy HUD showing non-block items.
+- **Native furnace (ITEM-02b)**: a separate item-mode furnace state in `UCraftingSmeltingSystem`
+  (`ItemInput/Fuel/Output`, burn/cook timers). `TickItemFurnace` cooks ore→ingot/charcoal;
+  `ServiceFurnaceFromInventory` runs on Furnace interaction: collect output into quick slots, then
+  load up to 8 ore and 8 fuel. The legacy `OnFurnaceOpened` panel still opens; its visual state is
+  still the legacy block furnace until UI-02.
+- **Not yet**: a proper item furnace panel, container records/UI, item view model/drag-drop,
+  authored item meshes/icons, legacy HUD showing non-block items.
 - **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `.PickupInitialization`,
-  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`; suite **97/97**.
-  ADR-0040; evidence `item-01a-registry-2026-12-12.md`, `item-01b-recipes-2026-12-12.md`,
-  `item-02a-pickups-2026-12-12.md`.
+  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`, `.ItemFurnace`;
+  suite **98/98**. ADR-0040; evidence `item-01a-registry-2026-12-12.md`,
+  `item-01b-recipes-2026-12-12.md`, `item-02a-pickups-2026-12-12.md`,
+  `item-02b-native-furnace-2026-12-12.md`.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

@@ -146,6 +146,43 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Smelting|Items")
 	bool SmeltItemById(int32 InputItemID, int32 FuelItemID, int32& OutItemID, FString& OutMessage);
 
+	// ---- Item-mode furnace (ITEM-02b): independent from the legacy block-id slots -------------
+
+	static constexpr int32 ItemFurnaceMaxStack = 64;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemInputID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemInputCount = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemFuelID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemFuelCount = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemOutputID = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 ItemOutputCount = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	float ItemBurnRemaining = 0.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	float ItemCookProgress = 0.0f;
+
+	bool LoadItemFurnaceInput(int32 ItemID, int32 Count = 1);
+	bool LoadItemFurnaceFuel(int32 ItemID, int32 Count = 1);
+
+	/** Restore output that could not be added to the inventory (full slots). */
+	bool AddItemFurnaceOutput(int32 ItemID, int32 Count);
+
+	bool TakeItemFurnaceOutput(int32& OutItemID, int32& OutCount);
+	void TickItemFurnace(float DeltaTime);
+
 	/** True when the output slot can accept one more unit of ResultBlockID. */
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	bool HasOutputRoom(uint8 ResultBlockID) const;

@@ -238,6 +238,165 @@ bool UCraftingSmeltingSystem::SmeltItem(const uint8 InputBlockID, const uint8 Fu
 	return true;
 }
 
+bool UCraftingSmeltingSystem::LoadItemFurnaceInput(const int32 ItemID, const int32 Count)
+{
+	if (Count <= 0 || GetSmeltResultItem(ItemID) == 0)
+	{
+		return false;
+	}
+	if (ItemInputCount > 0 && ItemInputID != ItemID)
+	{
+		return false;
+	}
+	if (ItemInputCount + Count > ItemFurnaceMaxStack)
+	{
+		return false;
+	}
+	ItemInputID = ItemID;
+	ItemInputCount += Count;
+	return true;
+}
+
+bool UCraftingSmeltingSystem::LoadItemFurnaceFuel(const int32 ItemID, const int32 Count)
+{
+	if (Count <= 0 || !IsValidFuelItem(ItemID))
+	{
+		return false;
+	}
+	if (ItemFuelCount > 0 && ItemFuelID != ItemID)
+	{
+		return false;
+	}
+	if (ItemFuelCount + Count > ItemFurnaceMaxStack)
+	{
+		return false;
+	}
+	ItemFuelID = ItemID;
+	ItemFuelCount += Count;
+	return true;
+}
+
+bool UCraftingSmeltingSystem::AddItemFurnaceOutput(const int32 ItemID, const int32 Count)
+{
+	if (Count <= 0 || ItemID <= 0)
+	{
+		return false;
+	}
+	if (ItemOutputCount > 0 && (ItemOutputID != ItemID
+		|| ItemOutputCount + Count > ItemFurnaceMaxStack))
+	{
+		return false;
+	}
+	ItemOutputID = ItemID;
+	ItemOutputCount += Count;
+	return true;
+}
+
+bool UCraftingSmeltingSystem::TakeItemFurnaceOutput(int32& OutItemID, int32& OutCount)
+{
+	if (ItemOutputCount <= 0 || ItemOutputID <= 0)
+	{
+		OutItemID = 0;
+		OutCount = 0;
+		return false;
+	}
+	OutItemID = ItemOutputID;
+	OutCount = ItemOutputCount;
+	ItemOutputID = 0;
+	ItemOutputCount = 0;
+	return true;
+}
+
+void UCraftingSmeltingSystem::TickItemFurnace(const float DeltaTime)
+{
+	if (DeltaTime <= 0.0f)
+	{
+		return;
+	}
+
+	const int32 Result = ItemInputID > 0 ? GetSmeltResultItem(ItemInputID) : 0;
+	if (ItemInputCount <= 0 || Result == 0)
+	{
+		ItemCookProgress = 0.0f;
+		ItemBurnRemaining = FMath::Max(0.0f, ItemBurnRemaining - DeltaTime);
+		return;
+	}
+
+	// Output gates the furnace: no fuel is spent while the result cannot be stored.
+	if (ItemOutputCount > 0
+		&& (ItemOutputID != Result || ItemOutputCount >= ItemFurnaceMaxStack))
+	{
+		return;
+	}
+
+	if (ItemBurnRemaining <= 0.0f)
+	{
+		if (ItemFuelCount <= 0 || !IsValidFuelItem(ItemFuelID))
+		{
+			return;
+		}
+		const float FuelSeconds = GetFuelBurnSecondsItem(ItemFuelID);
+		if (FuelSeconds <= 0.0f)
+		{
+			return;
+		}
+		ItemBurnRemaining = FuelSeconds;
+		--ItemFuelCount;
+		if (ItemFuelCount <= 0)
+		{
+			ItemFuelID = 0;
+		}
+	}
+
+	float TimeLeft = DeltaTime;
+	while (TimeLeft > KINDA_SMALL_NUMBER && ItemInputCount > 0 && ItemOutputCount < ItemFurnaceMaxStack)
+	{
+		if (ItemBurnRemaining <= 0.0f)
+		{
+			if (ItemFuelCount <= 0 || !IsValidFuelItem(ItemFuelID))
+			{
+				break;
+			}
+			const float FuelSeconds = GetFuelBurnSecondsItem(ItemFuelID);
+			if (FuelSeconds <= 0.0f)
+			{
+				break;
+			}
+			ItemBurnRemaining = FuelSeconds;
+			--ItemFuelCount;
+			if (ItemFuelCount <= 0)
+			{
+				ItemFuelID = 0;
+			}
+		}
+
+		const float Step = FMath::Min(TimeLeft, ItemBurnRemaining);
+		ItemCookProgress += Step;
+		ItemBurnRemaining -= Step;
+		TimeLeft -= Step;
+
+		while (ItemCookProgress >= DefaultCookTimeSeconds
+			&& ItemInputCount > 0
+			&& ItemOutputCount < ItemFurnaceMaxStack)
+		{
+			ItemCookProgress -= DefaultCookTimeSeconds;
+			--ItemInputCount;
+			if (ItemOutputCount == 0)
+			{
+				ItemOutputID = Result;
+			}
+			++ItemOutputCount;
+		}
+
+		if (ItemInputCount <= 0)
+		{
+			ItemCookProgress = 0.0f;
+			ItemInputID = 0;
+			break;
+		}
+	}
+}
+
 void UCraftingSmeltingSystem::TickFurnace(const float DeltaTime)
 {
 	if (DeltaTime <= 0.0f)

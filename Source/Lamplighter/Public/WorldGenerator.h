@@ -856,6 +856,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "World Generation|Interaction")
 	bool InteractWithTargetBlock();
 
+	/**
+	 * Native item furnace: take cooked output into the quick slots, then load smeltable ore and
+	 * fuel from them. Returns true when the inventory/furnace state changed.
+	 */
+	bool ServiceFurnaceFromInventory(AActor* Player, int32 MaxLoad = 8);
+
 	/** Returns the targeted block type (for UI to decide what to open) */
 	UFUNCTION(BlueprintPure, Category = "World Generation|Interaction")
 	uint8 GetTargetedBlockType() const;

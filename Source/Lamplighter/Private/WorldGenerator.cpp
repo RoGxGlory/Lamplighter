@@ -429,6 +429,7 @@ void AWorldGenerator::Tick(float DeltaTime)
 	if (CraftingSmeltingSystem)
 	{
 		CraftingSmeltingSystem->TickFurnace(DeltaTime);
+		CraftingSmeltingSystem->TickItemFurnace(DeltaTime);
 		FurnaceBurnTimeRemaining = CraftingSmeltingSystem->FurnaceBurnTimeRemaining;
 		FurnaceTotalBurnTime = CraftingSmeltingSystem->FurnaceTotalBurnTime;
 		FurnaceSmeltProgress = CraftingSmeltingSystem->FurnaceSmeltProgress;
@@ -4822,6 +4823,88 @@ uint8 AWorldGenerator::GetTargetedBlockType() const
 	return 0;
 }
 
+bool AWorldGenerator::ServiceFurnaceFromInventory(AActor* Player, const int32 MaxLoad)
+{
+	if (!CraftingSmeltingSystem || !Player || MaxLoad <= 0)
+	{
+		return false;
+	}
+
+	bool bChanged = false;
+
+	// 1. Collect cooked output; restore anything the inventory could not accept.
+	int32 OutItemID = 0;
+	int32 OutCount = 0;
+	if (CraftingSmeltingSystem->TakeItemFurnaceOutput(OutItemID, OutCount))
+	{
+		int32 Remaining = 0;
+		UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+			Player, OutItemID, OutCount, Remaining);
+		if (Remaining > 0)
+		{
+			CraftingSmeltingSystem->AddItemFurnaceOutput(OutItemID, Remaining);
+		}
+		bChanged = bChanged || Remaining < OutCount;
+	}
+
+	// 2. Load smeltable ore and fuel from the quick slots, capped per interaction.
+	TArray<FQuickSlotData> Slots = UQuickSlotsInventorySystem::GetAllQuickSlots();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		FQuickSlotData Slot = Slots[Index];
+		if (Slot.IsEmpty() || Slot.ItemID <= 0)
+		{
+			continue;
+		}
+
+		const int32 ItemID = Slot.ItemID;
+		const bool bSmeltable = UCraftingSmeltingSystem::GetSmeltResultItem(ItemID) != 0;
+		const bool bFuel = UCraftingSmeltingSystem::IsValidFuelItem(ItemID);
+		int32 Moved = 0;
+
+		if (bSmeltable
+			&& (CraftingSmeltingSystem->ItemInputCount == 0
+				|| CraftingSmeltingSystem->ItemInputID == ItemID))
+		{
+			Moved = FMath::Min(MaxLoad, Slot.ItemCount);
+			if (Moved > 0 && CraftingSmeltingSystem->LoadItemFurnaceInput(ItemID, Moved))
+			{
+				Slot.ItemCount -= Moved;
+				if (Slot.ItemCount <= 0)
+				{
+					Slot.ItemID = 0;
+					Slot.BlockID = 0;
+					Slot.ItemCount = 0;
+				}
+				UQuickSlotsInventorySystem::SetQuickSlotData(Index, Slot);
+				bChanged = true;
+				continue;
+			}
+		}
+
+		if (bFuel
+			&& (CraftingSmeltingSystem->ItemFuelCount == 0
+				|| CraftingSmeltingSystem->ItemFuelID == ItemID))
+		{
+			Moved = FMath::Min(MaxLoad, Slot.ItemCount);
+			if (Moved > 0 && CraftingSmeltingSystem->LoadItemFurnaceFuel(ItemID, Moved))
+			{
+				Slot.ItemCount -= Moved;
+				if (Slot.ItemCount <= 0)
+				{
+					Slot.ItemID = 0;
+					Slot.BlockID = 0;
+					Slot.ItemCount = 0;
+				}
+				UQuickSlotsInventorySystem::SetQuickSlotData(Index, Slot);
+				bChanged = true;
+			}
+		}
+	}
+
+	return bChanged;
+}
+
 bool AWorldGenerator::InteractWithTargetBlock()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -4871,7 +4954,10 @@ bool AWorldGenerator::InteractWithTargetBlock()
 				}
 				else if (BlockID == static_cast<uint8>(EBlockType::Furnace) || BlockID == 16)
 				{
-					UE_LOG(LogTemp, Log, TEXT("WorldGenerator: Interacted with Furnace at (%d, %d, %d)"), BX, BY, BZ);
+					const bool bServiced = ServiceFurnaceFromInventory(PC->GetPawn());
+					UE_LOG(LogTemp, Log,
+						TEXT("WorldGenerator: Interacted with Furnace at (%d, %d, %d); native service=%d"),
+						BX, BY, BZ, bServiced ? 1 : 0);
 					OnFurnaceOpened.Broadcast();
 					return true;
 				}

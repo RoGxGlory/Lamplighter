@@ -71,6 +71,47 @@ bool FItemIdSmeltingTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FItemFurnaceTest,
+	"Lamplighter.Crafting.ItemFurnace",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FItemFurnaceTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	TestTrue(TEXT("furnace accepts iron ore"), System->LoadItemFurnaceInput(7, 2));
+	TestTrue(TEXT("furnace accepts coal"), System->LoadItemFurnaceFuel(1005, 1));
+	TestFalse(TEXT("furnace rejects a second input type"), System->LoadItemFurnaceInput(9, 1));
+	TestFalse(TEXT("furnace rejects a non-fuel item"), System->LoadItemFurnaceFuel(16, 1));
+
+	System->TickItemFurnace(7.9f);
+	TestEqual(TEXT("no item before the cook time"), System->ItemOutputCount, 0);
+	TestEqual(TEXT("input untouched before the cook time"), System->ItemInputCount, 2);
+
+	System->TickItemFurnace(0.2f);
+	TestEqual(TEXT("one iron ingot produced"), System->ItemOutputCount, 1);
+	TestEqual(TEXT("item output id is an iron ingot"), System->ItemOutputID, 1001);
+	TestEqual(TEXT("input decremented"), System->ItemInputCount, 1);
+
+	System->TickItemFurnace(8.0f);
+	TestEqual(TEXT("second iron ingot produced"), System->ItemOutputCount, 2);
+	TestEqual(TEXT("input empty"), System->ItemInputCount, 0);
+
+	int32 TakenID = 0;
+	int32 TakenCount = 0;
+	TestTrue(TEXT("item output can be taken"), System->TakeItemFurnaceOutput(TakenID, TakenCount));
+	TestEqual(TEXT("taken item id"), TakenID, 1001);
+	TestEqual(TEXT("taken count"), TakenCount, 2);
+
+	// A full/different output slot pauses the furnace without consuming input.
+	System->AddItemFurnaceOutput(1002, UCraftingSmeltingSystem::ItemFurnaceMaxStack);
+	System->LoadItemFurnaceInput(9, 1);
+	System->TickItemFurnace(8.0f);
+	TestEqual(TEXT("input untouched while the output is full"), System->ItemInputCount, 1);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FFurnaceTimeGateTest,
 	"Lamplighter.Crafting.FurnaceTimeGate",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
