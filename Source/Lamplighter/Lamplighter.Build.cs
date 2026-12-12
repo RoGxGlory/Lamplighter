@@ -10,7 +10,7 @@ public class Lamplighter : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "InputCore", "ProceduralMeshComponent", "UMG", "Slate", "SlateCore", "AIModule", "NavigationSystem", "EnhancedInput", "CommonUI", "CommonInput", "StateTreeModule", "GameplayStateTreeModule", "GameplayAbilities", "GameplayTasks", "GameplayTags", "CelestialVault", "DaySequence" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "EngineCameras" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "EngineCameras", "RenderCore", "RHI" });
 
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

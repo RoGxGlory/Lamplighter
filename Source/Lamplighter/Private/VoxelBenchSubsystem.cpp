@@ -2,18 +2,22 @@
 
 #include "WorldGenerator.h"
 
+#include "DynamicRHI.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RHIStats.h"
+#include "RenderTimer.h"
 #include "Stats/Stats.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVoxelBench, Log, All);
@@ -107,10 +111,33 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 
 	const bool bFromCommandLine = FParse::Param(FCommandLine::Get(), TEXT("VoxelBench"));
-	if (bFromCommandLine || CVarBenchAutoStart.GetValueOnGameThread() != 0)
+	if (!bFromCommandLine && CVarBenchAutoStart.GetValueOnGameThread() == 0)
 	{
-		StartRecording(bFromCommandLine ? FString(TEXT("cmdline")) : FString(TEXT("cvar")));
+		return;
 	}
+
+	FString Label = bFromCommandLine ? FString(TEXT("cmdline")) : FString(TEXT("cvar"));
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchLabel="), Label);
+
+	float WarmupSeconds = 0.0f;
+	const bool bWarmupSpecified = FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchWarmup="), WarmupSeconds);
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchFrames="), AutoStopAfterFrames);
+	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
+
+	if (bWarmupSpecified)
+	{
+		// Standalone steady-state runs must not sample the loading screen.
+		bAutoStartPending = true;
+		bWarmupWaitsForLoad = true;
+		WarmupRemainingSeconds = FMath::Max(0.0f, WarmupSeconds);
+		PendingLabel = Label;
+		UE_LOG(LogVoxelBench, Display,
+			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, quit=%d."),
+			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, bQuitWhenDone ? 1 : 0);
+		return;
+	}
+
+	StartRecording(Label);
 }
 
 bool UVoxelBenchSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -122,7 +149,7 @@ bool UVoxelBenchSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType
 bool UVoxelBenchSubsystem::IsTickable() const
 {
 	// Zero cost when idle: an idle subsystem is not ticked at all.
-	return bRecording && !IsTemplate();
+	return (bRecording || bAutoStartPending) && !IsTemplate();
 }
 
 TStatId UVoxelBenchSubsystem::GetStatId() const
@@ -156,18 +183,49 @@ AWorldGenerator* UVoxelBenchSubsystem::ResolveGenerator()
 
 void UVoxelBenchSubsystem::Tick(float DeltaTime)
 {
-	if (!bRecording)
-	{
-		return;
-	}
-
 	AWorldGenerator* Generator = ResolveGenerator();
 	if (!Generator)
 	{
 		return;
 	}
 
+	if (!bRecording)
+	{
+		if (!bAutoStartPending)
+		{
+			return;
+		}
+
+		if (bWarmupWaitsForLoad)
+		{
+			if (!Generator->IsWorldLoadComplete())
+			{
+				return;
+			}
+			if (WarmupRemainingSeconds > 0.0f)
+			{
+				WarmupRemainingSeconds = FMath::Max(0.0f, WarmupRemainingSeconds - DeltaTime);
+				return;
+			}
+		}
+
+		bAutoStartPending = false;
+		bWarmupWaitsForLoad = false;
+		StartRecording(PendingLabel.IsEmpty() ? FString(TEXT("auto")) : PendingLabel);
+		return;
+	}
+
 	AppendRow(*Generator, DeltaTime, nullptr);
+
+	if (AutoStopAfterFrames > 0 && Rows.Num() >= AutoStopAfterFrames)
+	{
+		StopRecording();
+		if (bQuitWhenDone)
+		{
+			UE_LOG(LogVoxelBench, Display, TEXT("Voxel benchmark complete; requesting exit."));
+			FPlatformMisc::RequestExit(false);
+		}
+	}
 }
 
 void UVoxelBenchSubsystem::AppendRow(const AWorldGenerator& Generator, float DeltaTime, const TCHAR* Marker)
@@ -187,13 +245,29 @@ void UVoxelBenchSubsystem::AppendRow(const AWorldGenerator& Generator, float Del
 	}
 
 	const float DeltaMs = DeltaTime * 1000.0f;
+	const float GameThreadMs = FPlatformTime::ToMilliseconds(GGameThreadTime);
+	const float RenderThreadMs = FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	const float GpuMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+	const float RhiThreadMs = FPlatformTime::ToMilliseconds(GRHIThreadTime);
+	const int32 DrawCalls = GNumDrawCallsRHI[0];
+	const int32 Primitives = GNumPrimitivesDrawnRHI[0];
+
 	FrameTimesMs.Add(DeltaMs);
+	GameThreadTimesMs.Add(GameThreadMs);
+	RenderThreadTimesMs.Add(RenderThreadMs);
+	GpuTimesMs.Add(GpuMs);
 
 	Rows.Add(FString::Printf(
-		TEXT("%d,%.3f,%.3f,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%d,%d,%s"),
+		TEXT("%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%d,%d,%s"),
 		Rows.Num() + 1,
 		FPlatformTime::Seconds() - StartSeconds,
 		DeltaMs,
+		GameThreadMs,
+		RenderThreadMs,
+		GpuMs,
+		RhiThreadMs,
+		DrawCalls,
+		Primitives,
 		Generator.GetActiveChunkCount(),
 		Generator.GetPendingGenerationCount(),
 		Generator.GetPendingRemeshCount(),
@@ -222,6 +296,9 @@ bool UVoxelBenchSubsystem::StartRecording(const FString& Label)
 
 	Rows.Reset();
 	FrameTimesMs.Reset();
+	GameThreadTimesMs.Reset();
+	RenderThreadTimesMs.Reset();
+	GpuTimesMs.Reset();
 	StartSeconds = FPlatformTime::Seconds();
 	LastOutputPath = MakeDefaultOutputPath(Label);
 	bRecording = true;
@@ -265,7 +342,8 @@ void UVoxelBenchSubsystem::FlushToDisk()
 	}
 
 	const FString Header = TEXT(
-		"Sample,TimeSec,FrameMs,ActiveChunks,PendingGen,PendingRemesh,"
+		"Sample,TimeSec,FrameMs,GameThreadMs,RenderThreadMs,GpuMs,RhiThreadMs,DrawCalls,Primitives,"
+		"ActiveChunks,PendingGen,PendingRemesh,"
 		"ChunksGenerated,ChunksRemeshed,StreamingMs,GenerationMs,MeshMs,RemeshMs,"
 		"PlayerX,PlayerY,PlayerZ,RenderDistance,FastLeaves,Marker\n");
 
@@ -304,6 +382,19 @@ void UVoxelBenchSubsystem::FlushToDisk()
 		return Sorted[Index];
 	};
 
+	const auto PercentileOf = [](const TArray<float>& Values, float P)
+	{
+		if (Values.Num() == 0)
+		{
+			return 0.0f;
+		}
+		TArray<float> Copy = Values;
+		Copy.Sort();
+		const int32 LastIndex = Copy.Num() - 1;
+		const int32 Index = FMath::Clamp(FMath::FloorToInt(P * LastIndex), 0, LastIndex);
+		return Copy[Index];
+	};
+
 	const double DurationSeconds = FPlatformTime::Seconds() - StartSeconds;
 	const double AverageMs = SumMs / static_cast<double>(FrameTimesMs.Num());
 
@@ -325,8 +416,20 @@ void UVoxelBenchSubsystem::FlushToDisk()
 		100.0 * static_cast<double>(OverDoubleBudget) / static_cast<double>(FrameTimesMs.Num()),
 		*LastOutputPath);
 
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("Voxel benchmark engine times: GT p50 %.2f p95 %.2f | RT p50 %.2f p95 %.2f | GPU p50 %.2f p95 %.2f"),
+		PercentileOf(GameThreadTimesMs, 0.50f),
+		PercentileOf(GameThreadTimesMs, 0.95f),
+		PercentileOf(RenderThreadTimesMs, 0.50f),
+		PercentileOf(RenderThreadTimesMs, 0.95f),
+		PercentileOf(GpuTimesMs, 0.50f),
+		PercentileOf(GpuTimesMs, 0.95f));
+
 	Rows.Reset();
 	FrameTimesMs.Reset();
+	GameThreadTimesMs.Reset();
+	RenderThreadTimesMs.Reset();
+	GpuTimesMs.Reset();
 }
 
 FString UVoxelBenchSubsystem::MakeDefaultOutputPath(const FString& Label)

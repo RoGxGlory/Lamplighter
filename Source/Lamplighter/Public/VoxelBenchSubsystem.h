@@ -9,15 +9,17 @@ class AWorldGenerator;
 /**
  * Per-frame recorder for the voxel streaming benchmark.
  *
- * It samples one AWorldGenerator every frame (frame time, chunk counts, and the
- * generation / meshing / remesh / streaming milliseconds reported by
- * FVoxelFrameStats) and writes a CSV to `Saved/Profiling/` when recording stops.
- * That CSV is the baseline the voxel performance plan is measured against: without
- * it, every optimisation claim is an anecdote.
+ * It samples one AWorldGenerator every frame (frame time, engine thread/GPU times,
+ * draw calls, chunk counts, and the generation / meshing / remesh / streaming
+ * milliseconds reported by FVoxelFrameStats) and writes a CSV to `Saved/Profiling/`
+ * when recording stops. That CSV is the baseline the performance plan is measured
+ * against: without it, every optimisation claim is an anecdote.
  *
  * It costs nothing when idle because IsTickable() returns false unless recording.
  * Start it from the console (`mdw.Bench.Start [label]`), from Blueprint, or
  * automatically with the `-VoxelBench` command line switch or `mdw.Bench.AutoStart 1`.
+ * Standalone runs can use `-VoxelBenchWarmup=<seconds> -VoxelBenchFrames=<n>
+ * -VoxelBenchQuit` to capture a steady state and exit without an editor or MCP.
  */
 UCLASS()
 class LAMPLIGHTER_API UVoxelBenchSubsystem : public UTickableWorldSubsystem
@@ -79,8 +81,20 @@ private:
 	static FString MakeDefaultOutputPath(const FString& Label);
 
 	bool bRecording = false;
+
+	/** Command-line run waiting for the world (and optional warmup) before sampling. */
+	bool bAutoStartPending = false;
+	bool bWarmupWaitsForLoad = false;
+	float WarmupRemainingSeconds = 0.0f;
+	int32 AutoStopAfterFrames = 0;
+	bool bQuitWhenDone = false;
+	FString PendingLabel;
+
 	TArray<FString> Rows;
 	TArray<float> FrameTimesMs;
+	TArray<float> GameThreadTimesMs;
+	TArray<float> RenderThreadTimesMs;
+	TArray<float> GpuTimesMs;
 	double StartSeconds = 0.0;
 	FString LastOutputPath;
 
