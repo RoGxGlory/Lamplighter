@@ -1,7 +1,6 @@
 #include "MobAIController.h"
 #include "MobCharacter.h"
 
-#include "Components/StateTreeAIComponent.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISenseConfig_Sight.h"
 #include "Perception/AISenseConfig_Hearing.h"
@@ -14,7 +13,9 @@ AMobAIController::AMobAIController(const FObjectInitializer& ObjectInitializer)
 	bStartAILogicOnPossess = true;
 	bStopAILogicOnUnposses = true;
 
-	StateTreeAIComponent = CreateDefaultSubobject<UStateTreeAIComponent>(TEXT("StateTreeAI"));
+	// No UStateTreeAIComponent here: no tree asset is authored, and creating one produced
+	// "State Tree asset is not set" / "Could not find context actor" errors for every mob.
+	// The native goal scheduler drives movement until a configured tree is added.
 
 	// Perception component (sight + hearing) replaces UPawnSensingComponent (ADR-0009).
 	UAIPerceptionComponent* PerceptionComp = CreateDefaultSubobject<UAIPerceptionComponent>(TEXT("Perception"));

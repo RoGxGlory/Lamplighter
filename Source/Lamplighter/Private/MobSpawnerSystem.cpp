@@ -2,7 +2,10 @@
 #include "MobCharacter.h"
 #include "WorldGenerator.h"
 #include "DayNightCycleSystem.h"
+#include "EngineUtils.h"
 #include "World/VoxelLightQuery.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Simulation/WorldSimulationSubsystem.h"
@@ -103,6 +106,13 @@ void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 
 	CleanupMobs();
+
+	ControllerCheckTimer += DeltaTime;
+	if (ControllerCheckTimer >= 2.0f)
+	{
+		ControllerCheckTimer = 0.0f;
+		EnsureMobControllers();
+	}
 
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || !PC->GetPawn())
@@ -271,37 +281,15 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobWithYaw(
 		const EMobType Type = TypeOverride.Get(Mob->MobType);
 		Mob->InitializeMob(Type, WorldGenerator.Get());
 
-		// InitializeMob can resize the capsule (spider/angel). Keep the feet at the
-		// spawn surface instead of letting the mesh/capsule float above it.
-		const float HalfHeight = Mob->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		const float DeltaZ = HalfHeight - 90.0f;
-		if (!FMath::IsNearlyZero(DeltaZ))
+		// InitializeMob can resize the capsule (spider/angel). Snap the final capsule onto the
+		// real floor and reject the spawn if the spot is embedded in geometry.
+		if (!PlaceMobOnFloor(Mob, Location))
 		{
-			Mob->AddActorWorldOffset(
-				FVector(0.0f, 0.0f, DeltaZ), false, nullptr, ETeleportType::TeleportPhysics);
-		}
-
-		// Last-resort grounding check: a mob that does not have real collision below it is
-		// destroyed instead of falling through the world.
-		if (World)
-		{
-			FCollisionQueryParams GroundParams(FName(TEXT("MobSpawnGroundCheck")), false, Mob);
-			const FVector Feet = Mob->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
-			FHitResult GroundHit;
-			const bool bGrounded = World->LineTraceSingleByChannel(
-				GroundHit,
-				Feet + FVector(0.0f, 0.0f, 20.0f),
-				Feet - FVector(0.0f, 0.0f, 240.0f),
-				ECC_WorldStatic,
-				GroundParams);
-			if (!bGrounded)
-			{
-				UE_LOG(LogTemp, Warning,
-					TEXT("MobSpawner: no floor under %s at %s; aborting the spawn."),
-					*Mob->GetName(), *Location.ToString());
-				Mob->Destroy();
-				return nullptr;
-			}
+			UE_LOG(LogTemp, Warning,
+				TEXT("MobSpawner: no safe floor under %s at %s; aborting the spawn."),
+				*Mob->GetName(), *Location.ToString());
+			Mob->Destroy();
+			return nullptr;
 		}
 
 		// AutoPossessAI=PlacedInWorld does not cover runtime spawns. Give normal mobs an AI
@@ -336,12 +324,13 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobByType(EMobType MobType, const FVector
 	{
 		Mob->InitializeMob(MobType, WorldGenerator.Get());
 
-		const float HalfHeight = Mob->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		const float DeltaZ = HalfHeight - 90.0f;
-		if (!FMath::IsNearlyZero(DeltaZ))
+		if (!PlaceMobOnFloor(Mob, Location))
 		{
-			Mob->AddActorWorldOffset(
-				FVector(0.0f, 0.0f, DeltaZ), false, nullptr, ETeleportType::TeleportPhysics);
+			UE_LOG(LogTemp, Warning,
+				TEXT("MobSpawner: no safe floor under %s at %s; aborting the spawn."),
+				*Mob->GetName(), *Location.ToString());
+			Mob->Destroy();
+			return nullptr;
 		}
 
 		if (MobType != EMobType::WeepingAngel && !Mob->GetController())
@@ -365,6 +354,92 @@ void UMobSpawnerSystem::CleanupMobs()
 	{
 		return !MobPtr.IsValid() || !MobPtr->bIsAlive;
 	});
+}
+
+void UMobSpawnerSystem::EnsureMobControllers()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// ActiveMobs only tracks spawner-owned mobs. Level-placed and POI-spawned mobs bypass that
+	// list, so scan the world; two RockElementals and several creepers/spiders had no controller.
+	for (TActorIterator<AMobCharacter> It(World); It; ++It)
+	{
+		AMobCharacter* Mob = *It;
+		if (!IsValid(Mob)
+			|| !Mob->bIsAlive
+			|| Mob->MobDefinition.bUseCustomBehavior
+			|| Mob->GetController())
+		{
+			continue;
+		}
+
+		// Custom-behavior mobs (Angel/Eye) drive themselves. Everything else needs an AI
+		// controller for perception and chase; movement alone would still work but be blind.
+		Mob->SpawnDefaultController();
+		if (!Mob->GetController())
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("MobSpawner: %s still has no controller after SpawnDefaultController."),
+				*Mob->GetName());
+		}
+	}
+}
+
+bool UMobSpawnerSystem::PlaceMobOnFloor(AMobCharacter* Mob, const FVector& RequestedLocation) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !Mob || !WorldGenerator.IsValid())
+	{
+		return false;
+	}
+
+	const UCapsuleComponent* Capsule = Mob->GetCapsuleComponent();
+	if (!Capsule)
+	{
+		return false;
+	}
+
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float BlockScale = WorldGenerator->BlockScale;
+
+	FCollisionQueryParams Params(FName(TEXT("MobSpawnPlacement")), false, Mob);
+	const FVector TraceStart(RequestedLocation.X, RequestedLocation.Y, RequestedLocation.Z + 400.0f);
+	const FVector TraceEnd(RequestedLocation.X, RequestedLocation.Y, RequestedLocation.Z - 600.0f);
+	FHitResult Hit;
+	if (!World->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_WorldStatic, Params))
+	{
+		return false;
+	}
+
+	FVector StandLocation(Hit.ImpactPoint.X, Hit.ImpactPoint.Y, Hit.ImpactPoint.Z + HalfHeight + 2.0f);
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Radius, HalfHeight);
+	for (int32 Step = 0; Step < 8; ++Step)
+	{
+		if (!World->OverlapBlockingTestByChannel(
+			StandLocation, FQuat::Identity, ECC_Pawn, Shape, Params))
+		{
+			break;
+		}
+		StandLocation.Z += BlockScale;
+	}
+
+	if (World->OverlapBlockingTestByChannel(StandLocation, FQuat::Identity, ECC_Pawn, Shape, Params))
+	{
+		return false;
+	}
+
+	Mob->SetActorLocation(StandLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* Movement = Mob->GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+	return true;
 }
 
 void UMobSpawnerSystem::ProcessDespawn(const FVector& PlayerLocation)

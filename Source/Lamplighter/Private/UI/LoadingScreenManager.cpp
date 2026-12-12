@@ -76,6 +76,30 @@ void ULoadingScreenManager::OnPostLoadMap(UWorld* LoadedWorld)
 	}
 }
 
+void ULoadingScreenManager::BeginWorldLoad()
+{
+	UE_LOG(LogTemp, Log, TEXT("LoadingScreenManager: BeginWorldLoad"));
+
+	if (!bWaitingForWorld)
+	{
+		bWaitingForWorld = true;
+		bWorldReady = false;
+		LoadingStartedAtSeconds = FPlatformTime::Seconds();
+	}
+
+	if (!LoadingWidget)
+	{
+		LoadingWidget = CreateWidget<ULoadingScreenWidget>(GetGameInstance(), ULoadingScreenWidget::StaticClass());
+	}
+
+	if (LoadingWidget && !LoadingWidget->IsInViewport())
+	{
+		LoadingWidget->AddToViewport(1000);
+	}
+
+	StartReadyPolling();
+}
+
 void ULoadingScreenManager::StartReadyPolling()
 {
 	if (UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr)

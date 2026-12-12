@@ -953,6 +953,26 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   in-rock position restored to the surface; void drop rescued; respawn safe. Fixed route:
   p50 8.33 ms, p95 17.32, p99 26.03, 5.3 % >16.7 ms (collision cook on the Game Thread).
 
+### 30. Spawn/loading/mob correctness hardening (Phase A)
+
+- **Loading in every path**: `ULoadingScreenManager::BeginWorldLoad` is called by
+  `AWorldGenerator::BeginPlay`, so PIE/direct starts show the same screen as menu travel. The
+  player is released only on `IsWorldLoadComplete()` or a 20 s timeout; “no loading screen” no
+  longer counts as loaded. Load ~9.7 s focused, 197/197 chunks, 0 empty meshes.
+- **Mob StateTree**: `AMobAIController` no longer creates an unconfigured `UStateTreeAIComponent`
+  (it produced “asset is not set” / “context actor” errors). The native goal scheduler remains
+  authoritative; test `Lamplighter.Mobs.ControllerHasNoUnconfiguredStateTree`.
+- **Mob placement/controllers**: `PlaceMobOnFloor` snaps the final capsule to the floor and steps
+  up until it no longer overlaps geometry; the spawn is rejected otherwise. `EnsureMobControllers`
+  scans the world every 2 s and gives every non-custom mob a controller. PIE: 41 mobs, 0
+  unpossessed, 0 below the world, positions change over time.
+- **Mesh publication**: the chunk audit skips in-flight worker meshes; malformed/expired results
+  trigger a synchronous rebuild instead of a silent hole. `GetPendingMeshPublicationCount()`
+  diagnoses outstanding jobs.
+- **Degenerate triangles**: zero-area triangles are filtered before collision creation;
+  `Lamplighter.Voxel.NoDegenerateTriangles` covers both meshers. PIE: 0 Chaos warnings.
+- **Evidence**: `production/evidence/phase-a-correctness-2026-12-12.md`; suite **84/84**.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

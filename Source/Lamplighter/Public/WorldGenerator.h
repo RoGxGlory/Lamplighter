@@ -616,6 +616,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Diagnostics")
 	int32 GetPendingRemeshCount() const { return RemeshQueue.Num(); }
 
+	/** Worker mesh results waiting for Game Thread publication (diagnostics). */
+	int32 GetPendingMeshPublicationCount() const { return PendingSnapshotMeshes.Num(); }
+
 	/** Convert world position into 2D chunk coordinate */
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	FChunkCoord WorldLocationToChunkCoord(const FVector& WorldLocation) const;

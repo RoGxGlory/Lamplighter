@@ -260,9 +260,18 @@ void AWorldGenerator::BeginPlay()
 	// Initialize torch light pool before any chunk generation that may need it
 	InitializeTorchLightPool();
 
-	// Spawn gate: freeze the pawn before physics can pull it through unmeshed terrain, generate
-	// and mesh the immediate 5x5 area, then place it on collision-ready ground. Input stays
-	// locked until the whole render-distance ring is loaded.
+	// Spawn gate: show the loading screen in every load path (menu travel and PIE/direct map
+	// start), freeze the pawn before physics can pull it through unmeshed terrain, generate and
+	// mesh the immediate 5x5 area, then place it on collision-ready ground. Input stays locked
+	// until the whole render-distance ring is loaded.
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (ULoadingScreenManager* Loading = GameInstance->GetSubsystem<ULoadingScreenManager>())
+		{
+			Loading->BeginWorldLoad();
+		}
+	}
+
 	bWorldSpawnReady = false;
 	bPlayerReleased = false;
 	WorldSpawnGateStartSeconds = FPlatformTime::Seconds();
@@ -379,9 +388,8 @@ void AWorldGenerator::Tick(float DeltaTime)
 	// just before ProcessGenerationQueue publishes another chunk and queues its neighbours.
 	if (bWorldSpawnReady && !bPlayerReleased)
 	{
-		if (!IsLoadingScreenActive()
-			|| IsWorldLoadComplete()
-			|| (FPlatformTime::Seconds() - WorldSpawnGateStartSeconds) > 12.0)
+		const bool bLoadComplete = IsWorldLoadComplete();
+		if (bLoadComplete || (FPlatformTime::Seconds() - WorldSpawnGateStartSeconds) > 20.0)
 		{
 			ReleasePlayerAfterLoad();
 		}
@@ -1223,22 +1231,30 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 		}
 
 		AChunkActor* Chunk = Pending.Chunk.Get();
-		if (IsValid(Chunk) && Pending.Snapshot.IsValid() && Pending.Result.IsValid())
+		if (IsValid(Chunk))
 		{
-			const double MeshStartSeconds = FPlatformTime::Seconds();
-			const bool bApplied = Chunk->ApplyMeshResult(
-				Pending.Result->Solid,
-				Pending.Result->NonSolid,
-				Pending.Snapshot->DataRevision);
-			LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
-			if (bApplied)
+			if (Pending.Snapshot.IsValid() && Pending.Result.IsValid())
 			{
-				++AppliedThisFrame;
+				const double MeshStartSeconds = FPlatformTime::Seconds();
+				const bool bApplied = Chunk->ApplyMeshResult(
+					Pending.Result->Solid,
+					Pending.Result->NonSolid,
+					Pending.Snapshot->DataRevision);
+				LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
+				if (bApplied)
+				{
+					++AppliedThisFrame;
+				}
+				else
+				{
+					// The chunk changed while the worker was running. Dropping the stale mesh
+					// without a replacement leaves a hole, so rebuild from the live data now.
+					Chunk->UpdateMesh();
+				}
 			}
 			else
 			{
-				// The chunk changed while the worker was running. Dropping the stale mesh
-				// without a replacement leaves a hole, so rebuild from the live data now.
+				// A malformed/expired job must never leave the chunk invisible.
 				Chunk->UpdateMesh();
 			}
 		}
@@ -2354,6 +2370,17 @@ void AWorldGenerator::AuditActiveChunks()
 	{
 		Pending.Add(Coord);
 	}
+	// A chunk whose worker mesh is still in flight legitimately has no section yet. Auditing it
+	// here rebuilt the same chunk synchronously and produced the 87 false "no mesh" repairs
+	// seen in the audit capture.
+	for (const FPendingSnapshotMesh& PendingMesh : PendingSnapshotMeshes)
+	{
+		Pending.Add(PendingMesh.Coord);
+	}
+	for (const FPendingAsyncChunkMesh& PendingMesh : PendingAsyncMeshes)
+	{
+		Pending.Add(PendingMesh.Coord);
+	}
 
 	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
 	{
@@ -2414,7 +2441,15 @@ void AWorldGenerator::ReleasePlayerAfterLoad()
 	bPlayerReleased = true;
 	NotifyLoadingScreenWorldReady();
 
-	UE_LOG(LogWorldGenerator, Log, TEXT("WorldGenerator: render ring loaded; player released."));
+	if (IsWorldLoadComplete())
+	{
+		UE_LOG(LogWorldGenerator, Log, TEXT("WorldGenerator: render ring loaded; player released."));
+	}
+	else
+	{
+		UE_LOG(LogWorldGenerator, Warning,
+			TEXT("WorldGenerator: releasing the player after the load timeout; the ring may still stream."));
+	}
 }
 
 void AWorldGenerator::RescueFallenPlayer()

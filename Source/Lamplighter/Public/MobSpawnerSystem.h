@@ -134,6 +134,7 @@ private:
 	TArray<TWeakObjectPtr<AMobCharacter>> ActiveMobs;
 
 	float SpawnTimer = 0.0f;
+	float ControllerCheckTimer = 0.0f;
 	uint32 SpawnCycleIndex = 0;
 	FMobSpawnCycleRandom SpawnRandom;
 
@@ -142,6 +143,15 @@ private:
 
 	/** Remove dead or despawned mobs from tracking. */
 	void CleanupMobs();
+
+	/** Give every non-custom mob a controller; restored/placed mobs may lack one. */
+	void EnsureMobControllers();
+
+	/**
+	 * Snap a freshly spawned mob onto the floor below the requested point and step it up
+	 * until its capsule no longer overlaps geometry. Returns false if no safe spot exists.
+	 */
+	bool PlaceMobOnFloor(AMobCharacter* Mob, const FVector& RequestedLocation) const;
 
 	/** Despawn mobs too far from the player. */
 	void ProcessDespawn(const FVector& PlayerLocation);

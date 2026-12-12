@@ -1,5 +1,77 @@
 #include "ChunkActor.h"
 
+namespace
+{
+	/**
+	 * Chaos logs one warning per degenerate triangle while cooking collision. Some runtime
+	 * chunk meshes contain collapsed triangles; filter them before they reach the component.
+	 * Returns true only when at least one triangle was removed and OutTriangles was filled.
+	 */
+	bool SanitizeMeshTriangles(
+		const TArray<FVector>& Vertices,
+		const TArray<int32>& Triangles,
+		TArray<int32>& OutTriangles,
+		int32& OutRemoved)
+	{
+		OutRemoved = 0;
+		OutTriangles.Reset();
+
+		for (int32 Index = 0; Index + 2 < Triangles.Num(); Index += 3)
+		{
+			const int32 I0 = Triangles[Index + 0];
+			const int32 I1 = Triangles[Index + 1];
+			const int32 I2 = Triangles[Index + 2];
+			const bool bValid = Vertices.IsValidIndex(I0)
+				&& Vertices.IsValidIndex(I1)
+				&& Vertices.IsValidIndex(I2);
+			if (bValid)
+			{
+				const FVector A = Vertices[I0];
+				const FVector B = Vertices[I1];
+				const FVector C = Vertices[I2];
+				if (FVector::CrossProduct(B - A, C - A).SizeSquared() > 1.0e-4f)
+				{
+					continue;
+				}
+			}
+			++OutRemoved;
+		}
+
+		if (OutRemoved == 0)
+		{
+			return false;
+		}
+
+		OutTriangles.Reserve(Triangles.Num() - OutRemoved * 3);
+		OutRemoved = 0;
+		for (int32 Index = 0; Index + 2 < Triangles.Num(); Index += 3)
+		{
+			const int32 I0 = Triangles[Index + 0];
+			const int32 I1 = Triangles[Index + 1];
+			const int32 I2 = Triangles[Index + 2];
+			const bool bValid = Vertices.IsValidIndex(I0)
+				&& Vertices.IsValidIndex(I1)
+				&& Vertices.IsValidIndex(I2);
+			if (bValid)
+			{
+				const FVector A = Vertices[I0];
+				const FVector B = Vertices[I1];
+				const FVector C = Vertices[I2];
+				if (FVector::CrossProduct(B - A, C - A).SizeSquared() > 1.0e-4f)
+				{
+					OutTriangles.Add(I0);
+					OutTriangles.Add(I1);
+					OutTriangles.Add(I2);
+					continue;
+				}
+			}
+			++OutRemoved;
+		}
+
+		return true;
+	}
+}
+
 #include "World/VoxelMesher.h"
 
 static TAutoConsoleVariable<int32> CVarSnapshotMesher(
@@ -1278,6 +1350,34 @@ void AChunkActor::ApplyMeshData(
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AChunkActor_ApplyMeshData);
 
+	TArray<int32> SanitizedSolidTriangles;
+	TArray<int32> SanitizedNonSolidTriangles;
+	int32 RemovedSolidTriangles = 0;
+	int32 RemovedNonSolidTriangles = 0;
+	const bool bSolidFiltered = SanitizeMeshTriangles(
+		InSolidMeshData.Vertices,
+		InSolidMeshData.Triangles,
+		SanitizedSolidTriangles,
+		RemovedSolidTriangles);
+	const bool bNonSolidFiltered = SanitizeMeshTriangles(
+		InNonSolidMeshData.Vertices,
+		InNonSolidMeshData.Triangles,
+		SanitizedNonSolidTriangles,
+		RemovedNonSolidTriangles);
+	const TArray<int32>& SolidTriangles = bSolidFiltered
+		? SanitizedSolidTriangles
+		: InSolidMeshData.Triangles;
+	const TArray<int32>& NonSolidTriangles = bNonSolidFiltered
+		? SanitizedNonSolidTriangles
+		: InNonSolidMeshData.Triangles;
+
+	if (bSolidFiltered || bNonSolidFiltered)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("ChunkActor (%d,%d): removed %d solid / %d non-solid degenerate triangles before collision."),
+			ChunkCoord.X, ChunkCoord.Y, RemovedSolidTriangles, RemovedNonSolidTriangles);
+	}
+
 	// Section 0 on ProceduralMesh: Solid blocks — full physics collision (QueryAndPhysics)
 	if (InSolidMeshData.IsEmpty())
 	{
@@ -1299,10 +1399,10 @@ void AChunkActor::ApplyMeshData(
 		// Only an identical index buffer proves the topology did not move, so compare contents.
 		FProcMeshSection* ExistingSolid = ProceduralMesh ? ProceduralMesh->GetProcMeshSection(0) : nullptr;
 		const bool bCanUpdateSolid = ExistingSolid != nullptr
-			&& ExistingSolid->ProcIndexBuffer.Num() == InSolidMeshData.Triangles.Num()
+			&& ExistingSolid->ProcIndexBuffer.Num() == SolidTriangles.Num()
 			&& FMemory::Memcmp(
 				ExistingSolid->ProcIndexBuffer.GetData(),
-				InSolidMeshData.Triangles.GetData(),
+				SolidTriangles.GetData(),
 				static_cast<SIZE_T>(ExistingSolid->ProcIndexBuffer.Num()) * sizeof(int32)) == 0;
 
 		if (bCanUpdateSolid)
@@ -1329,7 +1429,7 @@ void AChunkActor::ApplyMeshData(
 				ProceduralMesh->CreateMeshSection_LinearColor(
 					0,
 					InSolidMeshData.Vertices,
-					InSolidMeshData.Triangles,
+					SolidTriangles,
 					InSolidMeshData.Normals,
 					InSolidMeshData.UV0,
 					InSolidMeshData.UV1,
@@ -1365,7 +1465,7 @@ void AChunkActor::ApplyMeshData(
 	{
 		FProcMeshSection* ExistingNonSolid = NonSolidMesh ? NonSolidMesh->GetProcMeshSection(0) : nullptr;
 		const bool bCanUpdateNonSolid = ExistingNonSolid != nullptr
-			&& ExistingNonSolid->ProcIndexBuffer.Num() == InNonSolidMeshData.Triangles.Num();
+			&& ExistingNonSolid->ProcIndexBuffer.Num() == NonSolidTriangles.Num();
 
 		if (bCanUpdateNonSolid)
 		{
@@ -1392,7 +1492,7 @@ void AChunkActor::ApplyMeshData(
 				NonSolidMesh->CreateMeshSection_LinearColor(
 					0,
 					InNonSolidMeshData.Vertices,
-					InNonSolidMeshData.Triangles,
+					NonSolidTriangles,
 					InNonSolidMeshData.Normals,
 					InNonSolidMeshData.UV0,
 					InNonSolidMeshData.UV1,

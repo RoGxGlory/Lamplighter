@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/StateTreeAIComponent.h"
 #include "EyeElementalCharacter.h"
+#include "MobAIController.h"
 #include "MobTypes.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -31,6 +33,26 @@ bool FElementalDefinitionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("eye elemental does not burn in sunlight"), Eye.bBurnsInSunlight);
 	TestTrue(TEXT("eye elemental drops a stone shell and a crystal"), Eye.Drops.Num() >= 2);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMobControllerStateTreeTest,
+	"Lamplighter.Mobs.ControllerHasNoUnconfiguredStateTree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMobControllerStateTreeTest::RunTest(const FString& Parameters)
+{
+	// No StateTree asset is authored yet. Creating UStateTreeAIComponent without one produces
+	// "State Tree asset is not set" and "Could not find context actor" every time a mob spawns,
+	// so the controller must not create it until a configured tree exists.
+	const AMobAIController* ControllerCDO = GetDefault<AMobAIController>();
+	TestNotNull(TEXT("mob AI controller CDO"), ControllerCDO);
+	if (ControllerCDO)
+	{
+		TestNull(TEXT("no unconfigured StateTree component"),
+			ControllerCDO->FindComponentByClass<UStateTreeAIComponent>());
+	}
 	return true;
 }
 

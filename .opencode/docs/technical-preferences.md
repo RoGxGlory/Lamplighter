@@ -87,8 +87,13 @@ Always use these paths; never guess or re-scan unless they fail.
   is throttled (often ~30 FPS), which invalidates performance numbers and screenshots.
 - Use the **window handle**: `ShowWindow(mainWindowHandle, SW_MAXIMIZE)` then
   `SetForegroundWindow(mainWindowHandle)`, and verify with `GetForegroundWindow`.
+  Windows can refuse focus stealing; if the foreground does not change, attach to the current
+  foreground thread (`AttachThreadInput(GetCurrentThreadId(), GetWindowThreadProcessId(fg))`),
+  call `BringWindowToTop` + `SetForegroundWindow` + `SetFocus`, then detach.
   `WScript.Shell.AppActivate("Lamplighter - Unreal Editor")` alone is **not reliable** and must
   not be the only focus attempt.
+- An unfocused PIE logs `max tick rate 3` and can turn an 8.7 s load into 18 s. If that line is in
+  the log, discard the measurement and re-run focused.
 - Re-focus before every measurement and record the foreground window title with the capture.
   Discard any benchmark whose foreground window is not the editor.
 - Do this automatically; never rely on the user to click the window.

@@ -6,7 +6,6 @@
 #include "MobAIController.generated.h"
 
 class AMobCharacter;
-class UStateTreeAIComponent;
 class UAIPerceptionComponent;
 class UAISenseConfig_Sight;
 class UAISenseConfig_Hearing;
@@ -15,9 +14,11 @@ class UAISenseConfig_Hearing;
  * AMobAIController
  *
  * AIController for hostile mobs. Owns the UAIPerceptionComponent (sight + hearing)
- * and the UStateTreeAIComponent that drives behavior decisions (patrol, chase,
- * attack, flee, fuse). Implements ADR-0009: behavior decisions live here / in
- * the StateTree, never in AMobCharacter::Tick.
+ * and exposes the perceived target to the mob's native goal scheduler. The previously
+ * created UStateTreeAIComponent had no StateTree asset, so it only produced runtime
+ * errors and a disabled tick; it is intentionally absent until a configured tree exists.
+ * ADR-0009 remains the target architecture, but the native scheduler is authoritative
+ * today and must stay functional without a StateTree.
  */
 UCLASS(BlueprintType, Blueprintable)
 class LAMPLIGHTER_API AMobAIController : public AAIController
@@ -43,9 +44,6 @@ public:
 	void SetPerceivedTarget(AActor* NewTarget);
 
 protected:
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
-	TObjectPtr<UStateTreeAIComponent> StateTreeAIComponent;
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI|Perception")
 	TObjectPtr<UAISenseConfig_Sight> SightConfig;
 

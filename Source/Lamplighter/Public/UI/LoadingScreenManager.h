@@ -27,6 +27,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Loading")
 	bool IsWaitingForWorld() const { return bWaitingForWorld; }
 
+	/**
+	 * Show the loading screen at the start of a world load. Called by the world generator so
+	 * PIE/direct map starts get the same gate as menu travel, where PreLoadMap already did it.
+	 */
+	void BeginWorldLoad();
+
 	/** Called by the world generator once the player is safely placed on spawn terrain. */
 	void NotifyWorldReady();
 
