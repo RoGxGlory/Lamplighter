@@ -61,6 +61,15 @@ namespace
 		BatteryB.Charge = 0.0f;
 		Data.Batteries.Add(BatteryB);
 
+		Data.ItemFurnace.InputID = 7;
+		Data.ItemFurnace.InputCount = 5;
+		Data.ItemFurnace.FuelID = 1005;
+		Data.ItemFurnace.FuelCount = 3;
+		Data.ItemFurnace.OutputID = 1001;
+		Data.ItemFurnace.OutputCount = 2;
+		Data.ItemFurnace.BurnRemaining = 42.5f;
+		Data.ItemFurnace.CookProgress = 3.25f;
+
 		FPOIInstance POI;
 		POI.RegionCoord = FIntPoint(1, -2);
 		POI.Type = EPOIType::Chapel;
@@ -164,6 +173,17 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 					Expected.Batteries[Index].Charge, 0.01f));
 		}
 	}
+
+	TestEqual(TEXT("Furnace input id"), Loaded.ItemFurnace.InputID, Expected.ItemFurnace.InputID);
+	TestEqual(TEXT("Furnace input count"), Loaded.ItemFurnace.InputCount, Expected.ItemFurnace.InputCount);
+	TestEqual(TEXT("Furnace fuel id"), Loaded.ItemFurnace.FuelID, Expected.ItemFurnace.FuelID);
+	TestEqual(TEXT("Furnace fuel count"), Loaded.ItemFurnace.FuelCount, Expected.ItemFurnace.FuelCount);
+	TestEqual(TEXT("Furnace output id"), Loaded.ItemFurnace.OutputID, Expected.ItemFurnace.OutputID);
+	TestEqual(TEXT("Furnace output count"), Loaded.ItemFurnace.OutputCount, Expected.ItemFurnace.OutputCount);
+	TestTrue(TEXT("Furnace burn round-trips"),
+		FMath::IsNearlyEqual(Loaded.ItemFurnace.BurnRemaining, Expected.ItemFurnace.BurnRemaining, 0.01f));
+	TestTrue(TEXT("Furnace cook round-trips"),
+		FMath::IsNearlyEqual(Loaded.ItemFurnace.CookProgress, Expected.ItemFurnace.CookProgress, 0.01f));
 
 	TestEqual(TEXT("POI count"), Loaded.POIs.Num(), Expected.POIs.Num());
 	if (Loaded.POIs.Num() == Expected.POIs.Num() && Loaded.POIs.Num() > 0)

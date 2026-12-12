@@ -131,6 +131,9 @@ private:
 	/** Load the item furnace and open its native panel for a screenshot. */
 	bool bBenchFurnaceTest = false;
 
+	/** Open the native furnace panel without servicing it (save/restore verification). */
+	bool bBenchFurnaceShow = false;
+
 	/** Build a 5-lamp network, force the generator offline and log the battery shedding. */
 	bool bBenchPowerShedTest = false;
 

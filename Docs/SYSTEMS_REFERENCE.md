@@ -627,22 +627,24 @@ are recorded in ADR-0003.
     property). Raise it if z-fighting appears at extreme view distances.
   - `CurrentStage`, `VoxelCoord`, `BlockID` are `BlueprintReadOnly` for HUD/debug consumers.
 
-### 15. World save v2 (`LamplighterSave`, `AWorldGenerator`, `UPlayerVitalSystem`)
+### 15. World save (`LamplighterSave`, `AWorldGenerator`, `UPlayerVitalSystem`)
 
 Versioned, atomic persistence of the state that is not chunks or entity records.
 
-- **Files**: `Saved/SaveGames/World_<seed>/World.dat` (world/player/time/weather/quick slots),
-  `Entities.dat` (mob records), `Chunk_<x>_<y>.dat` (modified chunk deltas).
-- **Format**: magic `LAMP`, version `2` (version 1 still readable), bounded UTF-8 world name,
+- **Files**: `Saved/SaveGames/World_<seed>/World.dat` (world/player/time/weather/quick slots,
+  POIs, batteries, furnace), `Entities.dat` (mob records), `Chunk_<x>_<y>.dat` (modified chunk
+  deltas).
+- **Format**: magic `LAMP`, version `6` (versions 1–5 still readable), bounded UTF-8 world name,
   seed, player transform, health/stamina/armor/XP/level/tool tier, time/day/weather, 9 quick
-  slots, and the POI instance array. All values are clamped and every table is size-checked
-  before allocation.
+  slots, POI instances with looted ids and container states, battery voxel/charge table, and the
+  item-mode furnace (input/fuel/output stacks, burn and cook timers). All values are clamped and
+  every table is size-checked before allocation.
 - **Atomic write**: encode to `World.dat.tmp`, then `Move` over `World.dat`. A truncated or
   corrupt file is rejected as a whole; the game logs the reason and starts a fresh world.
 - **Restore**: `AWorldGenerator::LoadWorldState` applies time/weather/quick slots and restores
-  the POI instances immediately, and defers the player transform/vitals to the first tick with a
-  valid pawn, after GAS is initialized. `UPlayerVitalSystem::RestoreSaveState` clamps health to
-  `[1, MaxHealth]`.
+  the POI instances, batteries and furnace state immediately, and defers the player
+  transform/vitals to the first tick with a valid pawn, after GAS is initialized.
+  `UPlayerVitalSystem::RestoreSaveState` clamps health to `[1, MaxHealth]`.
 - **EndPlay**: if the pawn is already destroyed, the last captured/loaded player snapshot is
   preserved instead of writing an empty player record.
 - **Continue**: `LamplighterSave::FindLatestWorldDirectory` selects the newest valid world
@@ -650,11 +652,14 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   name and seed.
 - **New world**: without `World.dat`, quick slots are cleared instead of inheriting the static
   array from a previous world.
-- **Tests**: `Lamplighter.Save.WorldStateRoundTrip` (including POIs),
-  `Lamplighter.Save.CorruptFileFallsBack`, `Lamplighter.Save.LatestWorldSelection`, plus the
-  PIE resume evidence in `production/evidence/save-01-pie-2026-12-12.md`.
+- **Tests**: `Lamplighter.Save.WorldStateRoundTrip` (including POIs, container states, batteries
+  and the furnace), `Lamplighter.Save.CorruptFileFallsBack`,
+  `Lamplighter.Save.LatestWorldSelection`, plus the PIE resume evidence in
+  `production/evidence/save-01-pie-2026-12-12.md` and the furnace restore evidence
+  `production/evidence/craft-02-furnace-save-2026-12-12.md`.
 - **ADR**: `Docs/architecture/adr-0026-world-save-v2.md`.
-- **Not yet saved**: active gameplay effects (COMBAT-04) and per-furnace state (CRAFT-02).
+- **Not yet saved**: active gameplay effects (COMBAT-04), per-voxel furnace records (the single
+  item furnace is saved globally).
 
 ### 16. Crafting and furnace (`UCraftingSmeltingSystem`)
 
@@ -1155,7 +1160,9 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   into quick slots, then load up to 8 ore and 8 fuel. `UFurnaceWidget` is the native **FOURNAGE**
   panel (ore/fuel/output, progress, flame countdown, RÉCUPÉRER/FERMER) opened on interaction;
   screenshot `production/evidence/furnace-panel.png`. The legacy `OnFurnaceOpened` broadcast is
-  kept for Blueprint compatibility.
+  kept for Blueprint compatibility. The item furnace state is saved in `World.dat` v6
+  (CRAFT-02): stack ids/counts, burn and cook timers; a restored run shows the same ore/fuel/
+  output and flame countdown (`production/evidence/furnace-restored.png`).
 - **Containers (ITEM-02d/e)**: barrel interaction opens `UContainerWidget` (RELIQUAIRE etc.) with
   one row per stack and PRENDRE/TOUT PRENDRE; remaining stacks persist in save v5
   (`FPOIContainerState`).

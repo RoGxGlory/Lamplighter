@@ -100,6 +100,24 @@ namespace
 				Battery.Charge, 0.0f, LamplighterPower::BatteryCapacitySeconds);
 		}
 
+		auto SanitizeFurnaceStack = [](int32& ItemID, int32& Count)
+		{
+			Count = FMath::Clamp(Count, 0, LamplighterSave::MaxItemFurnaceCount);
+			ItemID = FMath::Clamp(ItemID, 0, 1000000);
+			if (Count <= 0 || ItemID <= 0)
+			{
+				ItemID = 0;
+				Count = 0;
+			}
+		};
+		SanitizeFurnaceStack(Data.ItemFurnace.InputID, Data.ItemFurnace.InputCount);
+		SanitizeFurnaceStack(Data.ItemFurnace.FuelID, Data.ItemFurnace.FuelCount);
+		SanitizeFurnaceStack(Data.ItemFurnace.OutputID, Data.ItemFurnace.OutputCount);
+		Data.ItemFurnace.BurnRemaining = FMath::Clamp(
+			Data.ItemFurnace.BurnRemaining, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
+		Data.ItemFurnace.CookProgress = FMath::Clamp(
+			Data.ItemFurnace.CookProgress, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
+
 		Data.POIs.SetNum(FMath::Min(Data.POIs.Num(), MaxSavedPOIs));
 		for (FPOIInstance& POI : Data.POIs)
 		{
@@ -287,6 +305,24 @@ bool LamplighterSave::SaveWorldState(
 		Archive << Z;
 		Archive << Charge;
 	}
+
+	const FSavedItemFurnace& Furnace = Sanitized.ItemFurnace;
+	int32 FurnaceInputID = Furnace.InputID;
+	int32 FurnaceInputCount = Furnace.InputCount;
+	int32 FurnaceFuelID = Furnace.FuelID;
+	int32 FurnaceFuelCount = Furnace.FuelCount;
+	int32 FurnaceOutputID = Furnace.OutputID;
+	int32 FurnaceOutputCount = Furnace.OutputCount;
+	float FurnaceBurnRemaining = Furnace.BurnRemaining;
+	float FurnaceCookProgress = Furnace.CookProgress;
+	Archive << FurnaceInputID;
+	Archive << FurnaceInputCount;
+	Archive << FurnaceFuelID;
+	Archive << FurnaceFuelCount;
+	Archive << FurnaceOutputID;
+	Archive << FurnaceOutputCount;
+	Archive << FurnaceBurnRemaining;
+	Archive << FurnaceCookProgress;
 
 	const FString FinalPath = GetWorldSaveFilePath(WorldDirectory);
 	const FString TempPath = FinalPath + TEXT(".tmp");
@@ -587,6 +623,20 @@ bool LamplighterSave::LoadWorldState(
 			Battery.Voxel = FIntVector(X, Y, Z);
 			Battery.Charge = Charge;
 		}
+	}
+
+	if (Version >= 6)
+	{
+		FSavedItemFurnace Furnace;
+		Reader << Furnace.InputID;
+		Reader << Furnace.InputCount;
+		Reader << Furnace.FuelID;
+		Reader << Furnace.FuelCount;
+		Reader << Furnace.OutputID;
+		Reader << Furnace.OutputCount;
+		Reader << Furnace.BurnRemaining;
+		Reader << Furnace.CookProgress;
+		Data.ItemFurnace = Furnace;
 	}
 
 	if (Reader.IsError())

@@ -18,6 +18,19 @@ struct LAMPLIGHTER_API FSavedBattery
 	float Charge = 0.0f;
 };
 
+/** Item-mode furnace state (v6+). The single global furnace is empty in older saves. */
+struct LAMPLIGHTER_API FSavedItemFurnace
+{
+	int32 InputID = 0;
+	int32 InputCount = 0;
+	int32 FuelID = 0;
+	int32 FuelCount = 0;
+	int32 OutputID = 0;
+	int32 OutputCount = 0;
+	float BurnRemaining = 0.0f;
+	float CookProgress = 0.0f;
+};
+
 struct LAMPLIGHTER_API FSavedQuickSlot
 {
 	/** Stable item id (v3+). */
@@ -68,6 +81,9 @@ struct LAMPLIGHTER_API FWorldSaveData
 
 	/** Battery charge states (v4+). Missing entries start empty. */
 	TArray<FSavedBattery> Batteries;
+
+	/** Item-mode furnace contents and timers (v6+). */
+	FSavedItemFurnace ItemFurnace;
 };
 
 /**
@@ -82,10 +98,13 @@ struct LAMPLIGHTER_API FWorldSaveData
  *   int32 SlotCount | SlotCount * (int32 ItemID, int32 Count, int32 MaxStack) |
  *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids,
  *                                container states) |
- *   int32 BatteryCount | BatteryCount * (int32 X, Y, Z, float Charge)
+ *   int32 BatteryCount | BatteryCount * (int32 X, Y, Z, float Charge) |
+ *   int32 InputID | int32 InputCount | int32 FuelID | int32 FuelCount |
+ *   int32 OutputID | int32 OutputCount | float BurnRemaining | float CookProgress
  *
- * Version 1 (no POI section), version 2 (uint8 BlockID per slot), version 3 (int32 ItemID) and
- * version 4 (batteries) are still readable; version 5 adds per-container remaining stacks.
+ * Version 1 (no POI section), version 2 (uint8 BlockID per slot), version 3 (int32 ItemID),
+ * version 4 (batteries) and version 5 (container states) are still readable; version 6 adds the
+ * item-mode furnace state.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -93,7 +112,7 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 5;
+	inline constexpr int32 WorldSaveVersion = 6;
 
 	/** Oldest schema still readable (v1 has no POI section). */
 	inline constexpr int32 MinWorldSaveVersion = 1;
@@ -112,6 +131,12 @@ namespace LamplighterSave
 
 	/** Maximum accepted remaining stacks per container. */
 	inline constexpr int32 MaxSavedContainerStacks = 32;
+
+	/** Maximum accepted item count per furnace slot. */
+	inline constexpr int32 MaxItemFurnaceCount = 64;
+
+	/** Maximum accepted furnace burn/cook timer. */
+	inline constexpr float MaxItemFurnaceTimer = 600.0f;
 
 	/** Absolute path of `World.dat` inside a world directory. */
 	LAMPLIGHTER_API FString GetWorldSaveFilePath(const FString& WorldDirectory);

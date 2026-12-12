@@ -150,6 +150,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchPowerShedTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerShed"));
 	bBenchPurgePower = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgePower"));
 	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
+	bBenchFurnaceShow = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceShow"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchCraftTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftTest"));
@@ -476,6 +477,16 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+		if (bBenchFurnaceShow)
+		{
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
+				{
+					Furnace->ShowFurnace(ResolveGenerator());
+				}
+			}
+		}
 		if (bBenchContainerTest)
 		{
 			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
@@ -547,6 +558,10 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	{
 		// Include Slate/UMG so the native furnace panel is in the capture.
 		FScreenshotRequest::RequestScreenshot(TEXT("furnace-panel"), true, false);
+	}
+	if (bBenchFurnaceShow && Rows.Num() == 200)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("furnace-restored"), true, false);
 	}
 	if (bBenchContainerTest && Rows.Num() == 200)
 	{

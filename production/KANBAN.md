@@ -262,7 +262,7 @@ M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legibl
 | S19 | COMBAT-04b | Immunity, stacking, persistence | L | 7.5 | COMBAT-04a | Immunity rules, stacking, save round-trip. |
 | S20 | SAVE-02 | Async snapshot encode + atomic replacement | L | 7.5 | SAVE-01b | Worker encode, atomic replace, corruption test. |
 | S21 | UI-02 | Inventory/crafting UI on view models | L | 7.5 | ITEM-02b | View models, no UI state, 16:9/21:9/4:3 verified. |
-| S22 | CRAFT-02 | Per-furnace persistent state | M | 3.5 | CRAFT-01 | Furnace state survives save/load; migration note. |
+| S22 | CRAFT-02 | Per-furnace persistent state | M | 3.5 | CRAFT-01 | Done 2026-12-12: global item furnace in World.dat v6 (v1–v5 readable), restore screenshot; per-voxel records future. |
 | S22 | GATE-M2 | Systems gate | — | 2.0 | all M2 | Conservation, crafting, loot, effect and save round-trips pass; no P0/P1. |
 
 **M2 load:** ~80.5 person-days, 11 sprints.
@@ -425,6 +425,7 @@ M0 and the current sprint, so the board does not re-open them:
 - ITEM-02f - non-block items in the legacy HUD: ItemID-aware icon/name (iron ingot screenshot `production/evidence/hud-item-1001.png`); count text needs the UI-01 asset restyle; 98/98 (2026-12-12).
 - CRAFT-01a - JSON recipe registry: 13 shaped/shapeless recipes, trimmed-shape matching, station eligibility, mirror opt-in, strict validation, `mdw.Craft.List`; 100/100 (2026-12-12).
 - CRAFT-01b - native ÉTABLI 3×3 panel: click-to-place/return, live output preview, FABRIQUER consumes exact cells, close returns materials; screenshots `crafting-panel.png`/`crafting-result.png`; 101/101 (2026-12-12).
+- CRAFT-02 - item furnace persistence: World.dat v6 stores input/fuel/output stacks plus burn/cook timers, v1–v5 readable; reload screenshot `furnace-restored.png`; 101/101 (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

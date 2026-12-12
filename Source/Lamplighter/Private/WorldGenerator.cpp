@@ -4657,6 +4657,18 @@ bool AWorldGenerator::LoadWorldState()
 			FMath::Clamp(Battery.Charge, 0.0f, LamplighterPower::BatteryCapacitySeconds));
 	}
 
+	if (CraftingSmeltingSystem)
+	{
+		CraftingSmeltingSystem->ItemInputID = Data.ItemFurnace.InputID;
+		CraftingSmeltingSystem->ItemInputCount = Data.ItemFurnace.InputCount;
+		CraftingSmeltingSystem->ItemFuelID = Data.ItemFurnace.FuelID;
+		CraftingSmeltingSystem->ItemFuelCount = Data.ItemFurnace.FuelCount;
+		CraftingSmeltingSystem->ItemOutputID = Data.ItemFurnace.OutputID;
+		CraftingSmeltingSystem->ItemOutputCount = Data.ItemFurnace.OutputCount;
+		CraftingSmeltingSystem->ItemBurnRemaining = Data.ItemFurnace.BurnRemaining;
+		CraftingSmeltingSystem->ItemCookProgress = Data.ItemFurnace.CookProgress;
+	}
+
 	if (Data.ToolTier <= static_cast<uint8>(EToolTier::Obsidian))
 	{
 		CurrentToolTier = static_cast<EToolTier>(Data.ToolTier);
@@ -4798,6 +4810,18 @@ bool AWorldGenerator::SaveWorldState()
 		Battery.Voxel = Pair.Key;
 		Battery.Charge = Pair.Value;
 		Data.Batteries.Add(Battery);
+	}
+
+	if (CraftingSmeltingSystem)
+	{
+		Data.ItemFurnace.InputID = CraftingSmeltingSystem->ItemInputID;
+		Data.ItemFurnace.InputCount = CraftingSmeltingSystem->ItemInputCount;
+		Data.ItemFurnace.FuelID = CraftingSmeltingSystem->ItemFuelID;
+		Data.ItemFurnace.FuelCount = CraftingSmeltingSystem->ItemFuelCount;
+		Data.ItemFurnace.OutputID = CraftingSmeltingSystem->ItemOutputID;
+		Data.ItemFurnace.OutputCount = CraftingSmeltingSystem->ItemOutputCount;
+		Data.ItemFurnace.BurnRemaining = CraftingSmeltingSystem->ItemBurnRemaining;
+		Data.ItemFurnace.CookProgress = CraftingSmeltingSystem->ItemCookProgress;
 	}
 
 	FString Error;
