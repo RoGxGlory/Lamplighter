@@ -9,9 +9,9 @@
 ## Context
 
 Lamplighter keeps the authored UE 5.8 look: Lumen global illumination, Lumen reflections, dynamic
-shadows, TSR at native resolution. In the editor-free benchmark at 1600×900 the game runs at
-~8.5 ms/frame (118 FPS) with the **render thread/GPU** as the limiter (RT 8.5 ms, GPU 7.7 ms) and
-the game thread at 4.6 ms (`production/evidence/standalone-runtime-benchmark-2026-12-12.md`).
+shadows, TSR at native resolution. In the editor-free benchmark at 1600×900 the game runs at ~7.5 ms/frame (134 FPS) with the
+**render thread/GPU** as the limiter (RT 7.45 ms, GPU 6.85 ms) and the game thread at 4.3 ms
+(`production/evidence/standalone-runtime-benchmark-2026-12-12.md`).
 
 Measurements show the remaining strict-native wins are small: disabling all shadows saves
 ~0.84 ms and 159 draw calls, and the Lumen look accounts for the rest of the GPU budget. Cutting
@@ -46,9 +46,10 @@ plugin would fail or fall back silently.
 
 ## Consequences
 
-- Performance at 1600×900 in the deterministic standalone bench: frame p50 8.53 → **6.50 ms**
-  (−24 %), GPU 7.7 → **5.94 ms**, ~118 → **~154 FPS** with identical materials, lighting and
-  post-process chain. At 1440p the pixel saving is larger in absolute terms.
+- Performance at 1600×900 in the deterministic standalone bench: frame p50 7.46 → **6.27 ms**
+  (−16 %), GPU 6.85 → **5.58 ms**, 134 → **159 FPS** with identical materials, lighting and
+  post-process chain. At 1440p: 11.33 → **7.98 ms** (−30 %), 88 → **125 FPS**; the 50 % slider
+  reaches 7.05 ms (~142 FPS). At 1440p the pixel saving is larger in absolute terms.
 - The Performance preset trades internal resolution for reconstruction; TSR ghosting/sharpness
   must be checked on foliage, torches and the voxel grid at 16:9, 21:9 and 4:3. Quality remains
   the default for visual sign-off.

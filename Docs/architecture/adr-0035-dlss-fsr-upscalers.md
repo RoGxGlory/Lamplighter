@@ -49,18 +49,26 @@ Available packages:
 6. **Defaults stay TSR / Quality**. The plugins are optional: a machine without them starts with
    TSR and the menu hides the missing entries.
 
-## Measured (RTX 4070 Ti, 1600×900, deterministic scene, 197 chunks)
+## Measured (RTX 4070 Ti, deterministic scene, no background game)
 
-| Upscaler @ 67 % | Frame p50 | GPU p50 | Notes |
-|---|---:|---:|---|
-| TSR | **6.50 ms** | **5.94 ms** | Best at this resolution; default |
-| FSR (patched, 3.1 provider) | 7.38 ms | 6.39 ms | Functional; ~0.9 ms slower than TSR |
-| DLSS (default preset K) | 12.59 ms | 10.11 ms | Transformer cost dominates at 900p |
-| DLSS (preset M + engine exposure) | 11.88 ms | 8.24 ms | Faster than K, still slower than TSR |
+An early pass had **Path of Exile 2 running in the background**; its DLSS 12.6/10.1 ms, FSR
+7.4/6.4 ms and 11.5 GB VRAM figures are invalid. The table below is the clean pass (PoE2 closed,
+`nvidia-smi` checked).
 
-Conclusion: at 1600×900 the built-in TSR is the performance choice on this GPU. DLSS/FSR remain
-available for image-quality comparisons, 4K, and non-NVIDIA hardware; they are not forced by any
-preset. The UI exposes them explicitly.
+| Upscaler @ 67 % | 1600×900 frame / GPU | 2560×1440 frame / GPU |
+|---|---:|---:|
+| TSR | 6.27 / 5.58 ms | 7.98 / 7.26 ms |
+| DLSS 4.5 | 6.22 / 5.48 ms | 7.64 / 6.78 ms |
+| FSR 4.1.2 (patched, 3.1 provider) | 6.09 / 5.26 ms | 7.42 / 6.61 ms |
+
+- The three upscalers are **within 0.2 ms at 1600×900 and 0.6 ms at 1440p**; FSR is marginally
+  ahead in this run, then DLSS, then TSR. The gap is inside run-to-run variance, not a product
+  ranking.
+- 1440p native Quality (TSR 100 %) is 11.33 ms frame / 10.62 ms GPU (~88 FPS); 67 % is 7.98 ms
+  (~125 FPS); 50 % is 7.05 ms (~142 FPS).
+- Peak VRAM is **5.2–6.3 GB** on the 12 GB card. No saturation, no eviction.
+- TSR remains the default (no extra install, stable); DLSS/FSR are selectable for image quality
+  and platform coverage.
 
 ## Consequences
 
@@ -78,5 +86,6 @@ preset. The UI exposes them explicitly.
 - **FSR unpatched**: reproducible assertion on UE 5.8.2; rejected.
 - **FSR Frame Generation enabled**: custom swapchain + `frameTimeDelta` warning; not needed for
   upscaling and caused 6 FPS; disabled.
-- **DLSS forced by default**: slower than TSR at 1600×900; rejected.
+- **DLSS forced by default**: no measured advantage over TSR large enough to change the default;
+  rejected in favour of an explicit choice.
 - **Committing the 1.16 GB FSR plugin**: no; optional local install with a patch file.

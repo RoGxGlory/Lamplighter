@@ -134,7 +134,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | PERF-04 | Standalone runtime benchmark (GT/RT/GPU/draws) | PERF | S | **Done** | — | `-VoxelBench*` standalone; 8.19 ms baseline, 500 draws; evidence `standalone-runtime-benchmark-2026-12-12.md` |
 | PERF-05 | Static mobility for chunk meshes | PERF | S | **Rejected** | PERF-04 | RT 11.3 ms vs 7.6 ms in a paired run; do not re-apply without deterministic A/B |
 | PERF-06 | Quality/Performance presets with TSR upscaling | PERF | M | **Done** | — | ADR-0034; Quality 8.53 ms → Performance 6.50 ms (−24 %); 85/85; UI screenshots |
-| PERF-07 | DLSS 4.5 and FSR 4.1.2 upscalers in the settings | PERF | M | **Done** | — | ADR-0035; TSR 6.50, FSR 7.38, DLSS 12.59 at 1600×900; FSR patched for 5.8.2; plugins optional |
+| PERF-07 | DLSS 4.5 and FSR 4.1.2 upscalers in the settings | PERF | M | **Done** | — | ADR-0035; clean 1600×900 67 %: TSR 6.27, DLSS 6.22, FSR 6.09 ms; 1440p 67 %: 7.98 / 7.64 / 7.42; FSR patched; plugins optional |
 | QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
 | QA-04 | Automated PIE scenario runner | QA | L | **Later** | — | EngineWire scripts |
 | TECH-01 | Replace `LogTemp` in touched production files | ARCH | M | **Later** | — | Audit item 44 |

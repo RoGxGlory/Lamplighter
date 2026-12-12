@@ -1,47 +1,44 @@
-# Render presets and TSR (2026-12-12)
+# Render presets and upscalers (2026-12-12)
 
-**Verdict:** PASS. Quality keeps the authored native-resolution look; Performance (TSR at 67 %)
-cuts the frame time by **24 %** with the same materials, lighting and post-process chain. Both are
-selectable and persisted from the in-game settings screen.
+**Verdict:** PASS. Quality keeps the authored native-resolution look; Performance (67 %) cuts the
+frame time by **16 % at 1600×900** and **30 % at 1440p**. TSR, DLSS and FSR are all selectable and
+persisted from the settings screen. The first measurement pass ran with **Path of Exile 2 in the
+background**; its numbers are invalid and were replaced by the clean pass below.
 
 ## Implementation
 
-- `FGameSettings` gains `GraphicsPreset` (`ELamplighterGraphicsPreset`), `ResolutionScale`
-  (50–100) and a reserved `Upscaler` field. They persist in `[Lamplighter.GameSettings]`.
-- `UGameSettingsSubsystem::ApplyGraphicsSettings()` sets `r.AntiAliasingMethod=4` (TSR) and
-  `r.ScreenPercentage=<scale>` with `ECVF_SetByGameSetting`, on load and on every change.
-- Defaults: **Quality = 100 %**, **Performance = 67 %**, **Custom** when the player moves the
-  slider off a preset value.
-- Graphics tab: "Profil graphique" dropdown + "Résolution interne (%)" slider + upscaler note.
-- DLSS is **not installed** in this engine build (only Reflex/GeForceNOWWrapper). The option is
-  reserved in data and the UI states that TSR is active; no fake DLSS entry is shown.
+- `FGameSettings` gains `GraphicsPreset` (`ELamplighterGraphicsPreset`), `ResolutionScale` (50–100)
+  and `Upscaler` (0 TSR, 1 DLSS, 2 FSR). They persist in `[Lamplighter.GameSettings]`.
+- `UGameSettingsSubsystem::ApplyGraphicsSettings()` sets `r.AntiAliasingMethod=4`,
+  `r.TemporalAA.Upsampling=1`, then the selected technique:
+  - TSR: `r.ScreenPercentage=<scale>`;
+  - DLSS: `r.NGX.DLSS.Enable=1` + screen percentage;
+  - FSR: `r.FidelityFX.FSR.Enabled=1` + `QualityMode` derived from the scale.
+- Defaults: **Quality = 100 %**, **Performance = 67 %**, **Custom** when the slider moves off a
+  preset value. TSR is the default technique.
+- Graphics tab: upscaler dropdown (TSR always; DLSS/FSR when available), "Profil graphique"
+  dropdown, internal-resolution slider and a note that follows the selection.
 
-## Measurement
+## Measurement (clean pass: PoE2 closed, `nvidia-smi` checked)
 
-Deterministic standalone bench: 1600×900, `-VoxelBenchGod -VoxelBenchPose -VoxelBenchNoMobs`,
-5 s warmup after load, 600 frames, 197 chunks. Two Quality runs bracket the Performance run.
+Deterministic standalone bench: `-VoxelBenchGod -VoxelBenchPose -VoxelBenchNoMobs`, 5 s warmup,
+197 chunks, RTX 4070 Ti 12 GB.
 
-| Preset | Frame p50 | Frame p95 | GT p50 | RT p50 | GPU p50 |
-|---|---:|---:|---:|---:|---:|
-| Quality (100 %) run 1 | 8.56 | 9.72 | 4.84 | 8.56 | 7.70 |
-| Quality (100 %) run 2 | 8.53 | 9.84 | 4.62 | 8.52 | 7.82 |
-| **Performance (67 %)** | **6.50** | **7.65** | **3.74** | **6.50** | **5.94** |
+| Resolution | Preset | Frame p50 | p95 | GT p50 | RT p50 | GPU p50 | VRAM |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 1600×900 | Quality (100 %) | 7.46 | 8.17 | 4.25 | 7.45 | 6.85 | 5.52 GB |
+| 1600×900 | Performance (67 %) | 6.27 | 7.28 | 4.45 | 6.26 | 5.58 | 5.29 GB |
+| 2560×1440 | Quality (100 %) | 11.33 | 12.08 | 4.33 | 11.32 | 10.62 | 6.34 GB |
+| 2560×1440 | Performance (67 %) | 7.98 | 8.76 | 4.29 | 7.97 | 7.26 | 5.77 GB |
+| 2560×1440 | Custom (50 %) | 7.05 | 7.75 | 4.47 | 7.05 | 6.21 | 5.53 GB |
 
-- **−2.05 ms p50 (−24 %)**; ~118 → **~154 FPS** at 1600×900.
-- GPU −1.8 ms (−24 %). Draws/primitives stay in the same volume (634 draws, 4.52 M primitives
-  vs 609–621 / 4.3–4.4 M); the gain is fill-rate, not culling.
-- Run-to-run GPU clock warm-up moves an identical scene by up to ~1.4 ms, so the pair matters
-  more than any single run.
-
-## UI verification
-
-- `production/evidence/render-preset-quality.png` — Graphics tab with the preset dropdown at
-  "Qualité — natif (100 %)", internal-resolution slider at 100, TSR note.
-- `production/evidence/render-preset-performance.png` — after selecting Performance through the
-  dropdown: the field reads "Performance — TSR (67 %)", the slider moves, and the live
-  `r.ScreenPercentage` reads **67**. Selecting Quality again restores **100**.
-- The preset is applied to the running renderer immediately (CVar check in PIE), and persisted
-  through `UGameSettingsSubsystem::Save()`.
+- 1600×900: **7.46 → 6.27 ms (−16 %, 134 → 159 FPS)**.
+- 1440p: **11.33 → 7.98 ms (−30 %, 88 → 125 FPS)**; 50 % gives **7.05 ms (~142 FPS)**.
+- GPU is the limiter at native 1440p (10.6 ms); at 50 % the frame approaches the ~6–7 ms
+  RT/CPU floor (GT 4.5 ms).
+- VRAM peaks at 6.3 GB on 12 GB; no saturation. The earlier 11.5 GB figure was PoE2 sharing the
+  GPU.
+- Run-to-run GPU clock warm-up moves an identical scene by up to ~1 ms; paired runs are used.
 
 ## DLSS and FSR (ADR-0035)
 
@@ -49,20 +46,20 @@ NVIDIA DLSS 4.5 (v8.9.0) and AMD FSR 4.1.2 are installed and exposed in the same
 The dropdown lists TSR always, then DLSS/FSR only when the plugin and hardware support them.
 Applying one disables the other; TSR remains the default.
 
-| Upscaler @ 67 % (1600×900) | Frame p50 | GPU p50 | Result |
-|---|---:|---:|---|
-| TSR | **6.50 ms** | **5.94 ms** | default, fastest here |
-| FSR 4.1.2 (patched, FSR 3.1 provider) | 7.38 ms | 6.39 ms | functional, ~0.9 ms slower |
-| DLSS 4.5 (default preset K) | 12.59 ms | 10.11 ms | transformer cost dominates at 900p |
-| DLSS 4.5 (preset M, engine exposure) | 11.88 ms | 8.24 ms | faster than K, still slower than TSR |
+| Upscaler @ 67 % | 1600×900 frame / GPU | 2560×1440 frame / GPU |
+|---|---:|---:|
+| TSR | 6.27 / 5.58 ms | 7.98 / 7.26 ms |
+| DLSS 4.5 | 6.22 / 5.48 ms | 7.64 / 6.78 ms |
+| FSR 4.1.2 (patched, 3.1 provider) | 6.09 / 5.26 ms | 7.42 / 6.61 ms |
 
+- All three are **within 0.2 ms at 1600×900 and 0.6 ms at 1440p**. FSR is marginally ahead in
+  this run, then DLSS, then TSR; the gap is inside run-to-run variance, not a product ranking.
 - **FSR plugin patch**: the stock UE 5.8 build asserts in
   `FFXD3D12Backend::GetAvailableVRAM()` during loading-screen passes because the D3D12 adapter is
   not chosen yet. `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch` guards `HasAdapter()` and
   returns `MAX_uint64`; FSR Frame Generation and its swapchain are disabled.
-- **DLSS** is functional (NGX log: `SrcRect 1072x603 -> DestRect 1600x900`, Quality mode) but the
-  transformer model is slower than TSR at this output resolution. It stays available for image
-  quality/4K comparisons; no preset forces it.
+- **DLSS** is functional (NGX log: `SrcRect 1072x603 -> DestRect 1600x900`, Quality mode) and
+  competitive at both resolutions. No preset forces it.
 - UI: `production/evidence/render-upscaler-tsr.png`, `render-upscaler-dlss.png`,
   `render-upscaler-fsr.png`. Selecting DLSS/FSR flips `r.NGX.DLSS.Enable` /
   `r.FidelityFX.FSR.Enabled` exclusively.
@@ -70,12 +67,15 @@ Applying one disables the other; TSR remains the default.
 ## Tests
 
 `Automation RunTests Lamplighter`: **85/85**, including the new
-`Lamplighter.Settings.PresetScaleMapping` (Quality↔100, Performance↔67, everything else Custom).
+`Lamplighter.Settings.PresetScaleMapping` (Quality↔100, Performance↔67, FSR quality modes,
+everything else Custom).
 
 ## Caveats
 
 - TSR at 67 % must be visually checked on foliage, torches and the voxel grid at 16:9, 21:9 and
   4:3 before release; Quality remains the default for visual sign-off.
 - DLSS 4.5 and FSR 4.1.2 are optional local installs (ADR-0035). The FSR plugin needs the
-  UE 5.8.2 adapter-guard patch after every reinstall. At 1600×900 DLSS is slower than TSR on the
-  RTX 4070 Ti, so no preset forces it.
+  UE 5.8.2 adapter-guard patch after every reinstall.
+- **Never benchmark with a GPU-heavy game in the background.** PoE2 alone invalidated the first
+  1440p pass (14–43 FPS and 11.5 GB VRAM instead of 88–125 FPS and 6.3 GB). Close it and check
+  `nvidia-smi` before recording numbers.

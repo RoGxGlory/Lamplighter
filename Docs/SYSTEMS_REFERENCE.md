@@ -1003,8 +1003,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `r.FidelityFX.FSR.Enabled` + `QualityMode` (100/67/59/50 → Native/Quality/Balanced/Performance).
 - **UI**: "Upscaler" dropdown, "Profil graphique" dropdown, "Résolution interne (%)" slider and
   a note that changes with the selected technique.
-- **Measured** (RTX 4070 Ti, 1600×900): TSR 67 % 6.50 ms / GPU 5.94; FSR 7.38 / 6.39; DLSS 12.59 /
-  10.11 (preset K) or 11.88 / 8.24 (preset M). TSR is the performance choice at this resolution.
+- **Measured** (RTX 4070 Ti, clean pass, no background game): 1600×900 67 % — TSR 6.27 ms / GPU
+  5.58, DLSS 6.22 / 5.48, FSR 6.09 / 5.26; 2560×1440 67 % — TSR 7.98 / 7.26, DLSS 7.64 / 6.78,
+  FSR 7.42 / 6.61; 1440p native Quality 11.33 / 10.62 (~88 FPS); 1440p 50 % 7.05 / 6.21. Peak
+  VRAM 6.3 GB. TSR remains the default; all three are competitive.
 - **Install**: DLSS in `Engine/Plugins/Marketplace/DLSS` (v8.9.0); FSR in `Plugins/FSR`
   (v4.1.2, git-ignored) with `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch`; plugins are
   optional in the uproject. See `Docs/architecture/adr-0035-dlss-fsr-upscalers.md`.
