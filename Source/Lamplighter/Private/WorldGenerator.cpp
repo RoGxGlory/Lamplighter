@@ -79,6 +79,25 @@ namespace
 		TEXT("Compute terrain/caves/ores on a worker; trees, POIs and saved deltas publish on the Game Thread (0 = synchronous generation)."),
 		ECVF_Default);
 
+	FAutoConsoleCommandWithWorldAndArgs GGiveItemCommand(
+		TEXT("mdw.Items.Give"),
+		TEXT("Usage: mdw.Items.Give <itemId> [count] - adds a registry item to the player's quick slots."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (!World || Args.Num() < 1)
+			{
+				return;
+			}
+			const int32 ItemID = FCString::Atoi(*Args[0]);
+			const int32 Count = Args.Num() >= 2 ? FMath::Max(1, FCString::Atoi(*Args[1])) : 1;
+			if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(World, 0))
+			{
+				int32 Remaining = 0;
+				UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+					Pawn, ItemID, Count, Remaining);
+			}
+		}));
+
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
 		TEXT("mdw.Power.GiveKit"),
 		TEXT("Add one generator, two electric lamps and four coal to the player's quick slots."),
@@ -3519,7 +3538,7 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 		const int32 SelectedIndex = UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(QuickSlotsWidget);
 
 		FQuickSlotData Selected = UQuickSlotsInventorySystem::GetQuickSlotData(SelectedIndex);
-		if (Selected.BlockID != BlockID || Selected.ItemCount <= 0)
+		if (Selected.ItemID != static_cast<int32>(BlockID) || Selected.ItemCount <= 0)
 		{
 			// The selected slot does not hold the block being placed: ItemMismatch.
 			// If another slot does hold it, the caller's notion of the selected slot disagrees
@@ -3532,7 +3551,7 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 					continue;
 				}
 				const FQuickSlotData Other = UQuickSlotsInventorySystem::GetQuickSlotData(i);
-				if (Other.BlockID == BlockID && Other.ItemCount > 0)
+				if (Other.ItemID == static_cast<int32>(BlockID) && Other.ItemCount > 0)
 				{
 					UE_LOG(LogTemp, Warning,
 						TEXT("Placement: selected slot %d does not hold block %d, but slot %d does. ")
@@ -3547,6 +3566,7 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 		Selected.ItemCount--;
 		if (Selected.ItemCount <= 0)
 		{
+			Selected.ItemID = 0;
 			Selected.BlockID = 0;
 			Selected.ItemCount = 0;
 		}
@@ -3558,11 +3578,12 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 	for (int32 i = 0; i < 9; ++i)
 	{
 		FQuickSlotData SlotData = UQuickSlotsInventorySystem::GetQuickSlotData(i);
-		if (SlotData.BlockID == BlockID && SlotData.ItemCount > 0)
+		if (SlotData.ItemID == static_cast<int32>(BlockID) && SlotData.ItemCount > 0)
 		{
 			SlotData.ItemCount--;
 			if (SlotData.ItemCount <= 0)
 			{
+				SlotData.ItemID = 0;
 				SlotData.BlockID = 0;
 				SlotData.ItemCount = 0;
 			}
@@ -3929,6 +3950,8 @@ bool AWorldGenerator::LoadWorldState()
 		if (Data.QuickSlots.IsValidIndex(SlotIndex))
 		{
 			const FSavedQuickSlot& Saved = Data.QuickSlots[SlotIndex];
+			// v2 saves carry only a block id; v3 stores the stable item id.
+			SlotData.ItemID = Saved.ItemID > 0 ? Saved.ItemID : Saved.BlockID;
 			SlotData.BlockID = Saved.BlockID;
 			SlotData.ItemCount = Saved.ItemCount;
 			SlotData.MaxStackSize = Saved.MaxStackSize > 0 ? Saved.MaxStackSize : UQuickSlotsInventorySystem::MAX_STACK_SIZE;
@@ -4070,6 +4093,7 @@ bool AWorldGenerator::SaveWorldState()
 	for (const FQuickSlotData& Slot : Slots)
 	{
 		FSavedQuickSlot Saved;
+		Saved.ItemID = Slot.ItemID;
 		Saved.BlockID = Slot.BlockID;
 		Saved.ItemCount = Slot.ItemCount;
 		Saved.MaxStackSize = Slot.MaxStackSize;

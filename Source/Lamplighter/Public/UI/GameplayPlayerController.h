@@ -58,6 +58,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UInventoryWidget* GetInventoryWidget() const { return InventoryWidget; }
 
+	/** Console/debug: toggle the native inventory panel (screenshots/tests). */
+	UFUNCTION(Exec)
+	void ToggleInventory();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

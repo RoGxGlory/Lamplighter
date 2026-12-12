@@ -14,6 +14,11 @@ struct LAMPLIGHTER_API FQuickSlotData
 {
 	GENERATED_BODY()
 
+	/** Stable item id: 1..255 mirror block ids, 1000+ are non-block items. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory")
+	int32 ItemID = 0;
+
+	/** Legacy block id for Blueprint HUD/placement; 0 for non-block items. Kept in sync. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory")
 	uint8 BlockID = 0;
 
@@ -23,7 +28,7 @@ struct LAMPLIGHTER_API FQuickSlotData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory")
 	int32 MaxStackSize = 64;
 
-	bool IsEmpty() const { return BlockID == 0 || ItemCount <= 0; }
+	bool IsEmpty() const { return ItemCount <= 0 || (ItemID <= 0 && BlockID == 0); }
 };
 
 /**
@@ -72,6 +77,18 @@ public:
 	);
 
 	/**
+	 * Item-id variant used by the registry/crafting/loot paths. Non-block items use ids >= 1000;
+	 * the legacy BlockID mirror is resolved from the registry.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory|QuickSlots")
+	static bool TryAddItemToPlayerInventoryById(
+		AActor* PlayerActor,
+		int32 ItemID,
+		int32 Count,
+		int32& OutRemainingCount
+	);
+
+	/**
 	 * Resolves the active, on-screen WB_QuickSlots widget for a player.
 	 * Traverses PlayerActor -> AC_Inventory -> WB_HUD -> WB_QuickSlots,
 	 * with viewport fallback (strictly excluding Class Default Objects).
@@ -107,6 +124,10 @@ public:
 	/** Block ID stored in a quick slot (0 when the slot is empty or the index is out of range). */
 	UFUNCTION(BlueprintPure, Category = "Inventory|QuickSlots")
 	static uint8 GetQuickSlotBlockID(int32 SlotIndex);
+
+	/** Stable item ID stored in a quick slot (0 when the slot is empty). */
+	UFUNCTION(BlueprintPure, Category = "Inventory|QuickSlots")
+	static int32 GetQuickSlotItemID(int32 SlotIndex);
 
 	/** Quantity in the slot the player currently has selected (0 when that slot is empty). */
 	UFUNCTION(BlueprintPure, Category = "Inventory|QuickSlots")

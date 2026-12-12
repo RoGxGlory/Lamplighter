@@ -119,8 +119,9 @@ next. Update status on the board, not here, so there is one source of truth.
 | COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
 | COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Done** | COMBAT-03 | ADR-0029; player panel UI-01a; PIE evidence 2026-12-12 |
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Done** | - | ADR-0030; v1 asset-free cues + PIE captures 2026-12-12 |
-| ITEM-01 | Item registry + stack/component model | ITEM | XL | **Later** | — | Gap register §8 |
-| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Gap register §8 |
+| ITEM-01a | Item registry + item-id quick slots + save v3 | ITEM | L | **Done** | — | ADR-0040; 95/95; JSON registry, IDs 1000+, BlockID mirror, Iron Ingot screenshot |
+| ITEM-01 | Item registry + stack/component model | ITEM | XL | **Next** (01b) | ITEM-01a | Recipe outputs (ingots/charcoal/sticks), split/merge property tests |
+| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Item pickup/drop, containers, view model, legacy HUD restyle |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |

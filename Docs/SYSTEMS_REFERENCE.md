@@ -1091,6 +1091,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Remaining**: full baked light propagation (torch flood fill/skylight into caves) for VOX-06;
   the renderer keeps pooled point lights and vertex AO.
 
+### 36. Item registry and item-id quick slots (ITEM-01a)
+
+- **Ids**: 1..255 mirror block ids; non-block items start at 1000 and are never renumbered.
+- **Registry**: `FItemRegistry` loads `Config/Items.json` once. Block rows are synthesized from
+  `EBlockType`; JSON adds non-block items (`iron_ingot` 1001, `gold_ingot` 1002, `diamond` 1003,
+  `emerald` 1004, `coal` 1005, `charcoal` 1006, `stick` 1007, nuggets 1008/1009) with max stack,
+  provisional `icon_block_id` and a future icon path. Duplicate ids/keys are rejected.
+- **Quick slots**: `FQuickSlotData.ItemID` is authoritative; `BlockID` is a normalized legacy
+  mirror for the Blueprint HUD/placement. `TryAddItemToPlayerInventoryById` is the item path;
+  the block-id function forwards to it. `mdw.Items.Give <id> [count]` grants items.
+- **Save v3**: per-slot `int32 ItemID`; v1/v2 saves still read (`ItemID = BlockID`). New saves are
+  version 3.
+- **UI**: the native inventory resolves icon/name from the registry (provisional block icon
+  fallback); screenshot `production/evidence/item-01-inventory.png` shows Iron Ingot ×5 selected.
+- **Not yet**: recipe outputs (ITEM-01b), item pickups/drop and containers (ITEM-02), legacy HUD
+  showing non-block items.
+- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `Lamplighter.Save.QuickSlotItemID`;
+  suite **95/95**. ADR-0040; evidence `production/evidence/item-01a-registry-2026-12-12.md`.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

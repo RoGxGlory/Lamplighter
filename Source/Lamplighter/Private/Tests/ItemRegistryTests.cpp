@@ -1,0 +1,86 @@
+// LAMPLIGHTER - item registry and item-id quick slot tests (ITEM-01).
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Items/ItemRegistry.h"
+#include "QuickSlotsInventorySystem.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FItemRegistryTest,
+	"Lamplighter.Items.Registry",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FItemRegistryTest::RunTest(const FString& Parameters)
+{
+	const FItemRegistry& Registry = FItemRegistry::Get();
+
+	const FItemDefinition* IronIngot = Registry.Find(1001);
+	TestNotNull(TEXT("iron ingot is registered"), IronIngot);
+	if (IronIngot)
+	{
+		TestEqual(TEXT("iron ingot key"), IronIngot->Key, FName(TEXT("iron_ingot")));
+		TestEqual(TEXT("iron ingot is not a block"), IronIngot->BlockID, 0);
+		TestEqual(TEXT("iron ingot max stack"), IronIngot->MaxStack, 64);
+	}
+	TestNotNull(TEXT("iron ingot resolves by key"),
+		Registry.FindByKey(FName(TEXT("iron_ingot"))));
+
+	const FItemDefinition* Stone = Registry.Find(4);
+	TestNotNull(TEXT("stone block is a block item"), Stone);
+	if (Stone)
+	{
+		TestEqual(TEXT("stone maps to block 4"), Stone->BlockID, 4);
+		TestEqual(TEXT("stone item id equals block id"), Stone->ItemID, 4);
+	}
+
+	TestEqual(TEXT("non-block has no block id"), Registry.GetBlockID(1001), 0);
+	TestEqual(TEXT("block item resolves its block"), Registry.GetBlockID(4), 4);
+	TestTrue(TEXT("registry contains block and non-block ids"),
+		Registry.GetAllItemIDs().Num() >= 38);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FQuickSlotItemIDTest,
+	"Lamplighter.Items.QuickSlotItemID",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FQuickSlotItemIDTest::RunTest(const FString& Parameters)
+{
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+
+	FQuickSlotData Ingot;
+	Ingot.ItemID = 1001;
+	Ingot.ItemCount = 5;
+	UQuickSlotsInventorySystem::SetQuickSlotData(0, Ingot);
+
+	FQuickSlotData Stored = UQuickSlotsInventorySystem::GetQuickSlotData(0);
+	TestEqual(TEXT("item id survives the write"), Stored.ItemID, 1001);
+	TestEqual(TEXT("non-block item has no block mirror"), static_cast<int32>(Stored.BlockID), 0);
+	TestEqual(TEXT("count survives the write"), Stored.ItemCount, 5);
+	TestEqual(TEXT("item-id getter"), UQuickSlotsInventorySystem::GetQuickSlotItemID(0), 1001);
+
+	FQuickSlotData Block;
+	Block.ItemID = 4;
+	Block.ItemCount = 3;
+	UQuickSlotsInventorySystem::SetQuickSlotData(1, Block);
+	Stored = UQuickSlotsInventorySystem::GetQuickSlotData(1);
+	TestEqual(TEXT("block item keeps its item id"), Stored.ItemID, 4);
+	TestEqual(TEXT("block mirror is resolved"), static_cast<int32>(Stored.BlockID), 4);
+
+	FQuickSlotData Ghost;
+	Ghost.ItemID = 1001;
+	Ghost.ItemCount = 0;
+	UQuickSlotsInventorySystem::SetQuickSlotData(0, Ghost);
+	Stored = UQuickSlotsInventorySystem::GetQuickSlotData(0);
+	TestTrue(TEXT("zero count clears the slot"), Stored.IsEmpty());
+	TestEqual(TEXT("zero count clears the item id"), Stored.ItemID, 0);
+
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

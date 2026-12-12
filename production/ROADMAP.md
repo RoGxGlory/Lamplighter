@@ -23,7 +23,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Working tree | Clean for code/docs after the height-bounded chunk commit; unrelated content/editor changes excluded |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1), ADR-0032 (container loot), ADR-0033 (inventory UI) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
-| Biggest gameplay blocker | Item registry/inventory depth (ITEM-01) and multi-nest convergence ecology (AI-02b) |
+| Biggest gameplay blocker | ITEM-01a registry/id storage done 2026-12-12; recipe outputs (01b), item pickup/containers (ITEM-02) and multi-nest ecology (AI-02b) remain |
 
 What is already playable:
 

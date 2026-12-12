@@ -252,7 +252,7 @@ M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legibl
 
 | Sprint | ID | Card | Size | Days | Depends | Done when |
 |---|---|---|---|---|---|---|
-| S12 | ITEM-01a | Item registry + definitions | L | 7.5 | — | Stable item IDs, categories, max stack, tags; validation tests. |
+| S12 | ITEM-01a | Item registry + definitions | L | 7.5 | — | **Done 2026-12-12** (ADR-0040): JSON registry, item-id quick slots, save v3, 95/95. |
 | S13 | ITEM-01b | Stacks + components | L | 7.5 | ITEM-01a | Split/merge, components, conservation property tests. |
 | S14 | ITEM-02a | Authoritative player inventory | L | 7.5 | ITEM-01b | Slot transactions, no UI-owned state, read model exposed. |
 | S15 | ITEM-02b | Containers | L | 7.5 | ITEM-02a | Container records, open/close, validated transfers, save hooks. |
@@ -410,6 +410,7 @@ M0 and the current sprint, so the board does not re-open them:
 - VOX-04b - dedicated greedy collision mesh, invisible collision PMC, entity-activation gate and pawn collision guard; load 8.5 -> 2.6 s, walk 0% >16.7 ms, 0 falls/stuck, 89/89 (ADR-0038) (2026-12-12).
 - PERF-11 - Phase C in-run UI A/B: UI+Slate 0.41 ms GT / 0 GPU, target <1.5 ms met; trace throttles reverted (no gain); NoUI bench diagnostics (2026-12-12).
 - VOX-04c - worker-extracted torch/lamp sources, cached light queries and exact direct sky scan; 92/92; mob bench 86 mobs, GT p50 4.47 ms, 0 stuck/falls/errors (ADR-0039) (2026-12-12).
+- ITEM-01a - JSON item registry, item-id quick slots with legacy block mirror, save v3, registry icons/names, `mdw.Items.Give`; 95/95; Iron Ingot inventory screenshot (ADR-0040) (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

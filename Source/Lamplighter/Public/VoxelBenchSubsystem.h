@@ -110,6 +110,17 @@ private:
 	/** Remove the UI after this many recorded frames (0 = never); enables an in-run A/B. */
 	int32 NoUIAtFrame = 0;
 
+	/** Optional "itemId:count" granted once recording starts (UI/save validation). */
+	FString BenchGiveItem;
+
+	/** Clear the quick slots before granting BenchGiveItem (clean screenshot). */
+	bool bBenchClearInventory = false;
+
+	/** Open the native inventory once recording starts (screenshot validation). */
+	bool bBenchOpenInventory = false;
+
+	bool bBenchSetupApplied = false;
+
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */
 	void ApplyBenchPose();
 

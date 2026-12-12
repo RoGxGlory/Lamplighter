@@ -76,8 +76,13 @@ namespace
 		{
 			Slot.ItemCount = FMath::Clamp(Slot.ItemCount, 0, MaxQuickSlotCount);
 			Slot.MaxStackSize = FMath::Clamp(Slot.MaxStackSize, 1, MaxQuickSlotCount);
-			if (Slot.ItemCount <= 0)
+			if (Slot.ItemID <= 0 && Slot.BlockID != 0)
 			{
+				Slot.ItemID = Slot.BlockID;
+			}
+			if (Slot.ItemCount <= 0 || Slot.ItemID <= 0)
+			{
+				Slot.ItemID = 0;
 				Slot.BlockID = 0;
 				Slot.ItemCount = 0;
 			}
@@ -172,10 +177,10 @@ bool LamplighterSave::SaveWorldState(
 	Archive << SlotCount;
 	for (const FSavedQuickSlot& Slot : Sanitized.QuickSlots)
 	{
-		uint8 BlockID = Slot.BlockID;
+		int32 ItemID = Slot.ItemID > 0 ? Slot.ItemID : Slot.BlockID;
 		int32 ItemCount = Slot.ItemCount;
 		int32 MaxStackSize = Slot.MaxStackSize;
-		Archive << BlockID;
+		Archive << ItemID;
 		Archive << ItemCount;
 		Archive << MaxStackSize;
 	}
@@ -332,9 +337,10 @@ bool LamplighterSave::LoadWorldState(
 	}
 
 	// Three fields per slot: reject a count that cannot fit in the remaining file before
-	// allocating anything.
+	// allocating anything. v2 slots are 9 bytes (uint8 id), v3 slots are 12 (int32 id).
 	const int64 Remaining = Reader.TotalSize() - Reader.Tell();
-	if (Remaining < static_cast<int64>(SlotCount) * (1 + 4 + 4))
+	const int64 SlotBytes = Version >= 3 ? (4 + 4 + 4) : (1 + 4 + 4);
+	if (Remaining < static_cast<int64>(SlotCount) * SlotBytes)
 	{
 		OutError = TEXT("The quick-slot table is truncated.");
 		return false;
@@ -343,7 +349,18 @@ bool LamplighterSave::LoadWorldState(
 	Data.QuickSlots.SetNum(SlotCount);
 	for (FSavedQuickSlot& Slot : Data.QuickSlots)
 	{
-		Reader << Slot.BlockID;
+		if (Version >= 3)
+		{
+			Reader << Slot.ItemID;
+			Slot.BlockID = Slot.ItemID > 0 && Slot.ItemID <= 255
+				? static_cast<uint8>(Slot.ItemID)
+				: 0;
+		}
+		else
+		{
+			Reader << Slot.BlockID;
+			Slot.ItemID = Slot.BlockID;
+		}
 		Reader << Slot.ItemCount;
 		Reader << Slot.MaxStackSize;
 	}

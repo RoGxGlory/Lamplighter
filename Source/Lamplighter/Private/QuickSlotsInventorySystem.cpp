@@ -1,4 +1,6 @@
 #include "QuickSlotsInventorySystem.h"
+
+#include "Items/ItemRegistry.h"
 #include "BlockItemPickup.h"
 #include "BaublesSystem.h"
 #include "ChunkActor.h"
@@ -16,6 +18,38 @@
 static TArray<FQuickSlotData> GPlayerQuickSlots;
 static int32 GHoveredInventorySlot = -1;
 static uint8 GHoveredBlockID = 0;
+
+namespace
+{
+	/** Keep ItemID and the legacy BlockID mirror consistent at every entry point. */
+	void NormalizeQuickSlot(FQuickSlotData& Slot)
+	{
+		const FItemRegistry& Registry = FItemRegistry::Get();
+		if (Slot.ItemID <= 0 && Slot.BlockID != 0)
+		{
+			Slot.ItemID = Slot.BlockID;
+		}
+
+		if (Slot.ItemCount <= 0 || Slot.ItemID <= 0)
+		{
+			Slot.ItemID = 0;
+			Slot.BlockID = 0;
+			Slot.ItemCount = 0;
+			if (Slot.MaxStackSize <= 0)
+			{
+				Slot.MaxStackSize = UQuickSlotsInventorySystem::MAX_STACK_SIZE;
+			}
+			return;
+		}
+
+		const int32 BlockID = Registry.GetBlockID(Slot.ItemID);
+		Slot.BlockID = static_cast<uint8>(FMath::Clamp(BlockID, 0, 255));
+		if (Slot.MaxStackSize <= 0)
+		{
+			Slot.MaxStackSize = Registry.GetMaxStack(Slot.ItemID);
+		}
+	}
+}
 static TWeakObjectPtr<UObject> GHoveredSourceContainer = nullptr;
 
 UQuickSlotsInventorySystem::UQuickSlotsInventorySystem()
@@ -302,15 +336,31 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 	AActor* PlayerActor,
 	uint8 BlockID,
 	int32 Count,
-	int32& OutRemainingCount
-)
+	int32& OutRemainingCount)
+{
+	return TryAddItemToPlayerInventoryById(
+		PlayerActor,
+		static_cast<int32>(BlockID),
+		Count,
+		OutRemainingCount);
+}
+
+bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+	AActor* PlayerActor,
+	int32 ItemID,
+	int32 Count,
+	int32& OutRemainingCount)
 {
 	OutRemainingCount = Count;
 
-	if (!PlayerActor || BlockID == 0 || Count <= 0)
+	if (!PlayerActor || ItemID <= 0 || Count <= 0)
 	{
 		return false;
 	}
+
+	// Legacy Blueprint HUD/placement paths keep using the block mirror; items have 0 here.
+	const uint8 BlockID = static_cast<uint8>(
+		FMath::Clamp(FItemRegistry::Get().GetBlockID(ItemID), 0, 255));
 
 	// Initialize global player slots if empty
 	if (GPlayerQuickSlots.Num() != NUM_QUICK_SLOTS)
@@ -324,13 +374,13 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 
 	int32 TargetSlotIndex = -1; // 0-based
 
-	// 1. Attempt to merge into existing slots containing the same BlockID with remaining capacity.
-	//    ItemCount > 0 is required: a slot that still carries a BlockID with no items is empty
+	// 1. Attempt to merge into existing slots containing the same ItemID with remaining capacity.
+	//    ItemCount > 0 is required: a slot that still carries an id with no items is empty
 	//    (a "ghost"), and merging into it would put the pickup in a slot the player sees as
 	//    empty instead of the first truly free one.
 	for (int32 i = 0; i < NUM_QUICK_SLOTS; ++i)
 	{
-		if (GPlayerQuickSlots[i].BlockID == BlockID
+		if (GPlayerQuickSlots[i].ItemID == ItemID
 			&& GPlayerQuickSlots[i].ItemCount > 0
 			&& GPlayerQuickSlots[i].ItemCount < GPlayerQuickSlots[i].MaxStackSize)
 		{
@@ -361,9 +411,14 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 
 	// Calculate how many items can be accepted into TargetSlotIndex
 	FQuickSlotData& Slot = GPlayerQuickSlots[TargetSlotIndex];
+	if (Slot.ItemCount <= 0)
+	{
+		Slot.MaxStackSize = FItemRegistry::Get().GetMaxStack(ItemID);
+	}
 	const int32 SpaceAvailable = Slot.MaxStackSize - Slot.ItemCount;
 	const int32 AmountToAdd = FMath::Min(SpaceAvailable, Count);
 
+	Slot.ItemID = ItemID;
 	Slot.BlockID = BlockID;
 	Slot.ItemCount += AmountToAdd;
 	OutRemainingCount = Count - AmountToAdd;
@@ -454,8 +509,8 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 		UE_LOG(LogTemp, Warning, TEXT("QuickSlotsInventorySystem: Could not resolve WB_QuickSlots widget on player HUD."));
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("QuickSlotsInventorySystem: Added %d x BlockID %d to QuickSlot %d (Total in slot: %d/64). Remaining: %d"),
-		AmountToAdd, BlockID, TargetSlotIndex + 1, Slot.ItemCount, OutRemainingCount);
+	UE_LOG(LogTemp, Log, TEXT("QuickSlotsInventorySystem: Added %d x ItemID %d (block %d) to QuickSlot %d (Total in slot: %d/%d). Remaining: %d"),
+		AmountToAdd, ItemID, BlockID, TargetSlotIndex + 1, Slot.ItemCount, Slot.MaxStackSize, OutRemainingCount);
 
 	return true;
 }
@@ -548,6 +603,14 @@ bool UQuickSlotsInventorySystem::DropItemFromInventory(AActor* PlayerActor, int3
 	if (Slot.IsEmpty() || Slot.ItemCount <= 0 || Slot.BlockID == 0)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("QuickSlotsInventorySystem: QuickSlot %d is empty, nothing to drop."), TargetSlotIndex + 1);
+		return false;
+	}
+
+	if (Slot.ItemID > 255 || Slot.BlockID == 0)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("QuickSlotsInventorySystem: non-block item %d cannot be dropped yet (ITEM-02 pickup)."),
+			Slot.ItemID);
 		return false;
 	}
 
@@ -805,17 +868,15 @@ FQuickSlotData UQuickSlotsInventorySystem::GetQuickSlotData(int32 SlotIndex)
 	}
 
 	FQuickSlotData Slot = GPlayerQuickSlots[SlotIndex];
-
-	// A slot whose count reached zero is empty, whatever BlockID it still carries. Returning
-	// the ghost BlockID is what made a "visually empty" slot look like it held an item, so
-	// placement could ask to place a block the player no longer owned.
-	if (Slot.ItemCount <= 0)
-	{
-		Slot.BlockID = 0;
-		Slot.ItemCount = 0;
-	}
-
+	// A slot whose count reached zero is empty, whatever ids it still carries. Returning a
+	// ghost id is what made a "visually empty" slot look like it held an item.
+	NormalizeQuickSlot(Slot);
 	return Slot;
+}
+
+int32 UQuickSlotsInventorySystem::GetQuickSlotItemID(int32 SlotIndex)
+{
+	return GetQuickSlotData(SlotIndex).ItemID;
 }
 
 int32 UQuickSlotsInventorySystem::GetQuickSlotItemCount(int32 SlotIndex)
@@ -853,19 +914,9 @@ void UQuickSlotsInventorySystem::SetQuickSlotData(int32 SlotIndex, const FQuickS
 	{
 		FQuickSlotData Data = InData;
 
-		// Normalise at the single write point: a slot with no items holds no block. Without
-		// this, a decremented stack leaves a BlockID ghost that the pickup merge step then
-		// treats as a valid target.
-		if (Data.ItemCount <= 0)
-		{
-			Data.ItemCount = 0;
-			Data.BlockID = 0;
-			if (Data.MaxStackSize <= 0)
-			{
-				Data.MaxStackSize = MAX_STACK_SIZE;
-			}
-		}
-
+		// Normalise at the single write point: a slot with no items holds no id, and the
+		// ItemID/BlockID mirror is always consistent for the legacy HUD and placement.
+		NormalizeQuickSlot(Data);
 		GPlayerQuickSlots[SlotIndex] = Data;
 	}
 }
@@ -880,7 +931,13 @@ TArray<FQuickSlotData> UQuickSlotsInventorySystem::GetAllQuickSlots()
 			GPlayerQuickSlots[i].MaxStackSize = MAX_STACK_SIZE;
 		}
 	}
-	return GPlayerQuickSlots;
+
+	TArray<FQuickSlotData> Slots = GPlayerQuickSlots;
+	for (FQuickSlotData& Slot : Slots)
+	{
+		NormalizeQuickSlot(Slot);
+	}
+	return Slots;
 }
 
 void UQuickSlotsInventorySystem::ClearAllQuickSlots()

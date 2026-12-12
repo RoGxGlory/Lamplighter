@@ -20,6 +20,7 @@
 #include "MobCharacter.h"
 #include "PlayerVitalSystem.h"
 #include "QuickSlotsInventorySystem.h"
+#include "Items/ItemRegistry.h"
 #include "UI/LamplighterUIStyle.h"
 #include "UI/ThreatRules.h"
 #include "WorldGenerator.h"
@@ -278,7 +279,12 @@ void UInventoryWidget::RefreshFromInventory()
 		}
 		else
 		{
-			if (UTexture2D* Icon = AChunkActor::GetBlockIconTexture(Data.BlockID))
+			UTexture2D* Icon = FItemRegistry::Get().GetIcon(Data.ItemID);
+			if (!Icon && Data.BlockID != 0)
+			{
+				Icon = AChunkActor::GetBlockIconTexture(Data.BlockID);
+			}
+			if (Icon)
 			{
 				SlotIcons[Index]->SetBrushFromTexture(Icon, false);
 				SlotIcons[Index]->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -298,7 +304,7 @@ void UInventoryWidget::RefreshFromInventory()
 			: FQuickSlotData();
 		SelectedName->SetText(Selected.IsEmpty()
 			? LOCTEXT("InventoryEmpty", "EMPTY")
-			: FText::FromString(FBlockHelpers::GetBlockDisplayName(Selected.BlockID)));
+			: FItemRegistry::Get().GetDisplayName(Selected.ItemID));
 	}
 
 	RefreshVitals();

@@ -44,6 +44,7 @@ namespace
 		for (int32 Index = 0; Index < 9; ++Index)
 		{
 			FSavedQuickSlot Slot;
+			Slot.ItemID = Index + 1;
 			Slot.BlockID = static_cast<uint8>(Index + 1);
 			Slot.ItemCount = (Index + 1) * 3;
 			Slot.MaxStackSize = 64;
@@ -112,6 +113,10 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 		for (int32 Index = 0; Index < Expected.QuickSlots.Num(); ++Index)
 		{
 			TestEqual(
+				FString::Printf(TEXT("Slot %d item id"), Index),
+				Loaded.QuickSlots[Index].ItemID,
+				Expected.QuickSlots[Index].ItemID);
+			TestEqual(
 				FString::Printf(TEXT("Slot %d block id"), Index),
 				static_cast<int32>(Loaded.QuickSlots[Index].BlockID),
 				static_cast<int32>(Expected.QuickSlots[Index].BlockID));
@@ -146,6 +151,42 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("POI loot id"), P.LootedContainers[0], FName(TEXT("Reliquary")));
 		}
+	}
+
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FWorldSaveQuickSlotItemIDTest,
+	"Lamplighter.Save.QuickSlotItemID",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWorldSaveQuickSlotItemIDTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = MakeAutomationSaveDirectory(TEXT("QuickSlotItemID"));
+	FWorldSaveData Expected;
+	Expected.WorldSeed = 7;
+	FSavedQuickSlot Ingots;
+	Ingots.ItemID = 1001;
+	Ingots.BlockID = 0;
+	Ingots.ItemCount = 5;
+	Ingots.MaxStackSize = 64;
+	Expected.QuickSlots.Add(Ingots);
+
+	FString Error;
+	TestTrue(TEXT("save with a non-block item writes"),
+		LamplighterSave::SaveWorldState(Directory, Expected, Error));
+
+	FWorldSaveData Loaded;
+	TestTrue(TEXT("save with a non-block item loads"),
+		LamplighterSave::LoadWorldState(Directory, Loaded, Error));
+	if (Loaded.QuickSlots.Num() == 1)
+	{
+		TestEqual(TEXT("non-block item id round-trips"), Loaded.QuickSlots[0].ItemID, 1001);
+		TestEqual(TEXT("non-block item has no block mirror"),
+			static_cast<int32>(Loaded.QuickSlots[0].BlockID), 0);
+		TestEqual(TEXT("non-block item count round-trips"), Loaded.QuickSlots[0].ItemCount, 5);
 	}
 
 	IFileManager::Get().DeleteDirectory(*Directory, false, true);

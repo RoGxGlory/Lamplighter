@@ -351,6 +351,11 @@ void AGameplayPlayerController::HandlePauseWidgetQuit()
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
+void AGameplayPlayerController::ToggleInventory()
+{
+	HandleInventoryPressed();
+}
+
 void AGameplayPlayerController::HandleInventoryPressed()
 {
 	if (bInventoryOpen)

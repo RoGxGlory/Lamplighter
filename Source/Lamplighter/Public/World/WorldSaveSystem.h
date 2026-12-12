@@ -13,6 +13,10 @@
  */
 struct LAMPLIGHTER_API FSavedQuickSlot
 {
+	/** Stable item id (v3+). */
+	int32 ItemID = 0;
+
+	/** Legacy block id, still filled for v2 readers and the inventory converter. */
 	uint8 BlockID = 0;
 	int32 ItemCount = 0;
 	int32 MaxStackSize = 64;
@@ -59,16 +63,17 @@ struct LAMPLIGHTER_API FWorldSaveData
 /**
  * Versioned, atomic world-state persistence.
  *
- * File layout, version 2:
+ * File layout, version 3:
  *   uint32 Magic 'LAMP' | int32 Version | FString WorldName (length-prefixed UTF-8) |
  *   int32 Seed | uint8 HasPlayerState | FVector Location | FRotator Rotation |
  *   float Health | float Stamina | float Armor | int32 XP | int32 Level | int32 XPToNextLevel |
  *   uint8 ToolTier | float TimeOfDay | int32 DayCount | int32 CurrentWeather |
  *   int32 TargetWeather | float TransitionAlpha | float TimeRemaining |
- *   int32 SlotCount | SlotCount * (uint8 BlockID, int32 Count, int32 MaxStack) |
+ *   int32 SlotCount | SlotCount * (int32 ItemID, int32 Count, int32 MaxStack) |
  *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids)
  *
- * Version 1 (no POI section) is still readable; version 2 adds POIs.
+ * Version 1 (no POI section) and version 2 (uint8 BlockID per slot) are still readable;
+ * version 3 adds the stable item id.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -76,7 +81,7 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 2;
+	inline constexpr int32 WorldSaveVersion = 3;
 
 	/** Oldest schema still readable (v1 has no POI section). */
 	inline constexpr int32 MinWorldSaveVersion = 1;

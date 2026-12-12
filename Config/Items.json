@@ -1,0 +1,85 @@
+{
+  "items": [
+    {
+      "id": 1001,
+      "key": "iron_ingot",
+      "name": "Iron Ingot",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 7,
+      "icon": ""
+    },
+    {
+      "id": 1002,
+      "key": "gold_ingot",
+      "name": "Gold Ingot",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 9,
+      "icon": ""
+    },
+    {
+      "id": 1003,
+      "key": "diamond",
+      "name": "Diamond",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 11,
+      "icon": ""
+    },
+    {
+      "id": 1004,
+      "key": "emerald",
+      "name": "Emerald",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 13,
+      "icon": ""
+    },
+    {
+      "id": 1005,
+      "key": "coal",
+      "name": "Coal",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 27,
+      "icon": ""
+    },
+    {
+      "id": 1006,
+      "key": "charcoal",
+      "name": "Charcoal",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 5,
+      "icon": ""
+    },
+    {
+      "id": 1007,
+      "key": "stick",
+      "name": "Stick",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 6,
+      "icon": ""
+    },
+    {
+      "id": 1008,
+      "key": "iron_nugget",
+      "name": "Iron Nugget",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 7,
+      "icon": ""
+    },
+    {
+      "id": 1009,
+      "key": "gold_nugget",
+      "name": "Gold Nugget",
+      "max_stack": 64,
+      "block_id": 0,
+      "icon_block_id": 9,
+      "icon": ""
+    }
+  ]
+}

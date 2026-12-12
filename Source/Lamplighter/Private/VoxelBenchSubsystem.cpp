@@ -24,6 +24,8 @@
 #include "Misc/Paths.h"
 #include "MobCharacter.h"
 #include "MobSpawnerSystem.h"
+#include "QuickSlotsInventorySystem.h"
+#include "UI/GameplayPlayerController.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "Stats/Stats.h"
@@ -137,6 +139,9 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchJump = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchJump"));
 	bBenchNoUI = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoUI"));
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchNoUIAtFrame="), NoUIAtFrame);
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchGiveItem="), BenchGiveItem);
+	bBenchClearInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchClearInventory"));
+	bBenchOpenInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchOpenInventory"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -397,6 +402,38 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 						}
 					}
 				}
+			}
+		}
+	}
+
+	if (!bBenchSetupApplied)
+	{
+		bBenchSetupApplied = true;
+		UWorld* World = GetWorld();
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+		if (Pawn && bBenchClearInventory)
+		{
+			UQuickSlotsInventorySystem::ClearAllQuickSlots();
+		}
+		if (Pawn && !BenchGiveItem.IsEmpty())
+		{
+			FString ItemText;
+			FString CountText;
+			if (BenchGiveItem.Split(TEXT(":"), &ItemText, &CountText))
+			{
+				const int32 ItemID = FCString::Atoi(*ItemText);
+				const int32 Count = FMath::Max(1, FCString::Atoi(*CountText));
+				int32 Remaining = 0;
+				UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+					Pawn, ItemID, Count, Remaining);
+			}
+		}
+		if (bBenchOpenInventory)
+		{
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				GameplayPC->ToggleInventory();
 			}
 		}
 	}

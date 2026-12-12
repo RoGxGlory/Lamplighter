@@ -49,6 +49,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0037](adr-0037-worker-terrain-generation.md) | Worker terrain generation with Game-Thread publication | Accepted | 2026-12-12 |
 | [0038](adr-0038-greedy-collision-mesh.md) | Dedicated greedy collision mesh for voxel chunks | Accepted | 2026-12-12 |
 | [0039](adr-0039-worker-light-sources.md) | Worker-extracted light sources and cached light queries | Accepted | 2026-12-12 |
+| [0040](adr-0040-item-ids-registry.md) | Stable item IDs, JSON item registry and save v3 | Accepted | 2026-12-12 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.
