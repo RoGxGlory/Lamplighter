@@ -146,6 +146,9 @@ private:
 	/** Open the crafting panel and capture before/after a real mouse drag (external input). */
 	bool bBenchCraftDrag = false;
 
+	/** Open the crafting panel with 7 planks and capture before/after a real right-click split. */
+	bool bBenchCraftSplit = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 

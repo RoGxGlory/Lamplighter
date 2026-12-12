@@ -86,6 +86,9 @@ public:
 	/** Cell click entry point (one unit). */
 	void HandleSlotClicked(int32 Index, bool bInventorySlot);
 
+	/** Right-click entry point: move half of the stack (rounded up). */
+	void HandleSlotRightClicked(int32 Index, bool bInventorySlot);
+
 	/** Place Count items of ItemID into one grid cell (bench/drag helper). */
 	bool PlaceItemInGrid(int32 CellIndex, int32 ItemID, int32 Count = 1);
 

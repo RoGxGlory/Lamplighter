@@ -1209,12 +1209,13 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   first empty cell; clicking a cell returns it; FABRIQUER consumes one unit per matched cell and
   grants the output; closing returns every grid stack (overflow becomes a pickup). Crafting Table
   interaction opens it and still broadcasts `OnCraftingTableOpened`.
-- **Drag/drop (CRAFT-01c)**: `UCraftSlotWidget` captures the mouse; a 6 px move starts a manual
+- **Drag/drop (CRAFT-01c/d)**: `UCraftSlotWidget` captures the mouse; a 6 px move starts a manual
   drag with a floating icon/count ghost, a release without movement is a click. Quick slot → grid
   moves the whole stack (merge up to 64), grid → quick slot moves it into the target/any slot
   (remainder stays in the grid), grid → grid moves/merges, quick slot → quick slot moves/merges or
   swaps. Targets are resolved from cached slot geometry; the 0.5 s refresh is skipped while
-  dragging.
+  dragging. Right-click moves half the stack (rounded up) through the same transfers
+  (`GetStackSplitCount`); the status reports `MOITIÉ PLACÉE/RENDUE : ×N`.
 - **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
   eligibility, exact multiset, torch variants) and `.RegistryValidation` (mirror opt-in, malformed
   recipes), plus `Lamplighter.Items.QuickSlotRemoval` (exact and slot-specific removal). Standalone

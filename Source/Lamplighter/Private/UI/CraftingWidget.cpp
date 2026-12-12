@@ -167,6 +167,15 @@ void UCraftSlotWidget::ApplyBackground(const bool bHovered)
 FReply UCraftSlotWidget::NativeOnMouseButtonDown(
 	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
+	if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		if (Owner.IsValid())
+		{
+			Owner->HandleSlotRightClicked(Index, bInventorySlot);
+		}
+		return FReply::Handled();
+	}
+
 	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
 		return FReply::Unhandled();
@@ -810,6 +819,109 @@ void UCraftingWidget::HandleSlotClicked(const int32 Index, const bool bInventory
 	if (StatusText)
 	{
 		StatusText->SetText(LOCTEXT("CraftReturned", "OBJET RENDU"));
+	}
+	RefreshAll();
+}
+
+void UCraftingWidget::HandleSlotRightClicked(const int32 Index, const bool bInventorySlot)
+{
+	if (bInventorySlot)
+	{
+		const FQuickSlotData QuickSlot = UQuickSlotsInventorySystem::GetQuickSlotData(Index);
+		if (QuickSlot.IsEmpty())
+		{
+			return;
+		}
+
+		int32 TargetCell = INDEX_NONE;
+		for (int32 CellIndex = 0; CellIndex < GridCells.Num(); ++CellIndex)
+		{
+			if (GridCells[CellIndex].IsEmpty())
+			{
+				TargetCell = CellIndex;
+				break;
+			}
+		}
+		if (TargetCell == INDEX_NONE)
+		{
+			for (int32 CellIndex = 0; CellIndex < GridCells.Num(); ++CellIndex)
+			{
+				if (GridCells[CellIndex].ItemID == QuickSlot.ItemID
+					&& GridCells[CellIndex].Count < 64)
+				{
+					TargetCell = CellIndex;
+					break;
+				}
+			}
+		}
+		if (TargetCell == INDEX_NONE)
+		{
+			if (StatusText)
+			{
+				StatusText->SetText(LOCTEXT("CraftGridFullSplit", "GRILLE PLEINE"));
+			}
+			return;
+		}
+
+		const int32 Split = UQuickSlotsInventorySystem::GetStackSplitCount(QuickSlot.ItemCount);
+		if (!TakeFromInventorySlot(Index, QuickSlot.ItemID, Split))
+		{
+			if (StatusText)
+			{
+				StatusText->SetText(LOCTEXT("CraftTakeFailed", "OBJET INDISPONIBLE"));
+			}
+			return;
+		}
+
+		FGridCell& Target = GridCells[TargetCell];
+		if (Target.IsEmpty())
+		{
+			Target.ItemID = QuickSlot.ItemID;
+			Target.Count = 0;
+		}
+		Target.Count += Split;
+		if (StatusText)
+		{
+			StatusText->SetText(FText::FromString(FString::Printf(TEXT("MOITIÉ PLACÉE : ×%d"), Split)));
+		}
+		RefreshAll();
+		return;
+	}
+
+	if (!GridCells.IsValidIndex(Index) || GridCells[Index].IsEmpty())
+	{
+		return;
+	}
+
+	AActor* Pawn = GetOwningPlayerPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+
+	FGridCell& Source = GridCells[Index];
+	const int32 Split = UQuickSlotsInventorySystem::GetStackSplitCount(Source.Count);
+	int32 Remaining = 0;
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+		Pawn, Source.ItemID, Split, Remaining);
+	const int32 Moved = Split - Remaining;
+	if (Moved <= 0)
+	{
+		if (StatusText)
+		{
+			StatusText->SetText(LOCTEXT("CraftInventoryFull", "INVENTAIRE PLEIN"));
+		}
+		return;
+	}
+
+	Source.Count -= Moved;
+	if (Source.Count <= 0)
+	{
+		Source = FGridCell();
+	}
+	if (StatusText)
+	{
+		StatusText->SetText(FText::FromString(FString::Printf(TEXT("MOITIÉ RENDUE : ×%d"), Moved)));
 	}
 	RefreshAll();
 }

@@ -90,6 +90,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FQuickSlotRemovalTest::RunTest(const FString& Parameters)
 {
+	TestEqual(TEXT("empty stack splits to zero"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(0), 0);
+	TestEqual(TEXT("single item split stays one"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(1), 1);
+	TestEqual(TEXT("even stack splits in half"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(2), 1);
+	TestEqual(TEXT("odd stack rounds up"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(3), 2);
+	TestEqual(TEXT("seven splits four/three"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(7), 4);
+	TestEqual(TEXT("full stack splits 32/32"),
+		UQuickSlotsInventorySystem::GetStackSplitCount(64), 32);
+
 	UQuickSlotsInventorySystem::ClearAllQuickSlots();
 
 	FQuickSlotData IngotsA;

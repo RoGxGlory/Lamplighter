@@ -155,6 +155,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchCraftTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftTest"));
 	bBenchCraftDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftDrag"));
+	bBenchCraftSplit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftSplit"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -547,6 +548,19 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+		if (bBenchCraftSplit && Pawn)
+		{
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 6, 7, Remaining);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UCraftingWidget* Crafting = GameplayPC->GetCraftingWidget())
+				{
+					BenchCraftingWidget = Crafting;
+					Crafting->ShowCraftingTable(ResolveGenerator());
+				}
+			}
+		}
 	}
 
 	if (bBenchPowerTest || bBenchPowerShedTest)
@@ -612,6 +626,14 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchCraftDrag && Rows.Num() == 720)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("craft-drag-after"), true, false);
+	}
+	if (bBenchCraftSplit && Rows.Num() == 100)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("craft-split-before"), true, false);
+	}
+	if (bBenchCraftSplit && Rows.Num() == 500)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("craft-split-after"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

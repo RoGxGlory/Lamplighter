@@ -1006,6 +1006,15 @@ void UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(AActor* PlayerActor)
 	}
 }
 
+int32 UQuickSlotsInventorySystem::GetStackSplitCount(const int32 Count)
+{
+	if (Count <= 0)
+	{
+		return 0;
+	}
+	return FMath::Max(1, FMath::CeilToInt(Count / 2.0f));
+}
+
 void UQuickSlotsInventorySystem::SetQuickSlotData(int32 SlotIndex, const FQuickSlotData& InData)
 {
 	if (GPlayerQuickSlots.Num() != NUM_QUICK_SLOTS)

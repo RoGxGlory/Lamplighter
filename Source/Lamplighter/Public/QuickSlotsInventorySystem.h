@@ -79,6 +79,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	static void RefreshPlayerQuickSlotHud(AActor* PlayerActor);
 
+	/** Half of a non-empty stack, rounded up (1 → 1, 3 → 2, 7 → 4, 64 → 32; 0 → 0). */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	static int32 GetStackSplitCount(int32 Count);
+
 	/** Maximum items per slot for stackable blocks */
 	static constexpr int32 MAX_STACK_SIZE = 64;
 
