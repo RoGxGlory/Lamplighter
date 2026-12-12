@@ -17,10 +17,11 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "EngineUtils.h"
+#include "InputCoreTypes.h"
+#include "Items/ItemRegistry.h"
 #include "MobCharacter.h"
 #include "PlayerVitalSystem.h"
 #include "QuickSlotsInventorySystem.h"
-#include "Items/ItemRegistry.h"
 #include "UI/LamplighterUIStyle.h"
 #include "UI/ThreatRules.h"
 #include "WorldGenerator.h"
@@ -30,7 +31,223 @@
 namespace
 {
 	constexpr float InventoryRefreshSeconds = 0.25f;
+	constexpr float InventoryDragThreshold = 6.0f;
+
+	FLinearColor InventorySlotHoverColor()
+	{
+		return LamplighterUI::Raised() * 0.65f + LamplighterUI::Sodium() * 0.35f;
+	}
+
+	FLinearColor InventorySlotPressedColor()
+	{
+		return LamplighterUI::Raised() * 0.45f + LamplighterUI::Sodium() * 0.55f;
+	}
 }
+
+// =========================== UInventorySlotWidget =========================
+
+void UInventorySlotWidget::Setup(UInventoryWidget* InOwner, const int32 InSlotIndex)
+{
+	Owner = InOwner;
+	SlotIndex = InSlotIndex;
+	SetVisibility(ESlateVisibility::Visible);
+}
+
+TSharedRef<SWidget> UInventorySlotWidget::RebuildWidget()
+{
+	if (!WidgetTree)
+	{
+		Initialize();
+	}
+
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		using namespace LamplighterUI;
+
+		Frame = WidgetTree->ConstructWidget<UBorder>(
+			UBorder::StaticClass(), TEXT("SlotFrame"));
+		Frame->SetBrushColor(Raised());
+		Frame->SetPadding(FMargin(4.f));
+
+		UOverlay* Overlay = WidgetTree->ConstructWidget<UOverlay>();
+		Overlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Frame->SetContent(Overlay);
+
+		Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("SlotIcon"));
+		Icon->SetVisibility(ESlateVisibility::Hidden);
+		if (UOverlaySlot* IconSlot = Overlay->AddChildToOverlay(Icon))
+		{
+			IconSlot->SetHorizontalAlignment(HAlign_Fill);
+			IconSlot->SetVerticalAlignment(VAlign_Fill);
+			IconSlot->SetPadding(FMargin(3.f));
+		}
+
+		UTextBlock* Key = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SlotKey"));
+		Key->SetText(FText::AsNumber(SlotIndex + 1));
+		Key->SetFont(MonoFont(8));
+		Key->SetColorAndOpacity(FSlateColor(Ash()));
+		if (UOverlaySlot* KeySlot = Overlay->AddChildToOverlay(Key))
+		{
+			KeySlot->SetHorizontalAlignment(HAlign_Left);
+			KeySlot->SetVerticalAlignment(VAlign_Top);
+		}
+
+		CountText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SlotCount"));
+		CountText->SetFont(MonoFont(9));
+		CountText->SetColorAndOpacity(FSlateColor(Bone()));
+		if (UOverlaySlot* CountSlot = Overlay->AddChildToOverlay(CountText))
+		{
+			CountSlot->SetHorizontalAlignment(HAlign_Right);
+			CountSlot->SetVerticalAlignment(VAlign_Bottom);
+		}
+
+		WidgetTree->RootWidget = Frame;
+	}
+
+	return Super::RebuildWidget();
+}
+
+void UInventorySlotWidget::SetStack(const FQuickSlotData& SlotData, const bool bInSelected)
+{
+	bSelected = bInSelected;
+	ApplyBackground(false);
+
+	if (!Icon || !CountText)
+	{
+		return;
+	}
+
+	if (SlotData.IsEmpty())
+	{
+		Icon->SetVisibility(ESlateVisibility::Hidden);
+		CountText->SetText(FText::GetEmpty());
+		return;
+	}
+
+	UTexture2D* Texture = FItemRegistry::Get().GetIcon(SlotData.ItemID);
+	if (!Texture && SlotData.BlockID != 0)
+	{
+		Texture = AChunkActor::GetBlockIconTexture(SlotData.BlockID);
+	}
+	if (Texture)
+	{
+		Icon->SetBrushFromTexture(Texture, false);
+		Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	else
+	{
+		Icon->SetVisibility(ESlateVisibility::Hidden);
+	}
+	CountText->SetText(FText::AsNumber(SlotData.ItemCount));
+}
+
+void UInventorySlotWidget::ApplyBackground(const bool bHovered)
+{
+	if (Frame)
+	{
+		Frame->SetBrushColor(
+			bHovered
+				? InventorySlotHoverColor()
+				: (bSelected ? LamplighterUI::Sodium() : LamplighterUI::Raised()));
+	}
+}
+
+FReply UInventorySlotWidget::NativeOnMouseButtonDown(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		if (Owner.IsValid())
+		{
+			Owner->HandleSlotRightClicked(SlotIndex);
+		}
+		return FReply::Handled();
+	}
+
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+
+	bPressed = true;
+	bDragging = false;
+	PressScreenPosition = MouseEvent.GetScreenSpacePosition();
+	if (Frame)
+	{
+		Frame->SetBrushColor(InventorySlotPressedColor());
+	}
+	return FReply::Handled().CaptureMouse(TakeWidget());
+}
+
+FReply UInventorySlotWidget::NativeOnMouseMove(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		return FReply::Unhandled();
+	}
+
+	if (!bDragging
+		&& FVector2D::Distance(PressScreenPosition, MouseEvent.GetScreenSpacePosition())
+			> InventoryDragThreshold)
+	{
+		bDragging = true;
+		if (Owner.IsValid())
+		{
+			Owner->BeginSlotDrag(SlotIndex);
+		}
+	}
+
+	if (bDragging && Owner.IsValid())
+	{
+		Owner->UpdateSlotDrag(MouseEvent.GetScreenSpacePosition());
+	}
+	return FReply::Handled();
+}
+
+FReply UInventorySlotWidget::NativeOnMouseButtonUp(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bPressed)
+	{
+		return FReply::Unhandled();
+	}
+
+	bPressed = false;
+	ApplyBackground(true);
+	if (bDragging)
+	{
+		bDragging = false;
+		if (Owner.IsValid())
+		{
+			Owner->EndSlotDrag(MouseEvent.GetScreenSpacePosition());
+		}
+	}
+	else if (Owner.IsValid())
+	{
+		Owner->HandleSlotClicked(SlotIndex);
+	}
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void UInventorySlotWidget::NativeOnMouseEnter(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		ApplyBackground(true);
+	}
+}
+
+void UInventorySlotWidget::NativeOnMouseLeave(const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		ApplyBackground(false);
+	}
+}
+
+// ============================== UInventoryWidget ===========================
 
 UInventoryWidget::UInventoryWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -50,14 +267,15 @@ void UInventoryWidget::BuildLayout()
 {
 	using namespace LamplighterUI;
 
-	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
-	WidgetTree->RootWidget = Root;
+	RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(
+		UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+	WidgetTree->RootWidget = RootCanvas;
 
 	// Dimmed, not blacked out: the room must stay readable while the inventory is open.
 	UBorder* Scrim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Scrim"));
 	Scrim->SetBrushColor(FLinearColor(0.043f, 0.055f, 0.067f, 0.55f));
 	Scrim->SetPadding(FMargin(0.f));
-	if (UCanvasPanelSlot* ScrimSlot = Root->AddChildToCanvas(Scrim))
+	if (UCanvasPanelSlot* ScrimSlot = RootCanvas->AddChildToCanvas(Scrim))
 	{
 		ScrimSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 		ScrimSlot->SetOffsets(FMargin(0.f));
@@ -68,7 +286,7 @@ void UInventoryWidget::BuildLayout()
 	ThreatBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ThreatBorder"));
 	ThreatBorder->SetBrushColor(FLinearColor(0.91f, 0.64f, 0.24f, 0.f));
 	ThreatBorder->SetPadding(FMargin(6.f));
-	if (UCanvasPanelSlot* ThreatSlot = Root->AddChildToCanvas(ThreatBorder))
+	if (UCanvasPanelSlot* ThreatSlot = RootCanvas->AddChildToCanvas(ThreatBorder))
 	{
 		ThreatSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		ThreatSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -114,7 +332,7 @@ void UInventoryWidget::BuildLayout()
 		BodySlot->SetPadding(FMargin(0.f, 22.f, 0.f, 0.f));
 	}
 
-	// 3x3 live quick slots.
+	// 3x3 interactive quick slots.
 	UUniformGridPanel* Grid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("Grid"));
 	Grid->SetSlotPadding(FMargin(3.f));
 	if (UHorizontalBoxSlot* GridSlot = Cast<UHorizontalBoxSlot>(Body->AddChildToHorizontalBox(Grid)))
@@ -124,54 +342,22 @@ void UInventoryWidget::BuildLayout()
 
 	for (int32 Index = 0; Index < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++Index)
 	{
-		UBorder* SlotBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*FString::Printf(TEXT("Slot%d"), Index)));
-		SlotBorder->SetBrushColor(Raised());
-		SlotBorder->SetPadding(FMargin(4.f));
-		SlotBorders.Add(SlotBorder);
+		UInventorySlotWidget* SlotWidget = WidgetTree->ConstructWidget<UInventorySlotWidget>();
+		SlotWidget->Setup(this, Index);
+		SlotWidgets.Add(SlotWidget);
 
-		USizeBox* SlotSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("SlotSize%d"), Index)));
+		USizeBox* SlotSize = WidgetTree->ConstructWidget<USizeBox>(
+			USizeBox::StaticClass(),
+			FName(*FString::Printf(TEXT("SlotSize%d"), Index)));
 		SlotSize->SetWidthOverride(62.f);
 		SlotSize->SetHeightOverride(62.f);
-		SlotSize->SetContent(SlotBorder);
+		SlotSize->SetContent(SlotWidget);
 
 		if (UUniformGridSlot* GridSlot = Grid->AddChildToUniformGrid(SlotSize, Index / 3, Index % 3))
 		{
 			GridSlot->SetHorizontalAlignment(HAlign_Center);
 			GridSlot->SetVerticalAlignment(VAlign_Center);
 		}
-
-		UOverlay* Overlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), FName(*FString::Printf(TEXT("SlotOverlay%d"), Index)));
-		SlotBorder->SetContent(Overlay);
-
-		UImage* Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), FName(*FString::Printf(TEXT("SlotIcon%d"), Index)));
-		Icon->SetVisibility(ESlateVisibility::Hidden);
-		if (UOverlaySlot* IconSlot = Overlay->AddChildToOverlay(Icon))
-		{
-			IconSlot->SetHorizontalAlignment(HAlign_Fill);
-			IconSlot->SetVerticalAlignment(VAlign_Fill);
-			IconSlot->SetPadding(FMargin(3.f));
-		}
-		SlotIcons.Add(Icon);
-
-		UTextBlock* Key = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(*FString::Printf(TEXT("SlotKey%d"), Index)));
-		Key->SetText(FText::AsNumber(Index + 1));
-		Key->SetFont(MonoFont(8));
-		Key->SetColorAndOpacity(FSlateColor(Ash()));
-		if (UOverlaySlot* KeySlot = Overlay->AddChildToOverlay(Key))
-		{
-			KeySlot->SetHorizontalAlignment(HAlign_Left);
-			KeySlot->SetVerticalAlignment(VAlign_Top);
-		}
-
-		UTextBlock* Count = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(*FString::Printf(TEXT("SlotCount%d"), Index)));
-		Count->SetFont(MonoFont(9));
-		Count->SetColorAndOpacity(FSlateColor(Bone()));
-		if (UOverlaySlot* CountSlot = Overlay->AddChildToOverlay(Count))
-		{
-			CountSlot->SetHorizontalAlignment(HAlign_Right);
-			CountSlot->SetVerticalAlignment(VAlign_Bottom);
-		}
-		SlotCounts.Add(Count);
 	}
 
 	// Vitals / progression summary.
@@ -220,7 +406,7 @@ void UInventoryWidget::BuildLayout()
 	PanelBox->AddChildToVerticalBox(SelectedName);
 
 	UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Hint"));
-	Hint->SetText(LOCTEXT("InventoryHint", "Tab pour fermer  ·  le monde continue"));
+	Hint->SetText(LOCTEXT("InventoryHint", "Glisser pour échanger  ·  clic droit : moitié  ·  Tab pour fermer"));
 	Hint->SetFont(MonoFont(9));
 	Hint->SetColorAndOpacity(FSlateColor(Ash()));
 	if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(PanelBox->AddChildToVerticalBox(Hint)))
@@ -228,7 +414,51 @@ void UInventoryWidget::BuildLayout()
 		HintSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
 	}
 
+	BuildDragGhost();
 	RefreshFromInventory();
+}
+
+void UInventoryWidget::BuildDragGhost()
+{
+	using namespace LamplighterUI;
+
+	DragGhost = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DragGhost"));
+	DragGhost->SetBrushColor(Surface());
+	DragGhost->SetPadding(FMargin(4.f));
+	DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+
+	UOverlay* GhostOverlay = WidgetTree->ConstructWidget<UOverlay>();
+	GhostOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+	DragGhost->SetContent(GhostOverlay);
+
+	USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
+	IconSize->SetWidthOverride(40.f);
+	IconSize->SetHeightOverride(40.f);
+	DragGhostIcon = WidgetTree->ConstructWidget<UImage>();
+	IconSize->SetContent(DragGhostIcon);
+	if (UOverlaySlot* IconSlot = GhostOverlay->AddChildToOverlay(IconSize))
+	{
+		IconSlot->SetHorizontalAlignment(HAlign_Center);
+		IconSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	DragGhostCount = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("DragGhostCount"));
+	DragGhostCount->SetFont(MonoFont(10));
+	DragGhostCount->SetColorAndOpacity(FSlateColor(Sodium()));
+	DragGhostCount->SetShadowOffset(FVector2D(1.f, 1.f));
+	DragGhostCount->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+	if (UOverlaySlot* CountSlot = GhostOverlay->AddChildToOverlay(DragGhostCount))
+	{
+		CountSlot->SetHorizontalAlignment(HAlign_Right);
+		CountSlot->SetVerticalAlignment(VAlign_Bottom);
+	}
+
+	if (UCanvasPanelSlot* GhostSlot = RootCanvas->AddChildToCanvas(DragGhost))
+	{
+		GhostSlot->SetSize(FVector2D(62.f, 62.f));
+		GhostSlot->SetAutoSize(false);
+		GhostSlot->SetZOrder(100);
+	}
 }
 
 AWorldGenerator* UInventoryWidget::ResolveWorldGenerator()
@@ -248,6 +478,176 @@ AWorldGenerator* UInventoryWidget::ResolveWorldGenerator()
 	return nullptr;
 }
 
+UInventorySlotWidget* UInventoryWidget::FindSlotUnder(const FVector2D& ScreenPosition) const
+{
+	for (UInventorySlotWidget* SlotWidget : SlotWidgets)
+	{
+		if (SlotWidget && SlotWidget->GetCachedGeometry().IsUnderLocation(ScreenPosition))
+		{
+			return SlotWidget;
+		}
+	}
+	return nullptr;
+}
+
+void UInventoryWidget::HandleSlotClicked(const int32 SlotIndex)
+{
+	// The HUD owns selection; a plain click is a no-op until the restyle adds a select action.
+}
+
+void UInventoryWidget::HandleSlotRightClicked(const int32 SlotIndex)
+{
+	AActor* Pawn = GetOwningPlayerPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+
+	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
+	if (Source.IsEmpty())
+	{
+		return;
+	}
+
+	int32 TargetSlot = INDEX_NONE;
+	for (int32 Index = 0; Index < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++Index)
+	{
+		if (Index != SlotIndex && UQuickSlotsInventorySystem::GetQuickSlotData(Index).IsEmpty())
+		{
+			TargetSlot = Index;
+			break;
+		}
+	}
+	if (TargetSlot == INDEX_NONE)
+	{
+		return;
+	}
+
+	const int32 Split = UQuickSlotsInventorySystem::GetStackSplitCount(Source.ItemCount);
+	const int32 Removed = UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(
+		Pawn, SlotIndex, Source.ItemID, Split);
+	if (Removed <= 0)
+	{
+		return;
+	}
+
+	FQuickSlotData Target;
+	Target.ItemID = Source.ItemID;
+	Target.BlockID = static_cast<uint8>(
+		FMath::Clamp(FItemRegistry::Get().GetBlockID(Source.ItemID), 0, 255));
+	Target.ItemCount = Removed;
+	Target.MaxStackSize = 64;
+	UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, Target);
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(Pawn);
+	RefreshFromInventory();
+}
+
+void UInventoryWidget::BeginSlotDrag(const int32 SlotIndex)
+{
+	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
+	if (Source.IsEmpty())
+	{
+		return;
+	}
+
+	DragSourceSlot = SlotIndex;
+	if (DragGhost)
+	{
+		if (DragGhostIcon)
+		{
+			DragGhostIcon->SetBrushFromTexture(
+				FItemRegistry::Get().GetIcon(Source.ItemID), false);
+		}
+		if (DragGhostCount)
+		{
+			DragGhostCount->SetText(FText::FromString(
+				FString::Printf(TEXT("×%d"), Source.ItemCount)));
+		}
+		DragGhost->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
+
+void UInventoryWidget::UpdateSlotDrag(const FVector2D& ScreenPosition)
+{
+	if (DragSourceSlot == INDEX_NONE || !DragGhost || !RootCanvas)
+	{
+		return;
+	}
+	const FGeometry& RootGeometry = RootCanvas->GetCachedGeometry();
+	if (RootGeometry.GetAbsoluteSize().X <= 0.f)
+	{
+		return;
+	}
+	const FVector2D Local = RootGeometry.AbsoluteToLocal(ScreenPosition);
+	if (UCanvasPanelSlot* GhostSlot = Cast<UCanvasPanelSlot>(DragGhost->Slot))
+	{
+		GhostSlot->SetPosition(Local - FVector2D(31.f, 31.f));
+	}
+}
+
+void UInventoryWidget::EndSlotDrag(const FVector2D& ScreenPosition)
+{
+	if (DragSourceSlot == INDEX_NONE)
+	{
+		return;
+	}
+
+	const int32 SourceIndex = DragSourceSlot;
+	DragSourceSlot = INDEX_NONE;
+	if (DragGhost)
+	{
+		DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UInventorySlotWidget* Target = FindSlotUnder(ScreenPosition);
+	if (!Target || Target->GetSlotIndex() == SourceIndex)
+	{
+		RefreshFromInventory();
+		return;
+	}
+	const int32 TargetIndex = Target->GetSlotIndex();
+
+	FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SourceIndex);
+	FQuickSlotData Dest = UQuickSlotsInventorySystem::GetQuickSlotData(TargetIndex);
+	if (Source.IsEmpty())
+	{
+		RefreshFromInventory();
+		return;
+	}
+
+	if (Dest.IsEmpty())
+	{
+		UQuickSlotsInventorySystem::SetQuickSlotData(TargetIndex, Source);
+		FQuickSlotData Empty;
+		Empty.MaxStackSize = 64;
+		UQuickSlotsInventorySystem::SetQuickSlotData(SourceIndex, Empty);
+	}
+	else if (Dest.ItemID == Source.ItemID)
+	{
+		const int32 Move = FMath::Min(Source.ItemCount, 64 - Dest.ItemCount);
+		if (Move > 0)
+		{
+			Dest.ItemCount += Move;
+			Source.ItemCount -= Move;
+			if (Source.ItemCount <= 0)
+			{
+				Source = FQuickSlotData();
+				Source.MaxStackSize = 64;
+			}
+			UQuickSlotsInventorySystem::SetQuickSlotData(TargetIndex, Dest);
+			UQuickSlotsInventorySystem::SetQuickSlotData(SourceIndex, Source);
+		}
+	}
+	else
+	{
+		UQuickSlotsInventorySystem::SetQuickSlotData(TargetIndex, Source);
+		UQuickSlotsInventorySystem::SetQuickSlotData(SourceIndex, Dest);
+	}
+
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(GetOwningPlayerPawn());
+	RefreshFromInventory();
+}
+
 void UInventoryWidget::RefreshFromInventory()
 {
 	const TArray<FQuickSlotData> Slots = UQuickSlotsInventorySystem::GetAllQuickSlots();
@@ -257,44 +657,10 @@ void UInventoryWidget::RefreshFromInventory()
 		? UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(QuickSlotsWidget)
 		: 0;
 
-	for (int32 Index = 0; Index < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++Index)
+	for (int32 Index = 0; Index < SlotWidgets.Num(); ++Index)
 	{
-		if (!SlotBorders.IsValidIndex(Index)
-			|| !SlotIcons.IsValidIndex(Index)
-			|| !SlotCounts.IsValidIndex(Index))
-		{
-			break;
-		}
-
 		const FQuickSlotData Data = Slots.IsValidIndex(Index) ? Slots[Index] : FQuickSlotData();
-		const bool bEmpty = Data.IsEmpty();
-		const bool bSelected = Index == SelectedIndex;
-
-		SlotBorders[Index]->SetBrushColor(bSelected ? LamplighterUI::Sodium() : LamplighterUI::Raised());
-
-		if (bEmpty)
-		{
-			SlotIcons[Index]->SetVisibility(ESlateVisibility::Hidden);
-			SlotCounts[Index]->SetText(FText::GetEmpty());
-		}
-		else
-		{
-			UTexture2D* Icon = FItemRegistry::Get().GetIcon(Data.ItemID);
-			if (!Icon && Data.BlockID != 0)
-			{
-				Icon = AChunkActor::GetBlockIconTexture(Data.BlockID);
-			}
-			if (Icon)
-			{
-				SlotIcons[Index]->SetBrushFromTexture(Icon, false);
-				SlotIcons[Index]->SetVisibility(ESlateVisibility::HitTestInvisible);
-			}
-			else
-			{
-				SlotIcons[Index]->SetVisibility(ESlateVisibility::Hidden);
-			}
-			SlotCounts[Index]->SetText(FText::AsNumber(Data.ItemCount));
-		}
+		SlotWidgets[Index]->SetStack(Data, Index == SelectedIndex);
 	}
 
 	if (SelectedName)

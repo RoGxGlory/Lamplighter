@@ -239,7 +239,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S09 | SAVE-01a | Save v2: world/player/POI/records | L | 7.5 | ENT-03, POI-02 | Versioned header; player transform/vitals, records and POI state round-trip. |
 | S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
 | S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
-| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen done; stack counts native overlay done 2026-12-12; full HUD restyle remains. |
+| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen done; stack counts (UI-01b) and inventory drag/split (UI-01c) done 2026-12-13; full HUD restyle remains. |
 | S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Automated 15-min soak done 2026-12-12 (p95 9.99/p99 11.02, save/continue OK); manual explore/encounter/loot route remains. |
 
 **M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
@@ -398,6 +398,7 @@ M0 and the current sprint, so the board does not re-open them:
 - COMBAT-03 — typed damage context, armor table, non-lethal poison, typed call sites (2026-12-12).
 - UI-01a — native combat feedback widget: damage vignette, low-health pulse, death screen (2026-12-12).
 - UI-01b — native quick-slot stack counts: `UQuickSlotCountOverlay` samples `ImageItem1..9` geometry and draws ×N for stacks 2+, DPI-aware and hit-test invisible; screenshot `hud-item-1001-counts.png`; 101/101 (2026-12-12).
+- UI-01c — inventory-screen drag/swap: `UInventorySlotWidget`, drag to empty/merge/swap with a floating ghost, right-click half-stack split; real Win32 screenshots `inventory-drag-before/after.png`; 101/101 (2026-12-13).
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).

@@ -149,6 +149,9 @@ private:
 	/** Open the crafting panel with 7 planks and capture before/after a real right-click split. */
 	bool bBenchCraftSplit = false;
 
+	/** Open the full inventory with two stacks for drag/right-click validation. */
+	bool bBenchInventoryDrag = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 
