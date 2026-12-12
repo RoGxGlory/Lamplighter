@@ -229,6 +229,14 @@ AMobCharacter* UEntityRecordSubsystem::ActivateRecord(
 	Mob->SetHealthValue(SavedRecord.Health);
 	Mob->bIsAlive = SavedRecord.bAlive && Mob->CurrentHealth > 0.0f;
 	Mob->SetActorLocationAndRotation(SavedRecord.Location, FRotator(0.0f, SavedRecord.Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+
+	// The saved transform may now be inside geometry (an edited block, a regenerated cave).
+	// Snap the capsule onto the floor below it; keep the saved location when no floor exists.
+	if (Spawner)
+	{
+		Spawner->PlaceMobOnFloor(Mob, SavedRecord.Location);
+	}
+
 	UpdateRecordFromActor(Mob);
 	return Mob;
 }
@@ -236,6 +244,13 @@ AMobCharacter* UEntityRecordSubsystem::ActivateRecord(
 void UEntityRecordSubsystem::UpdateActivation(AWorldGenerator* WorldGenerator)
 {
 	if (!WorldGenerator)
+	{
+		return;
+	}
+
+	// Persistent mobs must not spawn while the voxel ring is still publishing collision:
+	// they would fall through the missing floor or be embedded when the mesh arrives.
+	if (!WorldGenerator->IsPlayerReleased())
 	{
 		return;
 	}

@@ -125,6 +125,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "MobSpawner", meta=(DeprecatedFunction, DeprecationMessage="Use SpawnMob(TSubclassOf<AMobCharacter>)"))
 	AMobCharacter* SpawnMobByType(EMobType MobType, const FVector& Location);
 
+	/**
+	 * Snap a freshly spawned or restored mob onto the floor below the requested point and
+	 * step it up until its capsule no longer overlaps geometry. Returns false if no safe
+	 * spot exists. Also used when an entity record is reactivated from save data.
+	 */
+	bool PlaceMobOnFloor(AMobCharacter* Mob, const FVector& RequestedLocation) const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -146,12 +153,6 @@ private:
 
 	/** Give every non-custom mob a controller; restored/placed mobs may lack one. */
 	void EnsureMobControllers();
-
-	/**
-	 * Snap a freshly spawned mob onto the floor below the requested point and step it up
-	 * until its capsule no longer overlaps geometry. Returns false if no safe spot exists.
-	 */
-	bool PlaceMobOnFloor(AMobCharacter* Mob, const FVector& RequestedLocation) const;
 
 	/** Despawn mobs too far from the player. */
 	void ProcessDespawn(const FVector& PlayerLocation);

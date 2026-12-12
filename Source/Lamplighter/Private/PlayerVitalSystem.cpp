@@ -280,6 +280,21 @@ float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
 		return 0.0f;
 	}
 
+	// The loading screen freezes the pawn while the voxel ring streams in. Incoming damage
+	// (persistent mobs, poison, contact) must not kill it behind the screen; damage resumes
+	// when the generator releases the player.
+	if (const UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+		{
+			if (!It->IsPlayerReleased())
+			{
+				return 0.0f;
+			}
+			break;
+		}
+	}
+
 	const bool bUseArmor = !InContext.bIgnoreArmor && LamplighterCombat::UsesArmor(InContext.Type);
 	const bool bCanKill = InContext.bCanKill && LamplighterCombat::CanKill(InContext.Type);
 	float DamageAmount = InContext.Amount;
