@@ -335,6 +335,38 @@ void USettingsWidget::BuildGraphicsPage(UVerticalBox* Container)
 	UGameSettingsSubsystem* S = GetSettings();
 	if (!S) { return; }
 
+	// --- render preset + internal resolution (TSR upscales back to the output resolution) ---
+	const TArray<FString> PresetOptions = {
+		LOCTEXT("PresetQuality", "Qualité — natif (100 %)").ToString(),
+		LOCTEXT("PresetPerformance", "Performance — TSR (67 %)").ToString(),
+		LOCTEXT("PresetCustom", "Personnalisé").ToString()
+	};
+	GraphicsPresetCombo = MakeDropdown(
+		Container,
+		LOCTEXT("GraphicsPreset", "PROFIL GRAPHIQUE"),
+		PresetOptions,
+		static_cast<int32>(S->GetGraphicsPreset()));
+	GraphicsPresetCombo->OnSelectionChanged.AddDynamic(this, &USettingsWidget::OnGraphicsPresetChanged);
+
+	ResolutionScaleSlider = MakeSlider(
+		Container,
+		LOCTEXT("ResolutionScale", "RÉSOLUTION INTERNE (%)"),
+		50.f,
+		100.f,
+		static_cast<float>(S->GetResolutionScale()));
+	ResolutionScaleSlider->SetStepSize(1.0f);
+	ResolutionScaleSlider->OnValueChanged.AddDynamic(this, &USettingsWidget::OnResolutionScaleChanged);
+
+	UTextBlock* UpscalerNote = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	UpscalerNote->SetText(LOCTEXT("UpscalerNote", "TSR actif : l'image est reconstruite en résolution native. DLSS sera proposé si le plugin NVIDIA est installé."));
+	UpscalerNote->SetFont(UIFont(12));
+	UpscalerNote->SetColorAndOpacity(FSlateColor(Ash()));
+	UpscalerNote->SetAutoWrapText(true);
+	if (UVerticalBoxSlot* NoteSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(UpscalerNote)))
+	{
+		NoteSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	}
+
 	USlider* RD = MakeSlider(Container, LOCTEXT("RenderDistance", "DISTANCE DE RENDU"), 2.f, 64.f, (float)S->GetRenderDistance());
 	RD->OnValueChanged.AddDynamic(this, &USettingsWidget::OnRenderDistanceChanged);
 
@@ -462,6 +494,58 @@ void USettingsWidget::OnLeafParticlesChanged(bool V)
 void USettingsWidget::OnMotionBlurChanged(bool V)
 {
 	if (UGameSettingsSubsystem* S = GetSettings()) { S->SetMotionBlur(V); }
+}
+
+void USettingsWidget::OnGraphicsPresetChanged(FString Item, ESelectInfo::Type Type)
+{
+	if (bUpdatingGraphicsControls)
+	{
+		return;
+	}
+
+	UGameSettingsSubsystem* S = GetSettings();
+	if (!S || !GraphicsPresetCombo)
+	{
+		return;
+	}
+
+	const int32 Index = GraphicsPresetCombo->GetSelectedIndex();
+	if (Index < 0)
+	{
+		return;
+	}
+
+	S->SetGraphicsPreset(static_cast<ELamplighterGraphicsPreset>(FMath::Clamp(Index, 0, 2)));
+
+	bUpdatingGraphicsControls = true;
+	if (ResolutionScaleSlider)
+	{
+		ResolutionScaleSlider->SetValue(static_cast<float>(S->GetResolutionScale()));
+	}
+	bUpdatingGraphicsControls = false;
+}
+
+void USettingsWidget::OnResolutionScaleChanged(float V)
+{
+	if (bUpdatingGraphicsControls)
+	{
+		return;
+	}
+
+	UGameSettingsSubsystem* S = GetSettings();
+	if (!S)
+	{
+		return;
+	}
+
+	S->SetResolutionScale(FMath::RoundToInt(V));
+
+	bUpdatingGraphicsControls = true;
+	if (GraphicsPresetCombo)
+	{
+		GraphicsPresetCombo->SetSelectedIndex(static_cast<int32>(S->GetGraphicsPreset()));
+	}
+	bUpdatingGraphicsControls = false;
 }
 
 void USettingsWidget::OnSubtitlesChanged(bool V)

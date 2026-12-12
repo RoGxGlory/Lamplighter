@@ -990,6 +990,21 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Evidence**: `production/evidence/height-bounded-chunks-2026-12-12.md`.
 - **Next**: worker generation separately; dedicated voxel collision before any async cook.
 
+### 32. Render presets and TSR (`UGameSettingsSubsystem`, `USettingsWidget`)
+
+- **Presets**: Quality (native 100 %, default), Performance (TSR at 67 % internal resolution),
+  Custom (50–100 % slider). Stored as `GraphicsPreset` + `ResolutionScale` in
+  `[Lamplighter.GameSettings]`, applied at GameInstance init and on every change.
+- **Renderer mapping**: `r.AntiAliasingMethod=4` (TSR) and `r.ScreenPercentage=<scale>` with
+  `ECVF_SetByGameSetting`; no material, light or post-process change.
+- **UI**: Graphics tab dropdown "Profil graphique", slider "Résolution interne (%)", and an
+  upscaler note. Selecting a preset updates the slider; moving the slider selects Custom.
+- **Measured**: deterministic standalone 1600×900 — Quality p50 8.53 ms / GPU 7.82; Performance
+  p50 **6.50 ms** / GPU 5.94 (−24 %, ~154 FPS). Suite 85/85.
+- **DLSS**: reserved in data but not shipped; this engine install has no DLSS plugin. TSR is the
+  portable fallback. See `Docs/architecture/adr-0034-render-presets-tsr.md`.
+- **Evidence**: `production/evidence/render-presets-2026-12-12.md`.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

@@ -2,12 +2,31 @@
 
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGameSettings, Log, All);
 
 namespace
 {
 	static const TCHAR* Section = TEXT("Lamplighter.GameSettings");
 	static const TCHAR* IniFile = *GGameUserSettingsIni;
+
+	/** Internal render percentage used by the Performance preset (TSR reconstructs to native). */
+	constexpr int32 PerformanceResolutionScale = 67;
+
+	/** Minimum internal percentage offered by the custom slider. */
+	constexpr int32 MinResolutionScale = 50;
+
+	void SetIntCVar(const TCHAR* Name, const int32 Value)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			// GameSetting priority: a player's console value still wins, but the menu applies
+			// over scalability defaults and over the previous preset.
+			CVar->Set(Value, ECVF_SetByGameSetting);
+		}
+	}
 }
 
 UGameSettingsSubsystem* UGameSettingsSubsystem::Get(const UObject* WorldContextObject)
@@ -46,6 +65,10 @@ void UGameSettingsSubsystem::Load()
 	if (GConfig->GetInt(Section, TEXT("FOV"), IntVal, IniFile)) { Settings.FOV = IntVal; }
 	if (GConfig->GetBool(Section, TEXT("MotionBlur"), BoolVal, IniFile)) { Settings.bMotionBlur = BoolVal; }
 
+	if (GConfig->GetInt(Section, TEXT("GraphicsPreset"), IntVal, IniFile)) { Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(FMath::Clamp(IntVal, 0, 2)); }
+	if (GConfig->GetInt(Section, TEXT("ResolutionScale"), IntVal, IniFile)) { Settings.ResolutionScale = IntVal; }
+	if (GConfig->GetInt(Section, TEXT("Upscaler"), IntVal, IniFile)) { Settings.Upscaler = IntVal; }
+
 	if (GConfig->GetFloat(Section, TEXT("MouseSensitivity"), FloatVal, IniFile)) { Settings.MouseSensitivity = FloatVal; }
 	if (GConfig->GetBool(Section, TEXT("Subtitles"), BoolVal, IniFile)) { Settings.bSubtitles = BoolVal; }
 	if (GConfig->GetFloat(Section, TEXT("SubtitleSize"), FloatVal, IniFile)) { Settings.SubtitleSize = FloatVal; }
@@ -59,6 +82,7 @@ void UGameSettingsSubsystem::Load()
 	if (GConfig->GetFloat(Section, TEXT("UITextScale"), FloatVal, IniFile)) { Settings.UITextScale = FloatVal; }
 
 	ApplyClamps();
+	ApplyGraphicsSettings();
 }
 
 void UGameSettingsSubsystem::Save()
@@ -71,6 +95,10 @@ void UGameSettingsSubsystem::Save()
 	GConfig->SetBool(Section, TEXT("LeafParticles"), Settings.bLeafParticles, IniFile);
 	GConfig->SetInt(Section, TEXT("FOV"), Settings.FOV, IniFile);
 	GConfig->SetBool(Section, TEXT("MotionBlur"), Settings.bMotionBlur, IniFile);
+
+	GConfig->SetInt(Section, TEXT("GraphicsPreset"), static_cast<int32>(Settings.GraphicsPreset), IniFile);
+	GConfig->SetInt(Section, TEXT("ResolutionScale"), Settings.ResolutionScale, IniFile);
+	GConfig->SetInt(Section, TEXT("Upscaler"), Settings.Upscaler, IniFile);
 
 	GConfig->SetFloat(Section, TEXT("MouseSensitivity"), Settings.MouseSensitivity, IniFile);
 	GConfig->SetBool(Section, TEXT("Subtitles"), Settings.bSubtitles, IniFile);
@@ -99,6 +127,24 @@ void UGameSettingsSubsystem::ApplyClamps()
 	Settings.CameraShake = FMath::Clamp(Settings.CameraShake, 0.0f, 1.0f);
 	Settings.ColourblindMode = FMath::Clamp(Settings.ColourblindMode, 0, 3);
 	Settings.UITextScale = FMath::Clamp(Settings.UITextScale, 0.85f, 1.30f);
+
+	Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(
+		FMath::Clamp(static_cast<int32>(Settings.GraphicsPreset), 0, 2));
+	Settings.ResolutionScale = FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100);
+	Settings.Upscaler = 0; // DLSS is not shipped with this engine install; TSR is the only upscaler.
+
+	if (Settings.GraphicsPreset == ELamplighterGraphicsPreset::Quality)
+	{
+		Settings.ResolutionScale = 100;
+	}
+	else if (Settings.GraphicsPreset == ELamplighterGraphicsPreset::Performance)
+	{
+		Settings.ResolutionScale = PerformanceResolutionScale;
+	}
+	else
+	{
+		Settings.GraphicsPreset = PresetForResolutionScale(Settings.ResolutionScale);
+	}
 }
 
 // --- Typed setters (clamp + save + notify) ---
@@ -137,6 +183,72 @@ void UGameSettingsSubsystem::SetMotionBlur(bool Value)
 {
 	Settings.bMotionBlur = Value;
 	Save();
+}
+
+int32 UGameSettingsSubsystem::ResolutionScaleForPreset(const ELamplighterGraphicsPreset Preset)
+{
+	switch (Preset)
+	{
+	case ELamplighterGraphicsPreset::Performance:
+		return PerformanceResolutionScale;
+	case ELamplighterGraphicsPreset::Quality:
+	default:
+		return 100;
+	}
+}
+
+ELamplighterGraphicsPreset UGameSettingsSubsystem::PresetForResolutionScale(const int32 Scale)
+{
+	if (Scale >= 100)
+	{
+		return ELamplighterGraphicsPreset::Quality;
+	}
+	if (Scale == PerformanceResolutionScale)
+	{
+		return ELamplighterGraphicsPreset::Performance;
+	}
+	return ELamplighterGraphicsPreset::Custom;
+}
+
+void UGameSettingsSubsystem::SetGraphicsPreset(const ELamplighterGraphicsPreset Value)
+{
+	Settings.GraphicsPreset = Value;
+	if (Value != ELamplighterGraphicsPreset::Custom)
+	{
+		Settings.ResolutionScale = ResolutionScaleForPreset(Value);
+	}
+	Save();
+	ApplyGraphicsSettings();
+}
+
+void UGameSettingsSubsystem::SetResolutionScale(const int32 Value)
+{
+	Settings.ResolutionScale = FMath::Clamp(Value, MinResolutionScale, 100);
+	Settings.GraphicsPreset = PresetForResolutionScale(Settings.ResolutionScale);
+	Save();
+	ApplyGraphicsSettings();
+}
+
+void UGameSettingsSubsystem::SetUpscaler(const int32 Value)
+{
+	if (Value != 0)
+	{
+		// DLSS requires the NVIDIA plugin, which is not installed. Refuse the value instead of
+		// leaving the renderer without a valid temporal upscaler.
+		UE_LOG(LogGameSettings, Warning,
+			TEXT("Upscaler %d is not available in this build; keeping TSR (0)."), Value);
+	}
+	Settings.Upscaler = 0;
+	Save();
+	ApplyGraphicsSettings();
+}
+
+void UGameSettingsSubsystem::ApplyGraphicsSettings()
+{
+	// TSR is the only upscaler shipped with the engine install. The internal percentage drives
+	// its input resolution; at 100 % it reconstructs at native resolution.
+	SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
+	SetIntCVar(TEXT("r.ScreenPercentage"), FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100));
 }
 
 void UGameSettingsSubsystem::SetMouseSensitivity(float Value)

@@ -133,6 +133,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | PERF-03 | Height-bounded chunk generation, meshing and light scans | PERF | S | **Done** | — | 84/84; focused PIE soak 2026-12-12; 0 empty/errors |
 | PERF-04 | Standalone runtime benchmark (GT/RT/GPU/draws) | PERF | S | **Done** | — | `-VoxelBench*` standalone; 8.19 ms baseline, 500 draws; evidence `standalone-runtime-benchmark-2026-12-12.md` |
 | PERF-05 | Static mobility for chunk meshes | PERF | S | **Rejected** | PERF-04 | RT 11.3 ms vs 7.6 ms in a paired run; do not re-apply without deterministic A/B |
+| PERF-06 | Quality/Performance presets with TSR upscaling | PERF | M | **Done** | — | ADR-0034; Quality 8.53 ms → Performance 6.50 ms (−24 %); 85/85; UI screenshots |
 | QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
 | QA-04 | Automated PIE scenario runner | QA | L | **Later** | — | EngineWire scripts |
 | TECH-01 | Replace `LogTemp` in touched production files | ARCH | M | **Later** | — | Audit item 44 |

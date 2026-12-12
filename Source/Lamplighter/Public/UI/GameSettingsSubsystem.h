@@ -10,6 +10,19 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameSettingsSubsystem.generated.h"
 
+/**
+ * Player-facing graphics preset. Quality keeps the authored native-resolution look; Performance
+ * reconstructs from a lower internal resolution with TSR. Custom is selected automatically when
+ * the player moves the internal-resolution slider off a preset value.
+ */
+UENUM(BlueprintType)
+enum class ELamplighterGraphicsPreset : uint8
+{
+	Quality UMETA(DisplayName = "Quality (native)"),
+	Performance UMETA(DisplayName = "Performance (TSR)"),
+	Custom UMETA(DisplayName = "Custom")
+};
+
 /** All game settings persisted in [Lamplighter.GameSettings]. */
 USTRUCT(BlueprintType)
 struct FGameSettings
@@ -34,6 +47,18 @@ struct FGameSettings
 
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	bool bMotionBlur = false;
+
+	/** Quality = native 100 %, Performance = TSR 67 %, Custom = player-selected scale. */
+	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
+	ELamplighterGraphicsPreset GraphicsPreset = ELamplighterGraphicsPreset::Quality;
+
+	/** Internal render percentage before temporal upscaling (50..100). */
+	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
+	int32 ResolutionScale = 100;
+
+	/** 0 = TSR (built in). DLSS is reserved for when the NVIDIA plugin is installed. */
+	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
+	int32 Upscaler = 0;
 
 	// --- Gameplay ---
 	UPROPERTY(BlueprintReadWrite, Category = "Gameplay")
@@ -123,6 +148,29 @@ public:
 	bool GetMotionBlur() const { return Settings.bMotionBlur; }
 	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
 	void SetMotionBlur(bool Value);
+
+	UFUNCTION(BlueprintPure, Category = "Settings|Graphics")
+	ELamplighterGraphicsPreset GetGraphicsPreset() const { return Settings.GraphicsPreset; }
+	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
+	void SetGraphicsPreset(ELamplighterGraphicsPreset Value);
+
+	UFUNCTION(BlueprintPure, Category = "Settings|Graphics")
+	int32 GetResolutionScale() const { return Settings.ResolutionScale; }
+	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
+	void SetResolutionScale(int32 Value);
+
+	UFUNCTION(BlueprintPure, Category = "Settings|Graphics")
+	int32 GetUpscaler() const { return Settings.Upscaler; }
+	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
+	void SetUpscaler(int32 Value);
+
+	/** Push the graphics fields to the renderer (TSR + r.ScreenPercentage). */
+	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
+	void ApplyGraphicsSettings();
+
+	/** Pure mapping used by the settings UI and by automation tests. */
+	static int32 ResolutionScaleForPreset(ELamplighterGraphicsPreset Preset);
+	static ELamplighterGraphicsPreset PresetForResolutionScale(int32 Scale);
 
 	UFUNCTION(BlueprintPure, Category = "Settings|Gameplay")
 	float GetMouseSensitivity() const { return Settings.MouseSensitivity; }

@@ -11,6 +11,8 @@
 
 class UBorder;
 class UButton;
+class UComboBoxString;
+class USlider;
 
 UCLASS()
 class LAMPLIGHTER_API USettingsWidget : public UUserWidget
@@ -64,6 +66,10 @@ private:
 
 	// --- dropdown handlers ---
 	UFUNCTION() void OnColourblindChanged(FString Item, ESelectInfo::Type Type);
+	UFUNCTION() void OnGraphicsPresetChanged(FString Item, ESelectInfo::Type Type);
+
+	// --- graphics preset handlers ---
+	UFUNCTION() void OnResolutionScaleChanged(float V);
 
 	UButton* MakeTabButton(const FText& Label, int32 PageIndex);
 
@@ -79,5 +85,10 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UButton>> TabButtons;
 	UPROPERTY() TArray<TObjectPtr<UVerticalBox>> Pages;
 	UPROPERTY() TObjectPtr<UBorder> Panel;
+	UPROPERTY() TObjectPtr<UComboBoxString> GraphicsPresetCombo;
+	UPROPERTY() TObjectPtr<USlider> ResolutionScaleSlider;
 	UPROPERTY() int32 CurrentPage = 0;
+
+	/** Guards programmatic combo/slider writes from re-entering the change handlers. */
+	bool bUpdatingGraphicsControls = false;
 };

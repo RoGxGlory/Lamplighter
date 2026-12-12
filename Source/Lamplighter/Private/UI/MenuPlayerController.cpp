@@ -94,6 +94,11 @@ void AMenuPlayerController::HandleQuitRequested()
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
+void AMenuPlayerController::OpenSettings()
+{
+	HandleSettingsRequested();
+}
+
 void AMenuPlayerController::HandleSettingsRequested()
 {
 	if (!SettingsWidget)

@@ -22,6 +22,10 @@ class LAMPLIGHTER_API AMenuPlayerController : public APlayerController
 public:
 	AMenuPlayerController();
 
+	/** Open the settings screen. Blueprint/console entry point used by QA and the menu. */
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void OpenSettings();
+
 protected:
 	virtual void BeginPlay() override;
 
