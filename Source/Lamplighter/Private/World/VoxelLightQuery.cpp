@@ -8,22 +8,7 @@ namespace VoxelLightQuery
 {
 	bool IsExposedToSky(const AWorldGenerator* WorldGenerator, const FIntVector& Voxel)
 	{
-		if (!WorldGenerator)
-		{
-			return true;
-		}
-
-		for (int32 Z = Voxel.Z + 1; Z < WorldGenerator->ChunkHeight; ++Z)
-		{
-			uint8 BlockID = 0;
-			if (WorldGenerator->GetVoxelAt(Voxel.X, Voxel.Y, Z, BlockID)
-				&& BlockID != 0
-				&& !FBlockHelpers::IsNonSolidBlock(BlockID))
-			{
-				return false;
-			}
-		}
-		return true;
+		return WorldGenerator ? WorldGenerator->IsVoxelSkyExposed(Voxel) : true;
 	}
 
 	bool HasNearbyTorch(
@@ -31,34 +16,7 @@ namespace VoxelLightQuery
 		const FIntVector& Voxel,
 		const int32 RadiusBlocks)
 	{
-		if (!WorldGenerator || RadiusBlocks <= 0)
-		{
-			return false;
-		}
-
-		const int32 Radius = RadiusBlocks;
-		const int32 RadiusSquared = Radius * Radius;
-		for (int32 Dx = -Radius; Dx <= Radius; ++Dx)
-		{
-			for (int32 Dy = -Radius; Dy <= Radius; ++Dy)
-			{
-				for (int32 Dz = -Radius; Dz <= Radius; ++Dz)
-				{
-					if (Dx * Dx + Dy * Dy + Dz * Dz > RadiusSquared)
-					{
-						continue;
-					}
-
-					uint8 BlockID = 0;
-					if (WorldGenerator->GetVoxelAt(Voxel.X + Dx, Voxel.Y + Dy, Voxel.Z + Dz, BlockID)
-						&& BlockID == static_cast<uint8>(EBlockType::Torch))
-					{
-						return true;
-					}
-				}
-			}
-		}
-		return false;
+		return WorldGenerator ? WorldGenerator->HasNearbyTorch(Voxel, RadiusBlocks) : false;
 	}
 
 	int32 CalculateLightLevel(

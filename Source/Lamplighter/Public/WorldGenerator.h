@@ -631,6 +631,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	int32 GetHeightAtVoxel(int32 WorldBlockX, int32 WorldBlockY) const;
 
+	/** True when a torch is within RadiusBlocks of the voxel (cached source list). */
+	bool HasNearbyTorch(const FIntVector& Voxel, int32 RadiusBlocks) const;
+
+	/** Exact sky check: false when a solid block is above the voxel in its column. */
+	bool IsVoxelSkyExposed(const FIntVector& Voxel) const;
+
 	/**
 	 * True once the spawn area is generated and meshed and the player has been placed on solid
 	 * ground. The loading screen stays visible until this flips true.

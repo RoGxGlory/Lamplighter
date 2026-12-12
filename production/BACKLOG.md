@@ -104,7 +104,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
 | VOX-04a | Worker terrain generation + nearest-first publication | VOX | L | **Done** | VOX-03b | ADR-0037; 86/86; load 15.2 → 8.5 s; streaming p99 22.35 → 19.92 ms; async default |
 | VOX-04b | Dedicated greedy collision mesh + streaming guard | VOX | L | **Done** | VOX-04a | ADR-0038; 89/89; load 8.5 → 2.6 s; fly p99 15.69 ms (0.3 % >16.7), walk 0 % >16.7; 0 falls/stuck |
-| VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Next** (04c) | VOX-04a/04b | ADR-0011/0012; worker light next; no async cook on the PMC trimesh |
+| VOX-04c | Worker-extracted light sources + cached queries | VOX | L | **Done** | VOX-04b | ADR-0039; 92/92; mob bench GT p50 4.47 ms with 86 mobs; 0 stuck/falls/errors; full lightmap remains VOX-06 |
+| VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Done v1** | VOX-04a/b/c | ADR-0011/0012; remaining full light propagation (VOX-06); no async cook on the PMC trimesh |
 | VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
 | ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
 | POI-02 | Section-local POI index | POI | L | **Done** | POI-01 | Gap register §13 |

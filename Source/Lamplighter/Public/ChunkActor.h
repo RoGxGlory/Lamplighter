@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "VoxelDataTypes.h"
 #include "World/VoxelChunkSnapshot.h"
+#include "World/VoxelLightSources.h"
 #include "ProceduralMeshComponent.h"
 #include "ChunkActor.generated.h"
 
@@ -120,7 +121,20 @@ public:
 		const FChunkMeshData& InSolidMeshData,
 		const FChunkMeshData& InNonSolidMeshData,
 		const FChunkMeshData& InCollisionMeshData,
+		const TArray<FVoxelLightSource>& InLightSources,
 		int32 InRevision);
+
+	/** Publish the worker-extracted torch/lamp positions (Game Thread, revision-checked). */
+	void SetLightSources(const TArray<FVoxelLightSource>& InSources);
+
+	/** Torch/lamp positions extracted from the last published snapshot. */
+	const TArray<FVoxelLightSource>& GetLightSources() const { return LightSources; }
+
+	/** True when a source of the requested block type is within RadiusBlocks of Voxel. */
+	bool HasLightSourceNear(const FIntVector& Voxel, int32 RadiusBlocks, uint8 BlockID) const;
+
+	/** Exact sky check for one column: false when any solid block sits above LocalZ. */
+	bool IsSkyExposedAbove(int32 LocalX, int32 LocalY, int32 LocalZ) const;
 
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).
@@ -193,6 +207,9 @@ public:
 
 	/** True once terrain data has been published to BlockData at least once. */
 	bool HasGeneratedData() const { return bHasGeneratedData; }
+
+	/** Worker-extracted torches and lamps, world voxel coordinates. */
+	TArray<FVoxelLightSource> LightSources;
 
 	/** Number of mesh sections across the solid and non-solid components. */
 	int32 GetMeshSectionCount() const;

@@ -38,6 +38,7 @@
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "World/VoxelCollisionMesher.h"
+#include "World/VoxelLightSources.h"
 #include "World/VoxelMesher.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWorldGenerator, Log, All);
@@ -48,6 +49,7 @@ struct FVoxelMeshResult
 	FChunkMeshData Solid;
 	FChunkMeshData NonSolid;
 	FChunkMeshData Collision;
+	TArray<FVoxelLightSource> LightSources;
 };
 
 namespace
@@ -1204,6 +1206,7 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 					Pending.Result->Solid,
 					Pending.Result->NonSolid,
 					Pending.Result->Collision,
+					Pending.Result->LightSources,
 					Pending.Snapshot->DataRevision);
 				LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
 				if (bApplied)
@@ -1395,28 +1398,88 @@ int32 AWorldGenerator::GetPowerLightAt(const FIntVector& Voxel) const
 		return 0;
 	}
 
+	// Lamps are sparse and extracted on the mesh worker; iterate the cached list instead of
+	// probing every voxel in the light cube.
+	const int32 Radius = LamplighterPower::LampLightRadius;
+	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
 	int32 BestLight = 0;
-	for (int32 Dz = -LamplighterPower::LampLightRadius; Dz <= LamplighterPower::LampLightRadius; ++Dz)
+	const int32 MinChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X - Radius) / CHUNK_SIZE_X);
+	const int32 MaxChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X + Radius) / CHUNK_SIZE_X);
+	const int32 MinChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y - Radius) / CHUNK_SIZE_Y);
+	const int32 MaxChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y + Radius) / CHUNK_SIZE_Y);
+	for (int32 ChunkX = MinChunkX; ChunkX <= MaxChunkX; ++ChunkX)
 	{
-		for (int32 Dy = -LamplighterPower::LampLightRadius; Dy <= LamplighterPower::LampLightRadius; ++Dy)
+		for (int32 ChunkY = MinChunkY; ChunkY <= MaxChunkY; ++ChunkY)
 		{
-			for (int32 Dx = -LamplighterPower::LampLightRadius; Dx <= LamplighterPower::LampLightRadius; ++Dx)
+			const AChunkActor* Chunk = ActiveChunks.FindRef(FChunkCoord(ChunkX, ChunkY));
+			if (!IsValid(Chunk))
 			{
-				const FIntVector LampVoxel(Voxel.X + Dx, Voxel.Y + Dy, Voxel.Z + Dz);
-				uint8 BlockID = 0;
-				if (!GetVoxelAt(LampVoxel.X, LampVoxel.Y, LampVoxel.Z, BlockID)
-					|| BlockID != static_cast<uint8>(EBlockType::Electric_Lamp)
-					|| !IsLampPoweredAt(LampVoxel))
+				continue;
+			}
+			for (const FVoxelLightSource& Source : Chunk->GetLightSources())
+			{
+				if (Source.BlockID != Lamp)
+				{
+					continue;
+				}
+				const FIntVector Delta = Source.Position - Voxel;
+				// The previous probe covered a cube, not a sphere.
+				if (FMath::Max3(FMath::Abs(Delta.X), FMath::Abs(Delta.Y), FMath::Abs(Delta.Z)) > Radius)
+				{
+					continue;
+				}
+				if (!IsLampPoweredAt(Source.Position))
 				{
 					continue;
 				}
 				BestLight = FMath::Max(
 					BestLight,
-					LamplighterPower::GetLampLightAt(Voxel, LampVoxel));
+					LamplighterPower::GetLampLightAt(Voxel, Source.Position));
 			}
 		}
 	}
 	return BestLight;
+}
+
+bool AWorldGenerator::HasNearbyTorch(const FIntVector& Voxel, const int32 RadiusBlocks) const
+{
+	if (RadiusBlocks <= 0)
+	{
+		return false;
+	}
+
+	constexpr uint8 Torch = static_cast<uint8>(EBlockType::Torch);
+	const int32 MinChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X - RadiusBlocks) / CHUNK_SIZE_X);
+	const int32 MaxChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X + RadiusBlocks) / CHUNK_SIZE_X);
+	const int32 MinChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y - RadiusBlocks) / CHUNK_SIZE_Y);
+	const int32 MaxChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y + RadiusBlocks) / CHUNK_SIZE_Y);
+	for (int32 ChunkX = MinChunkX; ChunkX <= MaxChunkX; ++ChunkX)
+	{
+		for (int32 ChunkY = MinChunkY; ChunkY <= MaxChunkY; ++ChunkY)
+		{
+			const AChunkActor* Chunk = ActiveChunks.FindRef(FChunkCoord(ChunkX, ChunkY));
+			if (IsValid(Chunk) && Chunk->HasLightSourceNear(Voxel, RadiusBlocks, Torch))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool AWorldGenerator::IsVoxelSkyExposed(const FIntVector& Voxel) const
+{
+	const int32 ChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X) / CHUNK_SIZE_X);
+	const int32 ChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y) / CHUNK_SIZE_Y);
+	const AChunkActor* Chunk = ActiveChunks.FindRef(FChunkCoord(ChunkX, ChunkY));
+	if (!IsValid(Chunk))
+	{
+		return true;
+	}
+	return Chunk->IsSkyExposedAbove(
+		Voxel.X - ChunkX * CHUNK_SIZE_X,
+		Voxel.Y - ChunkY * CHUNK_SIZE_Y,
+		Voxel.Z);
 }
 
 void AWorldGenerator::GivePowerKit(const int32 Generators, const int32 Lamps, const int32 Coal)
@@ -1807,6 +1870,7 @@ void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
 			TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_SnapshotMeshWorker);
 			FVoxelMesher::Generate(*Snapshot, Result->Solid, Result->NonSolid);
 			FVoxelCollisionMesher::Generate(*Snapshot, Result->Collision);
+			LamplighterLight::ExtractSources(*Snapshot, Result->LightSources);
 		});
 	PendingSnapshotMeshes.Add(MoveTemp(Pending));
 }

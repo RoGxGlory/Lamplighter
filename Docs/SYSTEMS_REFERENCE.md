@@ -1071,6 +1071,26 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Next**: VOX-04c (worker light) and a real async collision path only if a new representation
   replaces the PMC trimesh.
 
+### 35. Worker-extracted light sources (VOX-04c)
+
+- **Extraction**: `LamplighterLight::ExtractSources` reads a snapshot and returns torch/electric
+  lamp positions in world voxel coordinates. It runs on the snapshot mesh worker; the list travels
+  in `FVoxelMeshResult::LightSources` and is published by `ApplyMeshResult` on a matching revision.
+- **Cache**: `AChunkActor::LightSources` feeds `UpdateTorchLights`, `HasLightSourceNear` and the
+  powered-lamp lookup. Queries iterate the sparse list in the chunks covering the radius instead
+  of probing a 17³ cube with `GetVoxelAt`.
+- **Sky**: `AChunkActor::IsSkyExposedAbove` scans the block column directly (byte reads); exact
+  shafts/overhangs, no chunk-map lookup per block.
+- **Power**: `GetPowerLightAt` iterates cached lamps and checks `IsLampPoweredAt` only for those;
+  `RefreshLightSources` still re-evaluates the pool when power changes.
+- **Measured**: fixed pose with mobs, 86 initialized, GT p50 **4.47 ms** / p95 5.43; frame p50
+  7.74 / p95 8.61; 0 stuck, 0 falls, 0 missing chunks, 0 errors.
+- **Tests**: `Lamplighter.Light.SourceExtraction`, `.SkyExposure`, `.CachedSourceQuery`; suite
+  **92/92**.
+- **Evidence**: `production/evidence/vox-04c-worker-light-2026-12-12.md`; ADR-0039.
+- **Remaining**: full baked light propagation (torch flood fill/skylight into caves) for VOX-06;
+  the renderer keeps pooled point lights and vertex AO.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

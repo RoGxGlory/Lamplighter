@@ -223,6 +223,7 @@ post-launch plan. Gate: `/release-checklist` and `/launch-checklist` pass.
 - [x] Worker chunk generation behind a CVar (VOX-04a, 2026-12-12; async default, 86/86).
 - [x] Benchmark before/after on a fixed route (VOX-04a: streaming p99 22.35 → 19.92 ms; load 15.2 → 8.5 s).
 - [x] Dedicated greedy collision mesh and streaming guard (VOX-04b, 2026-12-12; load 8.5 → 2.6 s, 89/89).
+- [x] Worker-extracted light sources and cached light queries (VOX-04c, 2026-12-12; 92/92; mob bench GT 4.47 ms).
 
 ### Sprint 03 — Async publication and POI index
 

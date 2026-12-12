@@ -73,6 +73,7 @@ namespace
 }
 
 #include "World/VoxelCollisionMesher.h"
+#include "World/VoxelLightSources.h"
 #include "World/VoxelMesher.h"
 
 static TAutoConsoleVariable<int32> CVarSnapshotMesher(
@@ -375,13 +376,70 @@ bool AChunkActor::ApplyMeshResult(
 	const FChunkMeshData& InSolidMeshData,
 	const FChunkMeshData& InNonSolidMeshData,
 	const FChunkMeshData& InCollisionMeshData,
+	const TArray<FVoxelLightSource>& InLightSources,
 	const int32 InRevision)
 {
 	if (InRevision != DataRevision)
 	{
 		return false;
 	}
+	SetLightSources(InLightSources);
 	ApplyMeshData(InSolidMeshData, InNonSolidMeshData, InCollisionMeshData);
+	return true;
+}
+
+void AChunkActor::SetLightSources(const TArray<FVoxelLightSource>& InSources)
+{
+	LightSources = InSources;
+}
+
+bool AChunkActor::HasLightSourceNear(
+	const FIntVector& Voxel,
+	const int32 RadiusBlocks,
+	const uint8 BlockID) const
+{
+	if (RadiusBlocks <= 0)
+	{
+		return false;
+	}
+
+	const int32 RadiusSquared = RadiusBlocks * RadiusBlocks;
+	for (const FVoxelLightSource& Source : LightSources)
+	{
+		if (Source.BlockID != BlockID)
+		{
+			continue;
+		}
+		const FIntVector Delta = Source.Position - Voxel;
+		if (Delta.X * Delta.X + Delta.Y * Delta.Y + Delta.Z * Delta.Z <= RadiusSquared)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AChunkActor::IsSkyExposedAbove(
+	const int32 LocalX,
+	const int32 LocalY,
+	const int32 LocalZ) const
+{
+	if (LocalX < 0 || LocalX >= CHUNK_SIZE_X
+		|| LocalY < 0 || LocalY >= CHUNK_SIZE_Y
+		|| LocalZ < 0 || LocalZ >= ChunkHeight
+		|| BlockData.Num() != CHUNK_SIZE_X * CHUNK_SIZE_Y * ChunkHeight)
+	{
+		return true;
+	}
+
+	for (int32 Z = LocalZ + 1; Z < ChunkHeight; ++Z)
+	{
+		const uint8 BlockID = BlockData[GetBlockIndex(LocalX, LocalY, Z)];
+		if (BlockID != 0 && !FBlockHelpers::IsNonSolidBlock(BlockID))
+		{
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -1285,53 +1343,33 @@ void AChunkActor::UpdateTorchLights()
 	TArray<FLightRequest> Requests;
 
 	AWorldGenerator* Generator = WorldGenerator.Get();
-	int32 MaxSolidZ = 0;
-	for (const uint8 ColumnTop : HeightMap)
+	for (const FVoxelLightSource& Source : LightSources)
 	{
-		MaxSolidZ = FMath::Max(MaxSolidZ, static_cast<int32>(ColumnTop));
-	}
-	const int32 MaxLightZ = FMath::Min(ChunkHeight - 1, MaxSolidZ + 2);
-
-	for (int32 Z = 0; Z <= MaxLightZ; ++Z)
-	{
-		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
+		const bool bTorch = Source.BlockID == static_cast<uint8>(EBlockType::Torch);
+		const bool bLamp = Source.BlockID == static_cast<uint8>(EBlockType::Electric_Lamp);
+		if (!bTorch && !bLamp)
 		{
-			for (int32 X = 0; X < CHUNK_SIZE_X; ++X)
-			{
-				const uint8 BlockID = BlockData[GetBlockIndex(X, Y, Z)];
-				const bool bTorch = BlockID == static_cast<uint8>(EBlockType::Torch);
-				const bool bLamp = BlockID == static_cast<uint8>(EBlockType::Electric_Lamp);
-				if (!bTorch && !bLamp)
-				{
-					continue;
-				}
-
-				if (bLamp)
-				{
-					if (!Generator)
-					{
-						continue;
-					}
-					const FIntVector LampVoxel(
-						ChunkCoord.X * CHUNK_SIZE_X + X,
-						ChunkCoord.Y * CHUNK_SIZE_Y + Y,
-						Z);
-					if (!Generator->IsLampPoweredAt(LampVoxel))
-					{
-						continue;
-					}
-				}
-
-				FLightRequest Request;
-				Request.Location = GetActorLocation() + FVector(
-					(static_cast<float>(X) + 0.5f) * BlockScale,
-					(static_cast<float>(Y) + 0.5f) * BlockScale,
-					(static_cast<float>(Z) + 0.65f) * BlockScale
-				);
-				Request.bLamp = bLamp;
-				Requests.Add(Request);
-			}
+			continue;
 		}
+
+		// Lamps only emit while the generator power field reaches them.
+		if (bLamp && (!Generator || !Generator->IsLampPoweredAt(Source.Position)))
+		{
+			continue;
+		}
+
+		const int32 LocalX = Source.Position.X - ChunkCoord.X * CHUNK_SIZE_X;
+		const int32 LocalY = Source.Position.Y - ChunkCoord.Y * CHUNK_SIZE_Y;
+		const int32 LocalZ = Source.Position.Z;
+
+		FLightRequest Request;
+		Request.Location = GetActorLocation() + FVector(
+			(static_cast<float>(LocalX) + 0.5f) * BlockScale,
+			(static_cast<float>(LocalY) + 0.5f) * BlockScale,
+			(static_cast<float>(LocalZ) + 0.65f) * BlockScale
+		);
+		Request.bLamp = bLamp;
+		Requests.Add(Request);
 	}
 
 	// Acquire from the global pool (max 16, shadowless). Stop once the pool is empty.
@@ -1665,18 +1703,21 @@ void AChunkActor::UpdateMesh()
 	FChunkMeshData SolidMeshData;
 	FChunkMeshData NonSolidMeshData;
 	FChunkMeshData CollisionMeshData;
+	const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
 	if (CVarSnapshotMesher.GetValueOnGameThread() != 0)
 	{
-		const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
 		FVoxelMesher::Generate(Snapshot, SolidMeshData, NonSolidMeshData);
-		FVoxelCollisionMesher::Generate(Snapshot, CollisionMeshData);
 	}
 	else
 	{
 		GenerateMeshData(SolidMeshData, NonSolidMeshData);
-		const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
-		FVoxelCollisionMesher::Generate(Snapshot, CollisionMeshData);
 	}
+	FVoxelCollisionMesher::Generate(Snapshot, CollisionMeshData);
+
+	TArray<FVoxelLightSource> Sources;
+	LamplighterLight::ExtractSources(Snapshot, Sources);
+	SetLightSources(Sources);
+
 	ApplyMeshData(SolidMeshData, NonSolidMeshData, CollisionMeshData);
 }
 
