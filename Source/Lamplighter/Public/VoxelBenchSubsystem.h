@@ -5,6 +5,7 @@
 #include "VoxelBenchSubsystem.generated.h"
 
 class AWorldGenerator;
+class UCraftingWidget;
 
 /**
  * Per-frame recorder for the voxel streaming benchmark.
@@ -136,6 +137,9 @@ private:
 	/** Capture the quick-slot HUD after a -VoxelBenchGiveItem grant. */
 	bool bBenchHudShot = false;
 
+	/** Place four planks in the crafting grid and capture the panel. */
+	bool bBenchCraftTest = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 
@@ -157,4 +161,5 @@ private:
 	FString LastOutputPath;
 
 	TWeakObjectPtr<AWorldGenerator> CachedGenerator;
+	TWeakObjectPtr<UCraftingWidget> BenchCraftingWidget;
 };

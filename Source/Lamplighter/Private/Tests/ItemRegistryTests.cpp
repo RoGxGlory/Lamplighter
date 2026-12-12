@@ -83,4 +83,53 @@ bool FQuickSlotItemIDTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FQuickSlotRemovalTest,
+	"Lamplighter.Items.QuickSlotRemoval",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FQuickSlotRemovalTest::RunTest(const FString& Parameters)
+{
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+
+	FQuickSlotData IngotsA;
+	IngotsA.ItemID = 1001;
+	IngotsA.ItemCount = 5;
+	UQuickSlotsInventorySystem::SetQuickSlotData(0, IngotsA);
+
+	FQuickSlotData IngotsB;
+	IngotsB.ItemID = 1001;
+	IngotsB.ItemCount = 2;
+	UQuickSlotsInventorySystem::SetQuickSlotData(1, IngotsB);
+
+	FQuickSlotData Stone;
+	Stone.ItemID = 4;
+	Stone.ItemCount = 3;
+	UQuickSlotsInventorySystem::SetQuickSlotData(2, Stone);
+
+	// No world/HUD in automation: the data path must still remove exactly the requested count.
+	TestEqual(TEXT("six ingots removed across two slots"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 1001, 6), 6);
+	TestTrue(TEXT("first slot is empty"), UQuickSlotsInventorySystem::GetQuickSlotData(0).IsEmpty());
+	TestEqual(TEXT("second slot keeps the remainder"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(1).ItemCount, 1);
+	TestEqual(TEXT("stone is untouched"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(2).ItemCount, 3);
+
+	TestEqual(TEXT("cannot remove more than present"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 1001, 5), 1);
+	TestTrue(TEXT("ingot slot is now empty"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(1).IsEmpty());
+
+	TestEqual(TEXT("stone removal is exact"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 4, 10), 3);
+	TestTrue(TEXT("stone slot is empty"), UQuickSlotsInventorySystem::GetQuickSlotData(2).IsEmpty());
+
+	TestEqual(TEXT("unknown item removes nothing"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 9999, 1), 0);
+
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

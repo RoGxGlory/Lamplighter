@@ -175,6 +175,7 @@ Quickbar inventory management, dynamic opacity, and item drop launching.
   - `SetHoveredInventorySlot(int32 SlotIndex, uint8 BlockID, UObject* SourceContainer)`: Tracks mouse hover for custom container panels (chest, crate, barrel, backpack).
   - `ClearHoveredInventorySlot()`, `GetHoveredSlotIndex()`, `IsInInventoryPanel(AActor* PlayerActor)`.
   - `GetQuickSlotData(int32 SlotIndex)`, `SetQuickSlotData(int32 SlotIndex, const FQuickSlotData& InData)`, `GetAllQuickSlots()`.
+  - `RemoveItemFromPlayerInventoryById(AActor* PlayerActor, int32 ItemID, int32 Count)`: consumes an exact count across slots, clears empty slots, refreshes the HUD; used by the crafting grid and future slot transactions.
 
 ---
 
@@ -1163,9 +1164,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   slot uses the registry name. `WB_QuickSlots` still has no count text widget (UI-01 restyle).
 - **Not yet**: item view model/drag-drop, split stacks, per-furnace persistence (CRAFT-02), authored
   item meshes/icons, container families beyond the chapel.
-- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `.PickupInitialization`,
-  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`, `.ItemFurnace`,
-  `Lamplighter.Crafting.RegistryMatch/RegistryValidation`; suite **100/100**. ADR-0040; evidence
+- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `.QuickSlotRemoval`,
+  `.PickupInitialization`, `Lamplighter.Save.QuickSlotItemID`,
+  `Lamplighter.Crafting.ItemIdRecipes`, `.ItemFurnace`,
+  `Lamplighter.Crafting.RegistryMatch/RegistryValidation`; suite **101/101**. ADR-0040; evidence
   `item-01a-registry-2026-12-12.md`, `item-01b-recipes-2026-12-12.md`,
   `item-02a-pickups-2026-12-12.md`, `item-02b-native-furnace-2026-12-12.md`,
   `item-02d-container-panel-2026-12-12.md`, `item-02e-container-stacks-2026-12-12.md`,
@@ -1190,12 +1192,20 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **API**: `FCraftingRecipeRegistry::Get()`, `FindById`, `Num`, `GetRecipeIds`, `TryMatch`;
   `ValidateRecipe` and `MatchRecipe` are exposed as pure helpers. `mdw.Craft.List` logs the loaded
   catalog in any build.
+- **Panel (CRAFT-01b)**: `UCraftingWidget` (**ÉTABLI**) shows the 3×3 grid, live SORTIE preview,
+  FABRIQUER/VIDER/FERMER and the nine quick slots. Clicking a quick slot moves one unit into the
+  first empty cell; clicking a cell returns it; FABRIQUER consumes one unit per matched cell and
+  grants the output; closing returns every grid stack (overflow becomes a pickup). Crafting Table
+  interaction opens it and still broadcasts `OnCraftingTableOpened`.
 - **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
   eligibility, exact multiset, torch variants) and `.RegistryValidation` (mirror opt-in, malformed
-  recipes). Standalone `mdw.Craft.List` loads 13 recipes; suite **100/100**.
-  Evidence `production/evidence/craft-01-recipes-2026-12-12.md`; ADR-0042.
-- **Not yet**: crafting-table 3×3 panel and slot transactions (CRAFT-01b), recipe book, per-furnace
-  persistence (CRAFT-02).
+  recipes), plus `Lamplighter.Items.QuickSlotRemoval` (exact removal across slots). Standalone
+  `mdw.Craft.List` loads 13 recipes; suite **101/101**. Evidence
+  `production/evidence/craft-01-recipes-2026-12-12.md`,
+  `production/evidence/craft-01b-crafting-panel-2026-12-12.md` (screenshots `crafting-panel.png`,
+  `crafting-result.png`); ADR-0042.
+- **Not yet**: drag/drop and split stacks, hand 2×2 grid, recipe book, per-furnace persistence
+  (CRAFT-02).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

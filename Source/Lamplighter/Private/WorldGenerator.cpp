@@ -30,6 +30,7 @@
 #include "PlayerVitalSystem.h"
 #include "UI/LoadingScreenManager.h"
 #include "UI/ContainerWidget.h"
+#include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
 #include "UI/GameplayPlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -5642,6 +5643,13 @@ bool AWorldGenerator::InteractWithTargetBlock()
 				if (BlockID == static_cast<uint8>(EBlockType::Crafting_Table) || BlockID == 15)
 				{
 					UE_LOG(LogTemp, Log, TEXT("WorldGenerator: Interacted with Crafting Table at (%d, %d, %d)"), BX, BY, BZ);
+					if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+					{
+						if (UCraftingWidget* Crafting = GameplayPC->GetCraftingWidget())
+						{
+							Crafting->ShowCraftingTable(this);
+						}
+					}
 					OnCraftingTableOpened.Broadcast();
 					return true;
 				}

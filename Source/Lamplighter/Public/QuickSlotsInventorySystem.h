@@ -55,6 +55,18 @@ public:
 	/** Total quick slots available (9 slots, matching WB_QuickSlots) */
 	static constexpr int32 NUM_QUICK_SLOTS = 9;
 
+	/**
+	 * Remove up to Count items of ItemID from the quick slots.
+	 *
+	 * Slots are consumed in order and the HUD is refreshed for every changed slot. Returns the
+	 * number actually removed; the caller handles any overflow (e.g. a crafting grid).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	static int32 RemoveItemFromPlayerInventoryById(
+		AActor* PlayerActor,
+		int32 ItemID,
+		int32 Count);
+
 	/** Maximum items per slot for stackable blocks */
 	static constexpr int32 MAX_STACK_SIZE = 64;
 

@@ -26,6 +26,7 @@
 #include "MobSpawnerSystem.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/ContainerWidget.h"
+#include "UI/CraftingWidget.h"
 #include "UI/GameplayPlayerController.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
@@ -151,6 +152,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
+	bBenchCraftTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftTest"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -501,6 +503,24 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+		if (bBenchCraftTest && Pawn)
+		{
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 6, 8, Remaining);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UCraftingWidget* Crafting = GameplayPC->GetCraftingWidget())
+				{
+					BenchCraftingWidget = Crafting;
+					Crafting->ShowCraftingTable(ResolveGenerator());
+					// A 2x2 plank block -> crafting table preview.
+					Crafting->PlaceItemInGrid(0, 6, 1);
+					Crafting->PlaceItemInGrid(1, 6, 1);
+					Crafting->PlaceItemInGrid(3, 6, 1);
+					Crafting->PlaceItemInGrid(4, 6, 1);
+				}
+			}
+		}
 	}
 
 	if (bBenchPowerTest || bBenchPowerShedTest)
@@ -535,6 +555,21 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchHudShot && Rows.Num() == 120)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("hud-items"), true, false);
+	}
+	if (bBenchCraftTest && Rows.Num() == 200)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("crafting-panel"), true, false);
+	}
+	if (bBenchCraftTest && Rows.Num() == 220)
+	{
+		if (UCraftingWidget* Crafting = BenchCraftingWidget.Get())
+		{
+			Crafting->CraftCurrentRecipe();
+		}
+	}
+	if (bBenchCraftTest && Rows.Num() == 240)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("crafting-result"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

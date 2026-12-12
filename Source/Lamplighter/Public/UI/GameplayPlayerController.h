@@ -14,6 +14,7 @@ class UCombatCueSubsystem;
 class UCombatFeedbackWidget;
 class UFurnaceWidget;
 class UContainerWidget;
+class UCraftingWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 
@@ -67,6 +68,10 @@ public:
 	/** POI container panel. */
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UContainerWidget* GetContainerWidget() const { return ContainerWidget; }
+
+	/** Crafting table panel. */
+	UFUNCTION(BlueprintPure, Category = "UI")
+	UCraftingWidget* GetCraftingWidget() const { return CraftingWidget; }
 
 	/** Console/debug: toggle the native inventory panel (screenshots/tests). */
 	UFUNCTION(Exec)
@@ -125,6 +130,9 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UContainerWidget> ContainerWidget;
+
+	UPROPERTY()
+	TObjectPtr<UCraftingWidget> CraftingWidget;
 
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;

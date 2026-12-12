@@ -11,6 +11,7 @@
 #include "PlayerVitalSystem.h"
 #include "UI/CombatFeedbackWidget.h"
 #include "UI/ContainerWidget.h"
+#include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
@@ -109,6 +110,13 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		ContainerWidget->AddToViewport(44);
 		ContainerWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	CraftingWidget = CreateWidget<UCraftingWidget>(this, UCraftingWidget::StaticClass());
+	if (CraftingWidget)
+	{
+		CraftingWidget->AddToViewport(46);
+		CraftingWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());

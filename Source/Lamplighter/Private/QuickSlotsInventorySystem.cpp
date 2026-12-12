@@ -911,6 +911,59 @@ int32 UQuickSlotsInventorySystem::GetSelectedQuickSlotItemCount(UUserWidget* Qui
 	return GetQuickSlotData(GetSelectedQuickSlotIndex(QuickSlotsWidget)).ItemCount;
 }
 
+int32 UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(
+	AActor* PlayerActor,
+	const int32 ItemID,
+	const int32 Count)
+{
+	if (ItemID <= 0 || Count <= 0)
+	{
+		return 0;
+	}
+
+	// Ensure the backing array exists before writing through SetQuickSlotData.
+	GetAllQuickSlots();
+
+	int32 Removed = 0;
+	for (int32 SlotIndex = 0; SlotIndex < GPlayerQuickSlots.Num() && Removed < Count; ++SlotIndex)
+	{
+		FQuickSlotData Slot = GPlayerQuickSlots[SlotIndex];
+		NormalizeQuickSlot(Slot);
+		if (Slot.ItemID != ItemID || Slot.ItemCount <= 0)
+		{
+			continue;
+		}
+
+		const int32 Take = FMath::Min(Count - Removed, Slot.ItemCount);
+		Slot.ItemCount -= Take;
+		Removed += Take;
+		if (Slot.ItemCount <= 0)
+		{
+			Slot = FQuickSlotData();
+			Slot.MaxStackSize = MAX_STACK_SIZE;
+		}
+		SetQuickSlotData(SlotIndex, Slot);
+	}
+
+	if (Removed > 0)
+	{
+		if (UUserWidget* QuickSlotsWidget = ResolveQuickSlotsWidget(PlayerActor))
+		{
+			for (int32 SlotIndex = 0; SlotIndex < NUM_QUICK_SLOTS; ++SlotIndex)
+			{
+				const FQuickSlotData Slot = GetQuickSlotData(SlotIndex);
+				RefreshQuickSlotVisual(
+					QuickSlotsWidget,
+					SlotIndex + 1,
+					Slot.BlockID,
+					Slot.ItemCount,
+					NAME_None);
+			}
+		}
+	}
+	return Removed;
+}
+
 void UQuickSlotsInventorySystem::SetQuickSlotData(int32 SlotIndex, const FQuickSlotData& InData)
 {
 	if (GPlayerQuickSlots.Num() != NUM_QUICK_SLOTS)

@@ -256,7 +256,7 @@ M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legibl
 | S13 | ITEM-01b | Stacks + components | L | 7.5 | ITEM-01a | Split/merge, components, conservation property tests. |
 | S14 | ITEM-02a | Authoritative player inventory | L | 7.5 | ITEM-01b | Slot transactions, no UI-owned state, read model exposed. |
 | S15 | ITEM-02b | Containers | L | 7.5 | ITEM-02a | Container records, open/close, validated transfers, save hooks. |
-| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a done 2026-12-12: JSON registry, shaped/shapeless matching, validation, 100/100; 3×3 panel remains 01b. |
+| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a+01b done 2026-12-12: JSON registry, shaped/shapeless matching, validation, native 3×3 panel; 101/101. |
 | S17 | LOOT-01 | Loot tables + XP pipeline | L | 7.5 | ITEM-01a, COMBAT-03 | Context (killer/tool/explosion); death vs despawn; XP orbs. |
 | S18 | COMBAT-04a | Status effect framework | L | 7.5 | COMBAT-03 | Duration/amplifier, apply/remove, GAS tags, tests. |
 | S19 | COMBAT-04b | Immunity, stacking, persistence | L | 7.5 | COMBAT-04a | Immunity rules, stacking, save round-trip. |
@@ -424,6 +424,7 @@ M0 and the current sprint, so the board does not re-open them:
 - ITEM-02e - per-stack container take (PRENDRE per row) + remaining-state persistence in save v5; 98/98; updated screenshot (2026-12-12).
 - ITEM-02f - non-block items in the legacy HUD: ItemID-aware icon/name (iron ingot screenshot `production/evidence/hud-item-1001.png`); count text needs the UI-01 asset restyle; 98/98 (2026-12-12).
 - CRAFT-01a - JSON recipe registry: 13 shaped/shapeless recipes, trimmed-shape matching, station eligibility, mirror opt-in, strict validation, `mdw.Craft.List`; 100/100 (2026-12-12).
+- CRAFT-01b - native ÉTABLI 3×3 panel: click-to-place/return, live output preview, FABRIQUER consumes exact cells, close returns materials; screenshots `crafting-panel.png`/`crafting-result.png`; 101/101 (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).
