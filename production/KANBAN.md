@@ -183,6 +183,7 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **UI-02a** - live inventory + Angel threat rim (ADR-0033) - Done 2026-12-12 |
 | | | | | **VOX-03a** - immutable chunk snapshots + stale rejection - Done 2026-12-12 |
 | | | | | **VOX-03b** - pure snapshot mesher + async publication (opt-in) - Done 2026-12-12 |
+| | | | | **VOX-03b-perf** - streaming remesh budget, cached lookups, async cook; async mesh default on - Done 2026-12-12 |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |
@@ -198,7 +199,8 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 `production/evidence/loot-01-container-2026-12-12.md`,
 `production/evidence/ui-02-inventory-2026-12-12.md`,
 production/evidence/vox-03a-snapshots-2026-12-12.md,
-`production/evidence/vox-03b-async-mesh-2026-12-12.md` and
+`production/evidence/vox-03b-async-mesh-2026-12-12.md`,
+`production/evidence/vox-03b-streaming-perf-2026-12-12.md` and
 `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
 
 ---
@@ -390,6 +392,7 @@ M0 and the current sprint, so the board does not re-open them:
 - UI-02a - live 9-slot inventory and Angel threat rim (ADR-0033) (2026-12-12).
 - VOX-03a - immutable chunk snapshots and revision rejection (2026-12-12).
 - VOX-03b - pure snapshot mesher, parity test and opt-in async publication (2026-12-12).
+- VOX-03b-perf - deferred neighbour remesh, dirty-only light scan, cached mesh lookups, async cook by distance; async mesh now default (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.

@@ -112,7 +112,8 @@ public:
 	bool ApplyMeshResult(
 		const FChunkMeshData& InSolidMeshData,
 		const FChunkMeshData& InNonSolidMeshData,
-		int32 InRevision);
+		int32 InRevision,
+		bool bAsyncCook = false);
 
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).
@@ -189,7 +190,10 @@ public:
 	void GenerateMeshData(FChunkMeshData& OutSolidMeshData, FChunkMeshData& OutNonSolidMeshData) const;
 
 	/** Applies generated mesh data to the procedural mesh component (must run on GameThread) */
-	void ApplyMeshData(const FChunkMeshData& InSolidMeshData, const FChunkMeshData& InNonSolidMeshData);
+	void ApplyMeshData(
+		const FChunkMeshData& InSolidMeshData,
+		const FChunkMeshData& InNonSolidMeshData,
+		bool bAsyncCook = false);
 
 	/**
 	 * Copy PendingBlockData to BlockData (game thread only).
@@ -309,6 +313,9 @@ protected:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<class UPointLightComponent>> TorchLights;
+
+	/** Avoid a full 16x16xHeight torch/lamp scan on mesh-only updates. */
+	bool bLightSourcesDirty = true;
 
 	void UpdateTorchLights();
 	void ClearTorchLights();

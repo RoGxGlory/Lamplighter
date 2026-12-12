@@ -63,8 +63,8 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarAsyncSnapshotMesh(
 		TEXT("mdw.Voxel.AsyncSnapshotMesh"),
-		0,
-		TEXT("Build chunk meshes on a worker from immutable snapshots (0 = synchronous legacy path)."),
+		1,
+		TEXT("Build chunk meshes on a worker from immutable snapshots (0 = synchronous legacy fallback)."),
 		ECVF_Default);
 
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
@@ -327,6 +327,7 @@ void AWorldGenerator::Tick(float DeltaTime)
 
 	ProcessGenerationQueue();
 	ProcessCompletedAsyncMeshes();
+	ProcessNeighborRemeshes();
 	ProcessRemeshQueue();
 	UpdateTargetBlockHighlight();
 	EnsureDestroySystemConfigured();
@@ -755,6 +756,45 @@ int32 AWorldGenerator::GetHeightAtVoxel(const int32 WorldBlockX, const int32 Wor
 	return (*FoundChunk)->GetHeightAt(LocalX, LocalY);
 }
 
+void AWorldGenerator::EnsureMeshLookupCache() const
+{
+	if (bMeshLookupCacheValid)
+	{
+		return;
+	}
+
+	const int32 HighestBlockID = static_cast<int32>(EBlockType::Electric_Lamp);
+	const int32 FaceCount = (HighestBlockID + 1) * 6;
+	MeshFaceTextureCache.SetNumZeroed(FaceCount);
+	MeshTransparentCache.SetNumZeroed(HighestBlockID + 1);
+	MeshIsotropicCache.SetNumZeroed(HighestBlockID + 1);
+
+	for (int32 BlockID = 0; BlockID <= HighestBlockID; ++BlockID)
+	{
+		const uint8 ID = static_cast<uint8>(BlockID);
+		for (int32 Face = 0; Face < 6; ++Face)
+		{
+			MeshFaceTextureCache[BlockID * 6 + Face] = GetTextureForBlock(
+				ID, static_cast<EBlockFace>(Face));
+		}
+		MeshTransparentCache[BlockID] = IsBlockTransparent(ID) ? 1 : 0;
+		MeshIsotropicCache[BlockID] = IsTopFaceIsotropic(ID) ? 1 : 0;
+	}
+
+	bMeshLookupCacheValid = true;
+}
+
+void AWorldGenerator::GetMeshLookupTables(
+	TArray<int32>& OutFaceTextures,
+	TArray<uint8>& OutTransparent,
+	TArray<uint8>& OutIsotropic) const
+{
+	EnsureMeshLookupCache();
+	OutFaceTextures = MeshFaceTextureCache;
+	OutTransparent = MeshTransparentCache;
+	OutIsotropic = MeshIsotropicCache;
+}
+
 bool AWorldGenerator::GetBlockAtWorldLocation(const FVector& WorldLocation, uint8& OutBlockID) const
 {
 	int32 VoxelX, VoxelY, VoxelZ;
@@ -1141,6 +1181,7 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 
 	const double BudgetStartSeconds = FPlatformTime::Seconds();
 	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+	int32 AppliedThisFrame = 0;
 
 	for (int32 i = PendingSnapshotMeshes.Num() - 1; i >= 0; --i)
 	{
@@ -1159,16 +1200,24 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 		AChunkActor* Chunk = Pending.Chunk.Get();
 		if (IsValid(Chunk) && Pending.Snapshot.IsValid() && Pending.Result.IsValid())
 		{
-			if (Chunk->ApplyMeshResult(
+			const double MeshStartSeconds = FPlatformTime::Seconds();
+			const bool bApplied = Chunk->ApplyMeshResult(
 				Pending.Result->Solid,
 				Pending.Result->NonSolid,
-				Pending.Snapshot->DataRevision))
+				Pending.Snapshot->DataRevision,
+				Pending.bAsyncCook);
+			LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
+			if (bApplied)
 			{
-				UpdateNeighborChunkMeshes(Pending.Coord);
+				++AppliedThisFrame;
 			}
 		}
 
 		PendingSnapshotMeshes.RemoveAt(i);
+		if (AppliedThisFrame >= 1)
+		{
+			break;
+		}
 	}
 }
 
@@ -1263,30 +1312,8 @@ void AWorldGenerator::ProcessGenerationQueue()
 			{
 				GenerateChunkData(Chunk);
 				Chunk->ApplyPendingData();
-
-				if (CVarAsyncSnapshotMesh.GetValueOnGameThread() != 0)
-				{
-					TSharedPtr<FVoxelChunkSnapshot> Snapshot =
-						MakeShared<FVoxelChunkSnapshot>(Chunk->BuildMeshSnapshot());
-					TSharedPtr<FVoxelMeshResult> Result = MakeShared<FVoxelMeshResult>();
-
-					FPendingSnapshotMesh Pending;
-					Pending.Coord = Coord;
-					Pending.Chunk = Chunk;
-					Pending.Snapshot = Snapshot;
-					Pending.Result = Result;
-					Pending.Future = Async(EAsyncExecution::ThreadPool,
-						[Snapshot, Result]()
-						{
-							TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_SnapshotMeshWorker);
-							FVoxelMesher::Generate(*Snapshot, Result->Solid, Result->NonSolid);
-						});
-					PendingSnapshotMeshes.Add(MoveTemp(Pending));
-				}
-				else
-				{
-					Chunk->UpdateMesh();
-				}
+				UpdateNeighborChunkMeshes(Coord);
+				BeginSnapshotMesh(Chunk);
 			}
 			LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - GenerationStartSeconds) * 1000.0;
 
@@ -1724,8 +1751,81 @@ void AWorldGenerator::UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord)
 
 		if (bHasNonAirBorder)
 		{
-			(*Found)->UpdateMesh();
+			QueueNeighborRemesh(NeighborCoord);
 		}
+	}
+}
+
+void AWorldGenerator::QueueNeighborRemesh(const FChunkCoord& Coord)
+{
+	if (PendingNeighborRemeshSet.Contains(Coord))
+	{
+		return;
+	}
+	PendingNeighborRemeshSet.Add(Coord);
+	PendingNeighborRemeshes.Add(Coord);
+}
+
+void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
+{
+	if (!IsValid(Chunk))
+	{
+		return;
+	}
+
+	if (CVarAsyncSnapshotMesh.GetValueOnGameThread() == 0)
+	{
+		Chunk->UpdateMesh();
+		return;
+	}
+
+	TSharedPtr<FVoxelChunkSnapshot> Snapshot =
+		MakeShared<FVoxelChunkSnapshot>(Chunk->BuildMeshSnapshot());
+	TSharedPtr<FVoxelMeshResult> Result = MakeShared<FVoxelMeshResult>();
+
+	FPendingSnapshotMesh Pending;
+	Pending.Coord = Chunk->ChunkCoord;
+	Pending.Chunk = Chunk;
+	Pending.Snapshot = Snapshot;
+	Pending.Result = Result;
+	Pending.bAsyncCook = !bHasPlayerCoord
+		|| FMath::Square(Chunk->ChunkCoord.X - CurrentPlayerChunkCoord.X)
+			+ FMath::Square(Chunk->ChunkCoord.Y - CurrentPlayerChunkCoord.Y) > 1;
+	Pending.Future = Async(EAsyncExecution::ThreadPool,
+		[Snapshot, Result]()
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_SnapshotMeshWorker);
+			FVoxelMesher::Generate(*Snapshot, Result->Solid, Result->NonSolid);
+		});
+	PendingSnapshotMeshes.Add(MoveTemp(Pending));
+}
+
+void AWorldGenerator::ProcessNeighborRemeshes()
+{
+	if (PendingNeighborRemeshes.Num() == 0)
+	{
+		return;
+	}
+
+	const double StartSeconds = FPlatformTime::Seconds();
+	const double BudgetMs = FMath::Max(0.5, static_cast<double>(MaxGenerationTimeMs) * 0.5);
+	int32 Remeshed = 0;
+	while (PendingNeighborRemeshes.Num() > 0 && Remeshed < 2)
+	{
+		if ((FPlatformTime::Seconds() - StartSeconds) * 1000.0 >= BudgetMs && Remeshed > 0)
+		{
+			break;
+		}
+
+		const FChunkCoord Coord = PendingNeighborRemeshes[0];
+		PendingNeighborRemeshes.RemoveAt(0);
+		PendingNeighborRemeshSet.Remove(Coord);
+
+		if (AChunkActor* const* Found = ActiveChunks.Find(Coord))
+		{
+			BeginSnapshotMesh(*Found);
+		}
+		++Remeshed;
 	}
 }
 

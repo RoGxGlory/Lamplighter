@@ -902,6 +902,28 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Reference**: ADR-0011/0012. Not yet: UE::Tasks, cancellation, priorities, byte budgets,
   player-edit async remesh, VoxelBench before/after, default enablement.
 
+### 28. Streaming performance pass (VOX-03b follow-up)
+
+- **Snapshot cost**: `AChunkActor::BuildMeshSnapshot` memcpy-copies the 16×16 interior per layer
+  and samples only the 18×18 X/Y border plus four corners through the world; texture,
+  transparency and isotropy tables are cached once in `AWorldGenerator` and copied per snapshot
+  (`GetMeshLookupTables`).
+- **Neighbour remesh**: `UpdateNeighborChunkMeshes` enqueues (`PendingNeighborRemeshes`,
+  deduplicated by coord) instead of meshing inline; `ProcessNeighborRemeshes` drains at most two
+  chunks per tick under half `MaxGenerationTimeMs`.
+- **Light scan**: `bLightSourcesDirty` skips the 16×16×Height torch/lamp scan on mesh-only
+  updates; block writes, `ApplyPendingData` and `RefreshLightSources` force it.
+- **Publication**: at most one completed snapshot mesh is applied per frame.
+- **Async cook**: collision cooks synchronously within one chunk of the player and
+  asynchronously beyond it; player edits always cook synchronously. Async cooking everywhere
+  let the player fall through freshly streamed terrain after a teleport.
+- **Default**: `mdw.Voxel.AsyncSnapshotMesh` is now **1**; `0` is the synchronous fallback.
+- **Measured**: fixed flying route, same settings, focused PIE. Legacy p95/p99 14.89/31.27 ms,
+  4.6 % frames >16.7 ms; async + fixes 10.17/14.90 ms, 0.5 % >16.7 ms. CSV and protocol in
+  `production/evidence/vox-03b-streaming-perf-2026-12-12.md`.
+- **Remaining**: `GenerateChunkData` is still synchronous on the Game Thread (VOX-04a); the
+  worker path still uses `Async(ThreadPool)`; no 15-minute soak yet.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

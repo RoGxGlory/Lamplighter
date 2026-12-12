@@ -98,6 +98,7 @@ next. Update status on the board, not here, so there is one source of truth.
 |---|---|---|---|---|---|---|
 | VOX-01 | Paletted section storage + packed words | VOX | XL | **Next** | — | ADR-0011 |
 | VOX-03b | Pure snapshot mesher + async publication | VOX | L | **Done** |
+| VOX-03b-perf | Streaming remesh budget, cached lookups, proximity async cook | VOX | M | **Done** | VOX-03b | A/B evidence 2026-12-12; async mesh default on |
 | VOX-03a | Immutable chunk snapshots + revision rejection | VOX | M | **Done** |
 | VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Done** | — | ADR-0011; edit-safe heightmaps + spawn scan, PIE 2026-12-12 |
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
@@ -126,7 +127,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
-| PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **Next** | VOX-01 | VoxelBench |
+| PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **In progress** | VOX-01 | VoxelBench; baseline + async A/B recorded 2026-12-12, final pass after VOX-04c |
 | QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
 | QA-04 | Automated PIE scenario runner | QA | L | **Later** | — | EngineWire scripts |
 | TECH-01 | Replace `LogTemp` in touched production files | ARCH | M | **Later** | — | Audit item 44 |

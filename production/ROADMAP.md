@@ -20,7 +20,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
 | Automation | **79/79 Success** (2026-12-12) |
-| Working tree | VOX-03b slice (snapshot mesher/async publication) under commit; unrelated content/editor changes excluded |
+| Working tree | Clean for code/docs after the VOX-03b streaming perf commit; unrelated content/editor changes excluded |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1), ADR-0032 (container loot), ADR-0033 (inventory UI) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Item registry/inventory depth (ITEM-01) and multi-nest convergence ecology (AI-02b) |
@@ -219,6 +219,7 @@ post-launch plan. Gate: `/release-checklist` and `/launch-checklist` pass.
 - [x] Heightmap maintenance, queries and spawn scan start (VOX-02, 2026-12-12).
 - [x] Immutable chunk snapshot and revision rejection types (VOX-03a, 2026-12-12).
 - [x] Worker mesh prototype over immutable snapshots behind a CVar (VOX-03b, 2026-12-12; default off).
+- [x] Streaming perf pass: deferred neighbour remesh, cached lookups, async cook by distance; async mesh default on (2026-12-12; p99 31.27 → 14.90 ms).
 - [ ] Worker chunk generation behind a CVar (VOX-04a).
 - [ ] Benchmark before/after on a fixed route.
 

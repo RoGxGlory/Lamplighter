@@ -72,6 +72,7 @@ void AChunkActor::InitializeChunk(const FChunkCoord& InCoord, int32 InHeight, fl
 	PendingBlockData.Reset();
 	bHasPendingData = false;
 	HeightMap.SetNumZeroed(CHUNK_SIZE_X * CHUNK_SIZE_Y);
+	bLightSourcesDirty = true;
 	// The cave mask is allocated lazily by SetCaveTag(); a recycled chunk must not keep the tags
 	// of the previous generation.
 	CaveTag.Reset();
@@ -144,6 +145,7 @@ void AChunkActor::SetBlock(int32 X, int32 Y, int32 Z, uint8 BlockID)
 	{
 		BlockData[GetBlockIndex(X, Y, Z)] = BlockID;
 		bIsModified = true;
+		bLightSourcesDirty = true;
 		++DataRevision;
 
 		const int32 Column = Y * CHUNK_SIZE_X + X;
@@ -192,47 +194,70 @@ FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
 
 	constexpr int32 Padded = FVoxelChunkSnapshot::PaddedWidth;
 	Snapshot.PaddedBlocks.SetNumZeroed(Padded * Padded * ChunkHeight);
+	const bool bHasWorld = WorldGenerator.IsValid();
+	const int32 BaseX = ChunkCoord.X * CHUNK_SIZE_X;
+	const int32 BaseY = ChunkCoord.Y * CHUNK_SIZE_Y;
 	for (int32 Z = 0; Z < ChunkHeight; ++Z)
 	{
+		uint8* PaddedZ = Snapshot.PaddedBlocks.GetData() + Z * Padded * Padded;
+
+		// Interior rows are a straight 16-byte copy: X + Y*16 + Z*256 is contiguous in X.
+		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
+		{
+			FMemory::Memcpy(
+				PaddedZ + (Y + 1) * Padded + 1,
+				BlockData.GetData() + GetBlockIndex(0, Y, Z),
+				CHUNK_SIZE_X);
+		}
+
+		if (!bHasWorld)
+		{
+			continue;
+		}
+
+		// One-block X/Y border for cross-chunk faces and AO. Only the border is sampled
+		// through the world, not the full 18x18xHeight volume.
 		for (int32 Y = -1; Y <= CHUNK_SIZE_Y; ++Y)
 		{
-			for (int32 X = -1; X <= CHUNK_SIZE_X; ++X)
-			{
-				uint8 BlockID = 0;
-				if (X >= 0 && X < CHUNK_SIZE_X && Y >= 0 && Y < CHUNK_SIZE_Y)
-				{
-					BlockID = GetBlock(X, Y, Z);
-				}
-				else if (WorldGenerator.IsValid())
-				{
-					WorldGenerator->GetVoxelAt(
-						ChunkCoord.X * CHUNK_SIZE_X + X,
-						ChunkCoord.Y * CHUNK_SIZE_Y + Y,
-						Z,
-						BlockID);
-				}
-				Snapshot.PaddedBlocks[(X + 1) + (Y + 1) * Padded + Z * Padded * Padded] = BlockID;
-			}
+			uint8 WestBlock = 0;
+			uint8 EastBlock = 0;
+			WorldGenerator->GetVoxelAt(BaseX - 1, BaseY + Y, Z, WestBlock);
+			WorldGenerator->GetVoxelAt(BaseX + CHUNK_SIZE_X, BaseY + Y, Z, EastBlock);
+			PaddedZ[(Y + 1) * Padded] = WestBlock;
+			PaddedZ[(Y + 1) * Padded + Padded - 1] = EastBlock;
+		}
+		for (int32 X = 0; X < CHUNK_SIZE_X; ++X)
+		{
+			uint8 SouthBlock = 0;
+			uint8 NorthBlock = 0;
+			WorldGenerator->GetVoxelAt(BaseX + X, BaseY - 1, Z, SouthBlock);
+			WorldGenerator->GetVoxelAt(BaseX + X, BaseY + CHUNK_SIZE_Y, Z, NorthBlock);
+			PaddedZ[X + 1] = SouthBlock;
+			PaddedZ[(Padded - 1) * Padded + X + 1] = NorthBlock;
+		}
+
+		// Four diagonal corners for vertex AO.
+		for (const FIntPoint Corner : { FIntPoint(-1, -1), FIntPoint(CHUNK_SIZE_X, -1),
+			FIntPoint(-1, CHUNK_SIZE_Y), FIntPoint(CHUNK_SIZE_X, CHUNK_SIZE_Y) })
+		{
+			uint8 CornerBlock = 0;
+			WorldGenerator->GetVoxelAt(BaseX + Corner.X, BaseY + Corner.Y, Z, CornerBlock);
+			PaddedZ[(Corner.X + 1) + (Corner.Y + 1) * Padded] = CornerBlock;
 		}
 	}
 
-	Snapshot.FaceTextures.SetNumZeroed(256 * 6);
-	Snapshot.TransparentBlocks.SetNumZeroed(256);
-	Snapshot.IsotropicBlocks.SetNumZeroed(256);
 	if (Snapshot.bHasWorldTables)
 	{
-		const int32 HighestBlockID = static_cast<int32>(EBlockType::Electric_Lamp);
-		for (int32 BlockID = 0; BlockID <= HighestBlockID; ++BlockID)
-		{
-			const uint8 ID = static_cast<uint8>(BlockID);
-			for (int32 Face = 0; Face < 6; ++Face)
-			{
-				Snapshot.FaceTextures[BlockID * 6 + Face] = WorldGenerator->GetTextureForBlock(
-					ID, static_cast<EBlockFace>(Face));
-			}
-			Snapshot.TransparentBlocks[BlockID] = WorldGenerator->IsBlockTransparent(ID) ? 1 : 0;
-			Snapshot.IsotropicBlocks[BlockID] = WorldGenerator->IsTopFaceIsotropic(ID) ? 1 : 0;
-		}
+		WorldGenerator->GetMeshLookupTables(
+			Snapshot.FaceTextures,
+			Snapshot.TransparentBlocks,
+			Snapshot.IsotropicBlocks);
+	}
+	else
+	{
+		Snapshot.FaceTextures.SetNumZeroed(32 * 6);
+		Snapshot.TransparentBlocks.SetNumZeroed(32);
+		Snapshot.IsotropicBlocks.SetNumZeroed(32);
 	}
 
 	if (Snapshot.bEnableSurfaceBlending)
@@ -253,13 +278,14 @@ FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
 bool AChunkActor::ApplyMeshResult(
 	const FChunkMeshData& InSolidMeshData,
 	const FChunkMeshData& InNonSolidMeshData,
-	const int32 InRevision)
+	const int32 InRevision,
+	const bool bAsyncCook)
 {
 	if (InRevision != DataRevision)
 	{
 		return false;
 	}
-	ApplyMeshData(InSolidMeshData, InNonSolidMeshData);
+	ApplyMeshData(InSolidMeshData, InNonSolidMeshData, bAsyncCook);
 	return true;
 }
 
@@ -407,6 +433,7 @@ void AChunkActor::SetBlockWithMeta(int32 X, int32 Y, int32 Z, uint8 BlockID, uin
 		}
 
 		bIsModified = true;
+		bLightSourcesDirty = true;
 		++DataRevision;
 
 		const int32 Column = Y * CHUNK_SIZE_X + X;
@@ -1195,10 +1222,13 @@ void AChunkActor::UpdateTorchLights()
 			TorchLights.Add(Light);
 		}
 	}
+
+	bLightSourcesDirty = false;
 }
 
 void AChunkActor::RefreshLightSources()
 {
+	bLightSourcesDirty = true;
 	UpdateTorchLights();
 }
 
@@ -1216,9 +1246,19 @@ void AChunkActor::ClearTorchLights()
 
 
 
-void AChunkActor::ApplyMeshData(const FChunkMeshData& InSolidMeshData, const FChunkMeshData& InNonSolidMeshData)
+void AChunkActor::ApplyMeshData(
+	const FChunkMeshData& InSolidMeshData,
+	const FChunkMeshData& InNonSolidMeshData,
+	const bool bAsyncCook)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AChunkActor_ApplyMeshData);
+
+	// Streaming chunks may cook collision on a worker; player edits keep the synchronous cook so
+	// the collider is ready on the same frame as the block change.
+	if (ProceduralMesh)
+	{
+		ProceduralMesh->bUseAsyncCooking = bAsyncCook;
+	}
 
 	// Section 0 on ProceduralMesh: Solid blocks — full physics collision (QueryAndPhysics)
 	if (InSolidMeshData.IsEmpty())
@@ -1358,7 +1398,10 @@ void AChunkActor::ApplyMeshData(const FChunkMeshData& InSolidMeshData, const FCh
 		}
 	}
 
-	UpdateTorchLights();
+	if (bLightSourcesDirty)
+	{
+		UpdateTorchLights();
+	}
 }
 
 void AChunkActor::ApplyPendingData()
@@ -1379,6 +1422,7 @@ void AChunkActor::ApplyPendingData()
 	FMemory::Memcpy(BlockData.GetData(), PendingBlockData.GetData(), TotalSize * sizeof(uint8));
 	PendingBlockData.Reset();
 	bHasPendingData = false;
+	bLightSourcesDirty = true;
 	++DataRevision;
 
 	// Rebuild height map.
@@ -1410,7 +1454,7 @@ void AChunkActor::ApplyPendingMesh()
 		return;
 	}
 
-	ApplyMeshData(PendingSolidMeshData, PendingNonSolidMeshData);
+	ApplyMeshData(PendingSolidMeshData, PendingNonSolidMeshData, false);
 
 	PendingSolidMeshData.Reset();
 	PendingNonSolidMeshData.Reset();
@@ -1435,7 +1479,7 @@ void AChunkActor::UpdateMesh()
 	{
 		GenerateMeshData(SolidMeshData, NonSolidMeshData);
 	}
-	ApplyMeshData(SolidMeshData, NonSolidMeshData);
+	ApplyMeshData(SolidMeshData, NonSolidMeshData, false);
 }
 
 void AChunkActor::SetMaterial(UMaterialInterface* Material)

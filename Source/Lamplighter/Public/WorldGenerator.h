@@ -627,6 +627,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	int32 GetHeightAtVoxel(int32 WorldBlockX, int32 WorldBlockY) const;
 
+	/** Cached texture/transparency/isotropy tables used by FVoxelChunkSnapshot meshing. */
+	void GetMeshLookupTables(
+		TArray<int32>& OutFaceTextures,
+		TArray<uint8>& OutTransparent,
+		TArray<uint8>& OutIsotropic) const;
+
 	// ==================== MINING QUEUE & TOOLS FACADE ====================
 
 	/** Current tool tier (Hand = 1 slot, Wood = 2, Stone = 3, Iron = 4, Diamond = 5, Obsidian = 6) */
@@ -924,6 +930,7 @@ private:
 		TSharedPtr<FVoxelChunkSnapshot> Snapshot;
 		TSharedPtr<FVoxelMeshResult> Result;
 		TFuture<void> Future;
+		bool bAsyncCook = false;
 	};
 	TArray<FPendingSnapshotMesh> PendingSnapshotMeshes;
 
@@ -1028,6 +1035,26 @@ private:
 
 	/** Drain revision-validated snapshot mesh jobs (mdw.Voxel.AsyncSnapshotMesh). */
 	void ProcessCompletedSnapshotMeshes();
+
+	/** Queue a neighbour remesh instead of rebuilding it inside the current tick. */
+	void QueueNeighborRemesh(const FChunkCoord& Coord);
+
+	/** Drain the neighbour remesh queue under the generation budget. */
+	void ProcessNeighborRemeshes();
+
+	/** Launch the snapshot mesh job for a chunk (or fall back to UpdateMesh). */
+	void BeginSnapshotMesh(AChunkActor* Chunk);
+
+	/** Build/copy the cached rendering lookup tables. */
+	void EnsureMeshLookupCache() const;
+
+	mutable TArray<int32> MeshFaceTextureCache;
+	mutable TArray<uint8> MeshTransparentCache;
+	mutable TArray<uint8> MeshIsotropicCache;
+	mutable bool bMeshLookupCacheValid = false;
+
+	TArray<FChunkCoord> PendingNeighborRemeshes;
+	TSet<FChunkCoord> PendingNeighborRemeshSet;
 	void ProcessCompletedAsyncGens();
 	void ProcessCompletedAsyncMeshes();
 
