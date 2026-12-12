@@ -35,6 +35,42 @@ bool FCraftingRegistryTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FItemIdSmeltingTest,
+	"Lamplighter.Crafting.ItemIdRecipes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FItemIdSmeltingTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Iron ore -> iron ingot"), UCraftingSmeltingSystem::GetSmeltResultItem(7), 1001);
+	TestEqual(TEXT("Gold ore -> gold ingot"), UCraftingSmeltingSystem::GetSmeltResultItem(9), 1002);
+	TestEqual(TEXT("Wood log -> charcoal"), UCraftingSmeltingSystem::GetSmeltResultItem(5), 1006);
+	TestEqual(TEXT("Coal ore -> coal"), UCraftingSmeltingSystem::GetSmeltResultItem(27), 1005);
+	TestEqual(TEXT("Sand -> glass"), UCraftingSmeltingSystem::GetSmeltResultItem(18), 21);
+	TestEqual(TEXT("Cobblestone -> stone"), UCraftingSmeltingSystem::GetSmeltResultItem(3), 4);
+	TestEqual(TEXT("Furnace is not smeltable"), UCraftingSmeltingSystem::GetSmeltResultItem(16), 0);
+
+	TestEqual(TEXT("Coal item burns 80 s"), UCraftingSmeltingSystem::GetFuelBurnSecondsItem(1005), 80.0f);
+	TestEqual(TEXT("Charcoal burns 80 s"), UCraftingSmeltingSystem::GetFuelBurnSecondsItem(1006), 80.0f);
+	TestEqual(TEXT("Wood log burns 15 s"), UCraftingSmeltingSystem::GetFuelBurnSecondsItem(5), 15.0f);
+	TestFalse(TEXT("Furnace block is not fuel"), UCraftingSmeltingSystem::IsValidFuelItem(16));
+
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	int32 OutItem = 0;
+	FString Message;
+	TestTrue(TEXT("Iron ore smelts with coal"), System->SmeltItemById(7, 1005, OutItem, Message));
+	TestEqual(TEXT("Smelt output is an iron ingot"), OutItem, 1001);
+
+	TestTrue(TEXT("Gold ore smelts on the same fuel unit"),
+		System->SmeltItemById(9, 1005, OutItem, Message));
+	TestEqual(TEXT("Smelt output is a gold ingot"), OutItem, 1002);
+
+	TestFalse(TEXT("Furnace block does not smelt"), System->SmeltItemById(16, 1005, OutItem, Message));
+	TestEqual(TEXT("Invalid input clears the output"), OutItem, 0);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FFurnaceTimeGateTest,
 	"Lamplighter.Crafting.FurnaceTimeGate",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

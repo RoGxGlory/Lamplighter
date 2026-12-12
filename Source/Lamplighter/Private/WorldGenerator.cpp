@@ -98,6 +98,44 @@ namespace
 			}
 		}));
 
+	FAutoConsoleCommandWithWorldAndArgs GSmeltCommand(
+		TEXT("mdw.Smelt"),
+		TEXT("Usage: mdw.Smelt <inputItemId> <fuelItemId> - smelts and adds the output to the quick slots."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (!World || Args.Num() < 2)
+			{
+				return;
+			}
+			AWorldGenerator* Generator = nullptr;
+			for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+			{
+				Generator = *It;
+				break;
+			}
+			if (!Generator)
+			{
+				return;
+			}
+
+			const int32 InputItem = FCString::Atoi(*Args[0]);
+			const int32 FuelItem = FCString::Atoi(*Args[1]);
+			int32 OutItem = 0;
+			FString Message;
+			const bool bSmelted = Generator->SmeltItemById(InputItem, FuelItem, OutItem, Message);
+			UE_LOG(LogTemp, Display, TEXT("mdw.Smelt: %s"), *Message);
+
+			if (bSmelted && OutItem > 0)
+			{
+				if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(World, 0))
+				{
+					int32 Remaining = 0;
+					UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+						Pawn, OutItem, 1, Remaining);
+				}
+			}
+		}));
+
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
 		TEXT("mdw.Power.GiveKit"),
 		TEXT("Add one generator, two electric lamps and four coal to the player's quick slots."),
@@ -4726,6 +4764,22 @@ bool AWorldGenerator::SmeltItem(uint8 InputBlockID, uint8 FuelBlockID, uint8& Ou
 	}
 
 	return CraftingSmeltingSystem->SmeltItem(InputBlockID, FuelBlockID, OutResultBlockID, OutMessage);
+}
+
+bool AWorldGenerator::SmeltItemById(
+	const int32 InputItemID,
+	const int32 FuelItemID,
+	int32& OutItemID,
+	FString& OutMessage)
+{
+	if (!CraftingSmeltingSystem)
+	{
+		OutMessage = TEXT("Smelting system not initialized.");
+		OutItemID = 0;
+		return false;
+	}
+
+	return CraftingSmeltingSystem->SmeltItemById(InputItemID, FuelItemID, OutItemID, OutMessage);
 }
 
 uint8 AWorldGenerator::GetTargetedBlockType() const

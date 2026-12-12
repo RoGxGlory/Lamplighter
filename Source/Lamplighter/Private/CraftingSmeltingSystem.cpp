@@ -124,6 +124,79 @@ bool UCraftingSmeltingSystem::HasOutputRoom(const uint8 ResultBlockID) const
 		|| (FurnaceOutputBlockID == ResultBlockID && FurnaceOutputCount < FurnaceMaxStackSize);
 }
 
+int32 UCraftingSmeltingSystem::GetSmeltResultItem(const int32 ItemID)
+{
+	switch (ItemID)
+	{
+	case 7:  return 1001; // Iron Ore      -> Iron Ingot
+	case 9:  return 1002; // Gold Ore      -> Gold Ingot
+	case 5:  return 1006; // Wood Log      -> Charcoal
+	case 18: return 21;   // Sand          -> Glass
+	case 3:  return 4;    // Cobblestone   -> Stone
+	case 27: return 1005; // Coal Ore      -> Coal
+	default: return 0;
+	}
+}
+
+float UCraftingSmeltingSystem::GetFuelBurnSecondsItem(const int32 ItemID)
+{
+	switch (ItemID)
+	{
+	case 27:   return 80.0f; // Coal Ore
+	case 1005: return 80.0f; // Coal
+	case 1006: return 80.0f; // Charcoal
+	case 5:    return 15.0f; // Wood Log
+	case 6:    return 10.0f; // Wood Planks
+	default:   return 0.0f;
+	}
+}
+
+bool UCraftingSmeltingSystem::IsValidFuelItem(const int32 ItemID)
+{
+	return GetFuelBurnSecondsItem(ItemID) > 0.0f;
+}
+
+bool UCraftingSmeltingSystem::SmeltItemById(
+	const int32 InputItemID,
+	const int32 FuelItemID,
+	int32& OutItemID,
+	FString& OutMessage)
+{
+	OutItemID = 0;
+
+	const int32 Result = GetSmeltResultItem(InputItemID);
+	if (Result == 0)
+	{
+		OutMessage = TEXT("This item cannot be smelted in a furnace.");
+		return false;
+	}
+
+	if (FurnaceBurnTimeRemaining <= 0.0f)
+	{
+		const float FuelDuration = GetFuelBurnSecondsItem(FuelItemID);
+		if (FuelDuration <= 0.0f)
+		{
+			OutMessage = TEXT("Invalid fuel! Use coal, charcoal, wood logs or planks.");
+			return false;
+		}
+		FurnaceBurnTimeRemaining = FuelDuration;
+		FurnaceTotalBurnTime = FuelDuration;
+	}
+
+	if (FurnaceBurnTimeRemaining + KINDA_SMALL_NUMBER < DefaultCookTimeSeconds)
+	{
+		OutMessage = TEXT("Not enough burn time to finish this item.");
+		return false;
+	}
+
+	FurnaceBurnTimeRemaining -= DefaultCookTimeSeconds;
+	OutItemID = Result;
+	FurnaceSmeltProgress = 1.0f;
+	OutMessage = FString::Printf(TEXT("Smelted item %d into item %d."), InputItemID, OutItemID);
+	UE_LOG(LogLamplighterCrafting, Log, TEXT("%s [Remaining fuel: %.1fs]"), *OutMessage, FurnaceBurnTimeRemaining);
+	return true;
+}
+
 bool UCraftingSmeltingSystem::SmeltItem(const uint8 InputBlockID, const uint8 FuelBlockID, uint8& OutResultBlockID, FString& OutMessage)
 {
 	OutResultBlockID = 0;

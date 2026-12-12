@@ -128,6 +128,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	float GetCookTimeForInput(uint8 InputBlockID) const;
 
+	/** Item-id smelting result (ITEM-01b): 0 when the item cannot be smelted. */
+	UFUNCTION(BlueprintPure, Category = "Smelting|Items")
+	static int32 GetSmeltResultItem(int32 ItemID);
+
+	/** Fuel burn duration for a stable item id (0 when it is not a fuel). */
+	UFUNCTION(BlueprintPure, Category = "Smelting|Items")
+	static float GetFuelBurnSecondsItem(int32 ItemID);
+
+	UFUNCTION(BlueprintPure, Category = "Smelting|Items")
+	static bool IsValidFuelItem(int32 ItemID);
+
+	/**
+	 * Item-id one-shot smelt used by the new item path (debug/command/BP migration).
+	 * The legacy block-id SmeltItem path is unchanged.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Smelting|Items")
+	bool SmeltItemById(int32 InputItemID, int32 FuelItemID, int32& OutItemID, FString& OutMessage);
+
 	/** True when the output slot can accept one more unit of ResultBlockID. */
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	bool HasOutputRoom(uint8 ResultBlockID) const;

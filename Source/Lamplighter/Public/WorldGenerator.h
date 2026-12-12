@@ -785,6 +785,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Smelting")
 	bool SmeltItem(uint8 InputBlockID, uint8 FuelBlockID, uint8& OutResultBlockID, FString& OutMessage);
 
+	/** Item-id smelt (ITEM-01b): ores produce ingots/charcoal through the registry ids. */
+	UFUNCTION(BlueprintCallable, Category = "Smelting|Items")
+	bool SmeltItemById(int32 InputItemID, int32 FuelItemID, int32& OutItemID, FString& OutMessage);
+
 	/** Returns fuel burn duration in seconds (Coal/Charcoal: 80s, Log: 15s, Planks: 10s) */
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	static float GetFuelBurnDuration(uint8 FuelBlockID);

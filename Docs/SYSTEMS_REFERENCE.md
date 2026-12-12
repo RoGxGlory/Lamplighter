@@ -1105,10 +1105,14 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   version 3.
 - **UI**: the native inventory resolves icon/name from the registry (provisional block icon
   fallback); screenshot `production/evidence/item-01-inventory.png` shows Iron Ingot ×5 selected.
-- **Not yet**: recipe outputs (ITEM-01b), item pickups/drop and containers (ITEM-02), legacy HUD
+- **Smelting (ITEM-01b)**: `GetSmeltResultItem` maps 7→1001, 9→1002, 5→1006, 27→1005, 18→21,
+  3→4; coal/charcoal 80 s, log 15 s, planks 10 s. `SmeltItemById` + `mdw.Smelt` use the same burn
+  timer. The legacy block-id furnace path is unchanged; the BP furnace UI wiring remains.
+- **Not yet**: furnace UI item wiring, item pickups/drop and containers (ITEM-02), legacy HUD
   showing non-block items.
-- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `Lamplighter.Save.QuickSlotItemID`;
-  suite **95/95**. ADR-0040; evidence `production/evidence/item-01a-registry-2026-12-12.md`.
+- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `Lamplighter.Save.QuickSlotItemID`,
+  `Lamplighter.Crafting.ItemIdRecipes`; suite **96/96**. ADR-0040; evidence
+  `production/evidence/item-01a-registry-2026-12-12.md` and `item-01b-recipes-2026-12-12.md`.
 
 ## Sky and Time-of-Day (Celestial Vault)
 
