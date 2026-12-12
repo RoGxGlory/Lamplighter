@@ -147,7 +147,8 @@ Goal: replace the remaining block-proxy systems and make the economy legible.
 Scope:
 
 - Item registry, stacks, components, authoritative player/container inventories.
-- Data-driven recipe registry, per-furnace persistent state, validated slot transactions.
+- Data-driven recipe registry (CRAFT-01, 2026-12-12), per-furnace persistent state, validated slot
+  transactions.
 - Loot tables with context (killer, tool, explosion), XP pipeline, death vs despawn distinction.
 - Generic status effects (duration/amplifier/immunity/stacking) on top of GAS.
 - Save schema v3: inventories, effects, furnaces, POI state; async save I/O foundation.

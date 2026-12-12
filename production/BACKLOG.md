@@ -129,8 +129,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-02e | Per-stack container take + remaining persistence | ITEM | M | **Done** | ITEM-02d | 98/98; FPOIContainerState, per-row PRENDRE, save v5, v1–v4 readable |
 | ITEM-02f | Non-block items in the legacy quick-slot HUD | ITEM | S | **Done** | ITEM-02e | 98/98; ItemID-aware icon/name, iron ingot screenshot; count text needs UI-01 asset change |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02f) | ITEM-01 | View model/drag-drop, split stacks, containers beyond the chapel, legacy HUD restyle |
-| CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
-| CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
+| CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Done** (01a) | ITEM-01 | 100/100; `Config/Recipes.json` 13 recipes, trimmed-shape/shapeless matching, strict validation, `mdw.Craft.List`; ADR-0042; 3×3 panel remains CRAFT-01b |
+| CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Next** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
 | LOOT-02 | Chapel container interaction + persisted looted state | LOOT | M | **Done** | POI-02 | ADR-0032; Reliquary PIE 2026-12-12 |
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |

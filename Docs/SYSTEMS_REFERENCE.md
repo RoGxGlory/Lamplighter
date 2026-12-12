@@ -1155,13 +1155,47 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   panel (ore/fuel/output, progress, flame countdown, RÉCUPÉRER/FERMER) opened on interaction;
   screenshot `production/evidence/furnace-panel.png`. The legacy `OnFurnaceOpened` broadcast is
   kept for Blueprint compatibility.
-- **Not yet**: a proper item furnace panel, container records/UI, item view model/drag-drop,
-  authored item meshes/icons, legacy HUD showing non-block items.
+- **Containers (ITEM-02d/e)**: barrel interaction opens `UContainerWidget` (RELIQUAIRE etc.) with
+  one row per stack and PRENDRE/TOUT PRENDRE; remaining stacks persist in save v5
+  (`FPOIContainerState`).
+- **HUD (ITEM-02f)**: `RefreshQuickSlotVisual` treats a slot as filled from `ItemID` even when
+  `BlockID` is 0, resolves the registry icon first and the block texture as fallback; the selected
+  slot uses the registry name. `WB_QuickSlots` still has no count text widget (UI-01 restyle).
+- **Not yet**: item view model/drag-drop, split stacks, per-furnace persistence (CRAFT-02), authored
+  item meshes/icons, container families beyond the chapel.
 - **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `.PickupInitialization`,
-  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`, `.ItemFurnace`;
-  suite **98/98**. ADR-0040; evidence `item-01a-registry-2026-12-12.md`,
-  `item-01b-recipes-2026-12-12.md`, `item-02a-pickups-2026-12-12.md`,
-  `item-02b-native-furnace-2026-12-12.md`.
+  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`, `.ItemFurnace`,
+  `Lamplighter.Crafting.RegistryMatch/RegistryValidation`; suite **100/100**. ADR-0040; evidence
+  `item-01a-registry-2026-12-12.md`, `item-01b-recipes-2026-12-12.md`,
+  `item-02a-pickups-2026-12-12.md`, `item-02b-native-furnace-2026-12-12.md`,
+  `item-02d-container-panel-2026-12-12.md`, `item-02e-container-stacks-2026-12-12.md`,
+  `item-02f-hud-items-2026-12-12.md`.
+
+---
+
+### 37. Crafting recipe registry (CRAFT-01)
+
+- **Data**: `Config/Recipes.json` lists 13 validated recipes: shaped (sticks, crafting table,
+  coal/charcoal torch, iron/gold/diamond/emerald blocks) and shapeless (log→planks,
+  block→9 ingots/gems). Stations are `hand` and `table`; hand recipes also work at the table.
+- **Model**: `FCraftingRecipe` (id, station, pattern+key or shapeless multiset, optional mirror,
+  output item/count) and `FCraftingMatch` (recipe id, output, consumed cell indices).
+- **Matching**: patterned recipes are trimmed to their used bounding box and matched at any 3×3
+  offset; mirrors are rejected unless `mirror` is true. Shapeless recipes require the exact item
+  multiset. Shaped recipes win over shapeless (ingredient count descending, id ascending); a grid
+  with extra items never matches.
+- **Validation**: unique ids, known item ids (through `FItemRegistry`), output 1..64, pattern
+  1..3 rows/columns with every used char keyed and every key used, neither/both of
+  pattern/shapeless rejected.
+- **API**: `FCraftingRecipeRegistry::Get()`, `FindById`, `Num`, `GetRecipeIds`, `TryMatch`;
+  `ValidateRecipe` and `MatchRecipe` are exposed as pure helpers. `mdw.Craft.List` logs the loaded
+  catalog in any build.
+- **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
+  eligibility, exact multiset, torch variants) and `.RegistryValidation` (mirror opt-in, malformed
+  recipes). Standalone `mdw.Craft.List` loads 13 recipes; suite **100/100**.
+  Evidence `production/evidence/craft-01-recipes-2026-12-12.md`; ADR-0042.
+- **Not yet**: crafting-table 3×3 panel and slot transactions (CRAFT-01b), recipe book, per-furnace
+  persistence (CRAFT-02).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

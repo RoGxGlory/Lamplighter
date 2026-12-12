@@ -1,0 +1,90 @@
+{
+  "recipes": [
+    {
+      "id": "planks_from_log",
+      "station": "hand",
+      "shapeless": [5],
+      "output": { "item": 6, "count": 4 }
+    },
+    {
+      "id": "sticks_from_planks",
+      "station": "hand",
+      "pattern": ["P", "P"],
+      "key": { "P": 6 },
+      "output": { "item": 1007, "count": 4 }
+    },
+    {
+      "id": "crafting_table",
+      "station": "hand",
+      "pattern": ["PP", "PP"],
+      "key": { "P": 6 },
+      "output": { "item": 15, "count": 1 }
+    },
+    {
+      "id": "torch_from_coal",
+      "station": "hand",
+      "pattern": ["C", "S"],
+      "key": { "C": 1005, "S": 1007 },
+      "output": { "item": 19, "count": 4 }
+    },
+    {
+      "id": "torch_from_charcoal",
+      "station": "hand",
+      "pattern": ["C", "S"],
+      "key": { "C": 1006, "S": 1007 },
+      "output": { "item": 19, "count": 4 }
+    },
+    {
+      "id": "iron_block",
+      "station": "table",
+      "pattern": ["III", "III", "III"],
+      "key": { "I": 1001 },
+      "output": { "item": 8, "count": 1 }
+    },
+    {
+      "id": "gold_block",
+      "station": "table",
+      "pattern": ["GGG", "GGG", "GGG"],
+      "key": { "G": 1002 },
+      "output": { "item": 10, "count": 1 }
+    },
+    {
+      "id": "diamond_block",
+      "station": "table",
+      "pattern": ["DDD", "DDD", "DDD"],
+      "key": { "D": 1003 },
+      "output": { "item": 12, "count": 1 }
+    },
+    {
+      "id": "emerald_block",
+      "station": "table",
+      "pattern": ["EEE", "EEE", "EEE"],
+      "key": { "E": 1004 },
+      "output": { "item": 14, "count": 1 }
+    },
+    {
+      "id": "iron_ingots_from_block",
+      "station": "table",
+      "shapeless": [8],
+      "output": { "item": 1001, "count": 9 }
+    },
+    {
+      "id": "gold_ingots_from_block",
+      "station": "table",
+      "shapeless": [10],
+      "output": { "item": 1002, "count": 9 }
+    },
+    {
+      "id": "diamonds_from_block",
+      "station": "table",
+      "shapeless": [12],
+      "output": { "item": 1003, "count": 9 }
+    },
+    {
+      "id": "emeralds_from_block",
+      "station": "table",
+      "shapeless": [14],
+      "output": { "item": 1004, "count": 9 }
+    }
+  ]
+}
