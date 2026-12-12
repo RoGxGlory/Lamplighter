@@ -1,6 +1,7 @@
 #include "UI/InventoryWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "BlockItemPickup.h"
 #include "ChunkActor.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
@@ -17,6 +18,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Items/ItemRegistry.h"
 #include "MobCharacter.h"
@@ -159,7 +161,7 @@ FReply UInventorySlotWidget::NativeOnMouseButtonDown(
 	{
 		if (Owner.IsValid())
 		{
-			Owner->HandleSlotRightClicked(SlotIndex);
+			Owner->HandleSlotRightClicked(SlotIndex, MouseEvent.GetScreenSpacePosition());
 		}
 		return FReply::Handled();
 	}
@@ -406,7 +408,7 @@ void UInventoryWidget::BuildLayout()
 	PanelBox->AddChildToVerticalBox(SelectedName);
 
 	UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Hint"));
-	Hint->SetText(LOCTEXT("InventoryHint", "Glisser pour échanger  ·  clic droit : moitié  ·  Tab pour fermer"));
+	Hint->SetText(LOCTEXT("InventoryHint", "Glisser : échanger  ·  clic droit : moitié  ·  Tab : fermer"));
 	Hint->SetFont(MonoFont(9));
 	Hint->SetColorAndOpacity(FSlateColor(Ash()));
 	if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(PanelBox->AddChildToVerticalBox(Hint)))
@@ -492,10 +494,18 @@ UInventorySlotWidget* UInventoryWidget::FindSlotUnder(const FVector2D& ScreenPos
 
 void UInventoryWidget::HandleSlotClicked(const int32 SlotIndex)
 {
-	// The HUD owns selection; a plain click is a no-op until the restyle adds a select action.
+	if (HeldItemCount > 0)
+	{
+		PlaceHeldItems(SlotIndex, HeldItemCount);
+		RefreshFromInventory();
+		return;
+	}
+
+	// Selection stays HUD-driven (number keys); a plain click without a held stack is a no-op.
 }
 
-void UInventoryWidget::HandleSlotRightClicked(const int32 SlotIndex)
+void UInventoryWidget::HandleSlotRightClicked(
+	const int32 SlotIndex, const FVector2D& ScreenPosition)
 {
 	AActor* Pawn = GetOwningPlayerPawn();
 	if (!Pawn)
@@ -503,22 +513,19 @@ void UInventoryWidget::HandleSlotRightClicked(const int32 SlotIndex)
 		return;
 	}
 
-	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
-	if (Source.IsEmpty())
+	// Holding a half stack: right-click places one item.
+	if (HeldItemCount > 0)
 	{
+		if (PlaceHeldItems(SlotIndex, 1) > 0)
+		{
+			RefreshFromInventory();
+		}
 		return;
 	}
 
-	int32 TargetSlot = INDEX_NONE;
-	for (int32 Index = 0; Index < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++Index)
-	{
-		if (Index != SlotIndex && UQuickSlotsInventorySystem::GetQuickSlotData(Index).IsEmpty())
-		{
-			TargetSlot = Index;
-			break;
-		}
-	}
-	if (TargetSlot == INDEX_NONE)
+	// Empty hand: pick up half of the clicked stack.
+	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
+	if (Source.IsEmpty())
 	{
 		return;
 	}
@@ -531,19 +538,157 @@ void UInventoryWidget::HandleSlotRightClicked(const int32 SlotIndex)
 		return;
 	}
 
-	FQuickSlotData Target;
-	Target.ItemID = Source.ItemID;
-	Target.BlockID = static_cast<uint8>(
-		FMath::Clamp(FItemRegistry::Get().GetBlockID(Source.ItemID), 0, 255));
-	Target.ItemCount = Removed;
-	Target.MaxStackSize = 64;
-	UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, Target);
+	HeldItemID = Source.ItemID;
+	HeldItemCount = Removed;
+	EnsureGhostFromHeld();
+	UpdateHeldGhost(ScreenPosition);
+	RefreshFromInventory();
+}
+
+void UInventoryWidget::EnsureGhostFromHeld()
+{
+	if (!DragGhost || HeldItemCount <= 0)
+	{
+		return;
+	}
+	if (DragGhostIcon)
+	{
+		DragGhostIcon->SetBrushFromTexture(FItemRegistry::Get().GetIcon(HeldItemID), false);
+	}
+	if (DragGhostCount)
+	{
+		DragGhostCount->SetText(FText::FromString(
+			FString::Printf(TEXT("×%d"), HeldItemCount)));
+	}
+	DragGhost->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UInventoryWidget::UpdateHeldGhost(const FVector2D& ScreenPosition)
+{
+	if (HeldItemCount <= 0 || !DragGhost || !RootCanvas)
+	{
+		return;
+	}
+	const FGeometry& RootGeometry = RootCanvas->GetCachedGeometry();
+	if (RootGeometry.GetAbsoluteSize().X <= 0.f)
+	{
+		return;
+	}
+	const FVector2D Local = RootGeometry.AbsoluteToLocal(ScreenPosition);
+	if (UCanvasPanelSlot* GhostSlot = Cast<UCanvasPanelSlot>(DragGhost->Slot))
+	{
+		GhostSlot->SetPosition(Local - FVector2D(31.f, 31.f));
+	}
+}
+
+int32 UInventoryWidget::PlaceHeldItems(const int32 SlotIndex, const int32 MaxCount)
+{
+	if (HeldItemCount <= 0 || MaxCount <= 0)
+	{
+		return 0;
+	}
+
+	const FQuickSlotData Target = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
+	if (!Target.IsEmpty() && Target.ItemID != HeldItemID)
+	{
+		return 0;
+	}
+
+	const int32 Capacity = Target.IsEmpty() ? 64 : 64 - Target.ItemCount;
+	const int32 Move = FMath::Min3(HeldItemCount, MaxCount, Capacity);
+	if (Move <= 0)
+	{
+		return 0;
+	}
+
+	FQuickSlotData NewTarget = Target;
+	if (NewTarget.IsEmpty())
+	{
+		NewTarget.ItemID = HeldItemID;
+		NewTarget.BlockID = static_cast<uint8>(
+			FMath::Clamp(FItemRegistry::Get().GetBlockID(HeldItemID), 0, 255));
+		NewTarget.ItemCount = 0;
+		NewTarget.MaxStackSize = 64;
+	}
+	NewTarget.ItemCount += Move;
+	UQuickSlotsInventorySystem::SetQuickSlotData(SlotIndex, NewTarget);
+
+	HeldItemCount -= Move;
+	if (HeldItemCount <= 0)
+	{
+		HeldItemID = 0;
+		HeldItemCount = 0;
+		if (DragGhost)
+		{
+			DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	else
+	{
+		EnsureGhostFromHeld();
+	}
+
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(GetOwningPlayerPawn());
+	return Move;
+}
+
+void UInventoryWidget::ReturnHeldStack()
+{
+	if (HeldItemCount <= 0)
+	{
+		return;
+	}
+
+	AActor* Pawn = GetOwningPlayerPawn();
+	int32 Remaining = 0;
+	if (Pawn)
+	{
+		UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+			Pawn, HeldItemID, HeldItemCount, Remaining);
+	}
+	if (Remaining > 0)
+	{
+		SpawnHeldOverflow(HeldItemID, Remaining);
+	}
+
+	HeldItemID = 0;
+	HeldItemCount = 0;
+	if (DragGhost)
+	{
+		DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(Pawn);
 	RefreshFromInventory();
 }
 
+void UInventoryWidget::SpawnHeldOverflow(const int32 ItemID, const int32 Count)
+{
+	UWorld* World = GetWorld();
+	APawn* Pawn = GetOwningPlayerPawn();
+	if (!World || !Pawn || ItemID <= 0 || Count <= 0)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector SpawnLocation = Pawn->GetActorLocation()
+		+ Pawn->GetActorForwardVector() * 90.0f
+		+ FVector(0.0f, 0.0f, 40.0f);
+	if (ABlockItemPickup* Pickup = World->SpawnActor<ABlockItemPickup>(
+		ABlockItemPickup::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams))
+	{
+		Pickup->InitializePickupById(ItemID, Count);
+	}
+}
+
 void UInventoryWidget::BeginSlotDrag(const int32 SlotIndex)
 {
+	if (HeldItemCount > 0)
+	{
+		return;
+	}
+
 	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
 	if (Source.IsEmpty())
 	{
@@ -785,6 +930,20 @@ void UInventoryWidget::NativeTick(const FGeometry& MyGeometry, const float InDel
 	{
 		RefreshAccumulator = 0.0f;
 		RefreshFromInventory();
+	}
+
+	// The held half-stack follows the cursor even when the mouse is not moving.
+	if (HeldItemCount > 0 && DragSourceSlot == INDEX_NONE)
+	{
+		float MouseX = 0.0f;
+		float MouseY = 0.0f;
+		if (APlayerController* PC = GetOwningPlayer())
+		{
+			if (PC->GetMousePosition(MouseX, MouseY))
+			{
+				UpdateHeldGhost(FVector2D(MouseX, MouseY));
+			}
+		}
 	}
 
 	// The rim pulse is 0.8 Hz; scanning every mob at 10 Hz is plenty.

@@ -141,6 +141,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |
 | UI-01c | Inventory-screen drag/swap + right-click split | UI | M | **Done** | UI-01b | 101/101; `UInventorySlotWidget`, drag swap/merge, half-stack split, ghost; real Win32 screenshots |
+| UI-01d | Held half-stack on the cursor | UI | M | **Done** | UI-01c | 101/101; right-click picks half, left places all, right places one, close returns held; real Win32 screenshots |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
 | PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **In progress** | VOX-01 | VoxelBench; baseline + async A/B recorded 2026-12-12, final pass after VOX-04c |
 | PERF-03 | Height-bounded chunk generation, meshing and light scans | PERF | S | **Done** | — | 84/84; focused PIE soak 2026-12-12; 0 empty/errors |

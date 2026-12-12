@@ -906,12 +906,13 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **View model**: `RefreshFromInventory` reads `UQuickSlotsInventorySystem::GetAllQuickSlots`
   and the owning pawn's `UPlayerVitalSystem`; it owns no items, vitals or selection. It refreshes
   on open and every 0.25 s while visible. The world is not paused.
-- **Slots (UI-01c)**: each slot is a `UInventorySlotWidget` with the registry icon, count and key
+- **Slots (UI-01c/d)**: each slot is a `UInventorySlotWidget` with the registry icon, count and key
   number, a sodium ring on the selected slot, the selected item name and a text state summary
   (HP/stamina/armor/XP). Left-drag moves to an empty slot, merges the same item up to 64, or swaps
-  two stacks; right-click moves half the stack (rounded up) into the first empty slot. A floating
-  icon/count ghost follows the cursor; the panel refreshes in place without rebuilding widgets
-  while dragging.
+  two stacks. Right-click with an empty hand picks up half the stack onto the cursor; while held,
+  left-click places everything and right-click places one, with an icon/count ghost following the
+  cursor. Closing the panel returns the held stack to the quick slots (overflow becomes a pickup).
+  The panel refreshes in place without rebuilding widgets while dragging.
 - **Threat rim**: pure `LamplighterUI::IsThreatInRange` (<15 blocks) and `ComputeThreatPulse`
   (0.8 Hz); the panel finds the nearest alive `WeepingAngel` and maps the pulse to a 6 px
   0.08–0.20 alpha rim. No icon, arrow, number or text.
@@ -919,11 +920,13 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Tests/evidence**: `Lamplighter.UI.ThreatRules`, `Lamplighter.Items.QuickSlotRemoval`; PIE
   evidence in `production/evidence/ui-02-inventory-2026-12-12.md`; real Win32 drag/swap and
   right-click split in `production/evidence/ui-01c-inventory-drag-2026-12-13.md`
-  (`inventory-drag-before/after.png`); suite **101/101**.
+  (`inventory-drag-before/after.png`); held half-stack pick/place cycle in
+  `production/evidence/ui-01d-held-half-2026-12-13.md` (`inventory-held-before/after.png`); suite
+  **101/101**.
 - **ADR**: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
-- **Not yet implemented**: held-half cursor mode, clicking a slot to change the selected quick
-  slot, crafting tab, ITEM-01/ITEM-02 view model, audio/desaturation threat cues, HUD restyle of
-  the legacy Blueprint bar.
+- **Not yet implemented**: click-to-select (selection stays HUD-driven), crafting tab,
+  ITEM-01/ITEM-02 view model, audio/desaturation threat cues, HUD restyle of the legacy Blueprint
+  bar.
 
 ### 26. Voxel chunk snapshots (VOX-03a)
 

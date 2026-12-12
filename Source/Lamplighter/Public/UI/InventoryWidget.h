@@ -91,10 +91,15 @@ public:
 
 	// -- slot interaction, called by UInventorySlotWidget ---------------------
 	void HandleSlotClicked(int32 SlotIndex);
-	void HandleSlotRightClicked(int32 SlotIndex);
+	void HandleSlotRightClicked(int32 SlotIndex, const FVector2D& ScreenPosition);
 	void BeginSlotDrag(int32 SlotIndex);
 	void UpdateSlotDrag(const FVector2D& ScreenPosition);
 	void EndSlotDrag(const FVector2D& ScreenPosition);
+
+	/** Return the half-stack held on the cursor to the quick slots (called on close). */
+	void ReturnHeldStack();
+
+	bool HasHeldItems() const { return HeldItemCount > 0; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -103,6 +108,10 @@ protected:
 private:
 	void BuildLayout();
 	void BuildDragGhost();
+	void UpdateHeldGhost(const FVector2D& ScreenPosition);
+	void EnsureGhostFromHeld();
+	int32 PlaceHeldItems(int32 SlotIndex, int32 MaxCount);
+	void SpawnHeldOverflow(int32 ItemID, int32 Count);
 	void UpdateThreat(float DeltaTime);
 	void RefreshVitals();
 	AWorldGenerator* ResolveWorldGenerator();
@@ -130,4 +139,6 @@ private:
 	float LastAppliedThreatAlpha = -1.0f;
 	bool bThreatActive = false;
 	int32 DragSourceSlot = INDEX_NONE;
+	int32 HeldItemID = 0;
+	int32 HeldItemCount = 0;
 };
