@@ -136,6 +136,7 @@ void AChunkActor::SetBlock(int32 X, int32 Y, int32 Z, uint8 BlockID)
 	{
 		BlockData[GetBlockIndex(X, Y, Z)] = BlockID;
 		bIsModified = true;
+		++DataRevision;
 
 		const int32 Column = Y * CHUNK_SIZE_X + X;
 		if (BlockID != 0
@@ -158,6 +159,47 @@ int32 AChunkActor::GetHeightAt(const int32 X, const int32 Y) const
 		return -1;
 	}
 	return HeightMap[Y * CHUNK_SIZE_X + X];
+}
+
+FVoxelChunkSnapshot AChunkActor::CaptureSnapshot() const
+{
+	FVoxelChunkSnapshot Snapshot;
+	Snapshot.Coord = ChunkCoord;
+	Snapshot.Height = ChunkHeight;
+	Snapshot.BlockScale = BlockScale;
+	Snapshot.DataRevision = DataRevision;
+	Snapshot.bIsModified = bIsModified;
+	Snapshot.Blocks = BlockData;
+	Snapshot.HeightMap = HeightMap;
+	Snapshot.Metadata = BlockMetadata;
+	return Snapshot;
+}
+
+bool AChunkActor::ApplySnapshot(const FVoxelChunkSnapshot& Snapshot)
+{
+	if (!Snapshot.IsValid()
+		|| Snapshot.Coord != ChunkCoord
+		|| Snapshot.Height != ChunkHeight)
+	{
+		return false;
+	}
+
+	// Stale worker output: the live chunk has already moved past the input revision.
+	if (Snapshot.DataRevision < DataRevision)
+	{
+		return false;
+	}
+
+	BlockData = Snapshot.Blocks;
+	HeightMap = Snapshot.HeightMap;
+	BlockMetadata = Snapshot.Metadata;
+	bIsModified = Snapshot.bIsModified;
+	DataRevision = Snapshot.DataRevision;
+
+	// A published snapshot supersedes any generation buffer that was still pending.
+	PendingBlockData.Reset();
+	bHasPendingData = false;
+	return true;
 }
 
 void AChunkActor::RefreshHeightColumn(const int32 X, const int32 Y)
@@ -277,6 +319,7 @@ void AChunkActor::SetBlockWithMeta(int32 X, int32 Y, int32 Z, uint8 BlockID, uin
 		}
 
 		bIsModified = true;
+		++DataRevision;
 
 		const int32 Column = Y * CHUNK_SIZE_X + X;
 		if (BlockID != 0
@@ -1248,6 +1291,7 @@ void AChunkActor::ApplyPendingData()
 	FMemory::Memcpy(BlockData.GetData(), PendingBlockData.GetData(), TotalSize * sizeof(uint8));
 	PendingBlockData.Reset();
 	bHasPendingData = false;
+	++DataRevision;
 
 	// Rebuild height map.
 	for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)

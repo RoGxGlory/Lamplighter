@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "VoxelDataTypes.h"
+#include "World/VoxelChunkSnapshot.h"
 #include "ProceduralMeshComponent.h"
 #include "ChunkActor.generated.h"
 
@@ -83,9 +84,26 @@ public:
 	/** Height map: highest solid block Z for each (X, Y) column (Size: 16 * 16). */
 	TArray<uint8> HeightMap;
 
+	/** Incremented on every authoritative data write; used to reject stale worker results. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Voxel|Snapshot")
+	int32 DataRevision = 0;
+
 	/** Highest solid block Z in a local column, or -1 for an invalid coordinate. */
 	UFUNCTION(BlueprintPure, Category = "Voxel|Height")
 	int32 GetHeightAt(int32 X, int32 Y) const;
+
+	/** Monotonic revision of the authoritative block/height/meta data. */
+	UFUNCTION(BlueprintPure, Category = "Voxel|Snapshot")
+	int32 GetDataRevision() const { return DataRevision; }
+
+	/** Copy the chunk into a worker-safe, immutable value. Game Thread only. */
+	FVoxelChunkSnapshot CaptureSnapshot() const;
+
+	/**
+	 * Publish a snapshot into this chunk. Older revisions are rejected as stale.
+	 * Game Thread only; callers remesh after a successful apply.
+	 */
+	bool ApplySnapshot(const FVoxelChunkSnapshot& Snapshot);
 
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).

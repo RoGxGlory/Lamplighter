@@ -865,6 +865,24 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: drag/drop, split/take, crafting tab, ITEM-01/ITEM-02 view model,
   audio/desaturation threat cues, HUD restyle of the legacy Blueprint bar.
 
+### 26. Voxel chunk snapshots (VOX-03a)
+
+- **Value type**: `FVoxelChunkSnapshot` is a plain copy of one chunk's blocks, heightmap,
+  metadata, coord/height/scale, modification flag and `DataRevision`. It holds no UObject and is
+  safe to hand to a worker.
+- **Revisioning**: `AChunkActor::DataRevision` increases on every authoritative write
+  (`SetBlock`, `SetBlockWithMeta`, `ApplyPendingData`). `CaptureSnapshot` records it;
+  `ApplySnapshot` rejects a snapshot whose revision is older than the live chunk and clears any
+  pending generation buffer on a successful publish.
+- **Immutability test**: mutating the source chunk after `CaptureSnapshot` does not change the
+  snapshot; applying it to a fresh chunk restores blocks/height/revision; a stale snapshot is
+  rejected.
+- **Tests**: `Lamplighter.Voxel.SnapshotRevision`; suite 78/78.
+- **Reference**: ADR-0011/0012. This package establishes the ownership contract; the meshing and
+  generation tasks still run on the Game Thread until VOX-03b/04 consume snapshots.
+- **Not yet implemented**: worker meshing over snapshots, worker terrain generation, cancellation,
+  epoch/revision-aware result queues, benchmark comparison.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

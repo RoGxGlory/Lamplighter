@@ -61,7 +61,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Damage vignette/death screen + live inventory/threat rim done 2026-12-12; crafting/ITEM-02 + HUD restyle pending |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 77 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 78 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -97,6 +97,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ID | Item | Epic | Size | Status | Depends | Source |
 |---|---|---|---|---|---|---|
 | VOX-01 | Paletted section storage + packed words | VOX | XL | **Next** | — | ADR-0011 |
+| VOX-03a | Immutable chunk snapshots + revision rejection | VOX | M | **Done** |
 | VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Done** | — | ADR-0011; edit-safe heightmaps + spawn scan, PIE 2026-12-12 |
 | VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
 | VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
@@ -305,6 +306,15 @@ next. Update status on the board, not here, so there is one source of truth.
 - ADR: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
 - Remaining: drag/drop, split/take, crafting tab, ITEM-01/ITEM-02 view model, audio/desaturation
   threat cues, HUD restyle of the legacy Blueprint bar.
+
+### VOX-03a — Immutable chunk snapshots (Done 2026-12-12)
+
+- `FVoxelChunkSnapshot` copies blocks, heightmap, metadata, coord/height/scale, modification flag
+  and `DataRevision`; no UObject references.
+- `AChunkActor::CaptureSnapshot` / `ApplySnapshot`; `DataRevision` advances on `SetBlock`,
+  `SetBlockWithMeta` and `ApplyPendingData`, and an older snapshot is rejected.
+- Test: `Lamplighter.Voxel.SnapshotRevision`; suite 78/78.
+- Next: VOX-03b worker meshing over snapshots, then VOX-04 worker generation and a benchmark.
 
 ### VOX-01 / VOX-02 - Paletted storage + heightmaps
 
