@@ -128,6 +128,9 @@ private:
 	/** Load the item furnace and open its native panel for a screenshot. */
 	bool bBenchFurnaceTest = false;
 
+	/** Build a 5-lamp network, force the generator offline and log the battery shedding. */
+	bool bBenchPowerShedTest = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 

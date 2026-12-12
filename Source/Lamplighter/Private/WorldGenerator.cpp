@@ -1458,10 +1458,13 @@ void AWorldGenerator::ReleaseTorchLight(UPointLightComponent* Light)
 
 bool AWorldGenerator::IsLampPoweredAt(const FIntVector& LampVoxel) const
 {
-	if (NetworkPoweredLamps.Contains(LampVoxel))
+	if (bPowerNetworkValid)
 	{
-		return true;
+		return PoweredLamps.Contains(LampVoxel);
 	}
+
+	// Before the first rebuild (initial chunk load), keep the legacy field test so lamps do
+	// not blink off while the power tick has not run yet.
 	if (bGeneratorActive
 		&& bGeneratorRegistered
 		&& LamplighterPower::IsInPowerField(LampVoxel, GeneratorVoxel, PowerFieldRadius))
@@ -1473,6 +1476,11 @@ bool AWorldGenerator::IsLampPoweredAt(const FIntVector& LampVoxel) const
 
 bool AWorldGenerator::IsBatteryPoweringLamp(const FIntVector& LampVoxel) const
 {
+	if (bPowerNetworkValid)
+	{
+		return PoweredLamps.Contains(LampVoxel);
+	}
+
 	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
 	{
 		if (Pair.Value > 0.0f
@@ -1544,56 +1552,24 @@ int32 AWorldGenerator::GetPowerLightAt(const FIntVector& Voxel) const
 	return BestLight;
 }
 
-bool AWorldGenerator::HasLampNearVoxel(const FIntVector& Voxel, const int32 RadiusBlocks) const
-{
-	if (RadiusBlocks <= 0)
-	{
-		return false;
-	}
-
-	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
-	const int32 MinChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X - RadiusBlocks) / CHUNK_SIZE_X);
-	const int32 MaxChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X + RadiusBlocks) / CHUNK_SIZE_X);
-	const int32 MinChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y - RadiusBlocks) / CHUNK_SIZE_Y);
-	const int32 MaxChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y + RadiusBlocks) / CHUNK_SIZE_Y);
-	for (int32 ChunkX = MinChunkX; ChunkX <= MaxChunkX; ++ChunkX)
-	{
-		for (int32 ChunkY = MinChunkY; ChunkY <= MaxChunkY; ++ChunkY)
-		{
-			const AChunkActor* Chunk = ActiveChunks.FindRef(FChunkCoord(ChunkX, ChunkY));
-			if (!IsValid(Chunk))
-			{
-				continue;
-			}
-			for (const FVoxelLightSource& Source : Chunk->GetLightSources())
-			{
-				if (Source.BlockID != Lamp)
-				{
-					continue;
-				}
-				const FIntVector Delta = Source.Position - Voxel;
-				if (FMath::Max3(FMath::Abs(Delta.X), FMath::Abs(Delta.Y), FMath::Abs(Delta.Z))
-					<= RadiusBlocks)
-				{
-					return true;
-				}
-			}
-		}
-	}
-	return false;
-}
-
 void AWorldGenerator::RebuildPowerNetwork()
 {
 	PoweredCables.Reset();
 	NetworkPoweredLamps.Reset();
-	BatteriesPoweringLamps.Reset();
+	PoweredLamps.Reset();
+	ShedLamps.Reset();
+	GeneratorLoadEU = 0.0f;
+	GeneratorSurplusEU = 0.0f;
+	BatteryChargeRateEU.Reset();
+	BatteryDischargeRateEU.Reset();
 
 	constexpr uint8 Cable = static_cast<uint8>(EBlockType::Cable);
 	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
+	constexpr uint8 Battery = static_cast<uint8>(EBlockType::Battery);
 
 	TSet<FIntVector> Cables;
 	TSet<FIntVector> Lamps;
+	TSet<FIntVector> BatteryVoxels;
 	for (const TPair<FChunkCoord, AChunkActor*>& ChunkPair : ActiveChunks)
 	{
 		const AChunkActor* Chunk = ChunkPair.Value;
@@ -1611,28 +1587,12 @@ void AWorldGenerator::RebuildPowerNetwork()
 			{
 				Lamps.Add(Source.Position);
 			}
+			else if (Source.BlockID == Battery)
+			{
+				BatteryVoxels.Add(Source.Position);
+			}
 		}
 	}
-
-	if (Cables.Num() == 0)
-	{
-		return;
-	}
-
-	TArray<FIntVector> Sources;
-	if (bGeneratorActive && bGeneratorRegistered)
-	{
-		Sources.Add(GeneratorVoxel);
-	}
-	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
-	{
-		if (Pair.Value > 0.0f)
-		{
-			Sources.Add(Pair.Key);
-		}
-	}
-
-	LamplighterPower::FloodPoweredCables(Cables, Sources, PoweredCables);
 
 	static const FIntVector Directions[6] = {
 		FIntVector(1, 0, 0), FIntVector(-1, 0, 0),
@@ -1640,54 +1600,212 @@ void AWorldGenerator::RebuildPowerNetwork()
 		FIntVector(0, 0, 1), FIntVector(0, 0, -1),
 	};
 
+	auto VoxelLess = [](const FIntVector& A, const FIntVector& B)
+	{
+		if (A.X != B.X)
+		{
+			return A.X < B.X;
+		}
+		if (A.Y != B.Y)
+		{
+			return A.Y < B.Y;
+		}
+		return A.Z < B.Z;
+	};
+
+	auto IsAdjacentToCables = [](
+		const FIntVector& Voxel, const TSet<FIntVector>& CableSet)
+	{
+		for (const FIntVector& Direction : Directions)
+		{
+			if (CableSet.Contains(Voxel + Direction))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	TArray<FIntVector> SortedLamps = Lamps.Array();
+	SortedLamps.Sort(VoxelLess);
+
+	TArray<FIntVector> SortedBatteries = BatteryVoxels.Array();
+	SortedBatteries.Sort(VoxelLess);
+
+	const bool bGeneratorOn = bGeneratorActive && bGeneratorRegistered;
+
+	// Debug/visual cable state: any cable reachable from the generator or a charged battery.
+	{
+		TArray<FIntVector> Sources;
+		if (bGeneratorOn)
+		{
+			Sources.Add(GeneratorVoxel);
+		}
+		for (const FIntVector& BatteryVoxel : SortedBatteries)
+		{
+			if (BatteryCharges.FindRef(BatteryVoxel) > 0.0f)
+			{
+				Sources.Add(BatteryVoxel);
+			}
+		}
+		LamplighterPower::FloodPoweredCables(Cables, Sources, PoweredCables);
+	}
+
+	TSet<FIntVector> GeneratorCables;
+	if (bGeneratorOn)
+	{
+		TArray<FIntVector> Source;
+		Source.Add(GeneratorVoxel);
+		LamplighterPower::FloodPoweredCables(Cables, Source, GeneratorCables);
+	}
+
+	struct FBatteryNode
+	{
+		FIntVector Voxel = FIntVector::ZeroValue;
+		float Charge = 0.0f;
+		float RemainingSupplyEU = 0.0f;
+		TSet<FIntVector> Cables;
+		bool bGeneratorReachable = false;
+	};
+
+	TArray<FBatteryNode> BatteryNodes;
+	BatteryNodes.Reserve(SortedBatteries.Num());
+	for (const FIntVector& BatteryVoxel : SortedBatteries)
+	{
+		FBatteryNode& Node = BatteryNodes.AddDefaulted_GetRef();
+		Node.Voxel = BatteryVoxel;
+		Node.Charge = BatteryCharges.FindRef(BatteryVoxel);
+		Node.RemainingSupplyEU = FMath::Min(
+			Node.Charge, LamplighterPower::BatteryDischargeLimitEUPerSecond);
+		Node.bGeneratorReachable = bGeneratorOn
+			&& (LamplighterPower::IsInPowerField(
+					BatteryVoxel, GeneratorVoxel, PowerFieldRadius)
+				|| IsAdjacentToCables(BatteryVoxel, GeneratorCables));
+		if (Node.Charge > 0.0f)
+		{
+			TArray<FIntVector> Source;
+			Source.Add(BatteryVoxel);
+			LamplighterPower::FloodPoweredCables(Cables, Source, Node.Cables);
+		}
+	}
+
+	// Discharge priority: fullest batteries first, voxel order as the deterministic tie-break.
+	TArray<int32> BatteryOrder;
+	BatteryOrder.Reserve(BatteryNodes.Num());
+	for (int32 Index = 0; Index < BatteryNodes.Num(); ++Index)
+	{
+		BatteryOrder.Add(Index);
+	}
+	BatteryOrder.Sort([&BatteryNodes, &VoxelLess](const int32 A, const int32 B)
+	{
+		const FBatteryNode& NodeA = BatteryNodes[A];
+		const FBatteryNode& NodeB = BatteryNodes[B];
+		if (NodeA.Charge != NodeB.Charge)
+		{
+			return NodeA.Charge > NodeB.Charge;
+		}
+		return VoxelLess(NodeA.Voxel, NodeB.Voxel);
+	});
+
+	// Source priority: the generator covers its reachable lamps first; charged batteries
+	// cover the rest; lamps beyond the combined budget are shed in voxel order.
+	float GeneratorBudgetEU = bGeneratorOn
+		? LamplighterPower::GeneratorOutputEUPerSecond
+		: 0.0f;
+	constexpr float DrawEU = LamplighterPower::LampDrawEUPerSecond;
+
+	for (const FIntVector& LampVoxel : SortedLamps)
+	{
+		const bool bGeneratorReachable = bGeneratorOn
+			&& (LamplighterPower::IsInPowerField(
+					LampVoxel, GeneratorVoxel, PowerFieldRadius)
+				|| IsAdjacentToCables(LampVoxel, GeneratorCables));
+		if (bGeneratorReachable
+			&& GeneratorBudgetEU + KINDA_SMALL_NUMBER >= DrawEU)
+		{
+			GeneratorBudgetEU -= DrawEU;
+			PoweredLamps.Add(LampVoxel);
+			continue;
+		}
+
+		bool bSupplied = false;
+		for (const int32 Index : BatteryOrder)
+		{
+			FBatteryNode& Node = BatteryNodes[Index];
+			if (Node.RemainingSupplyEU + KINDA_SMALL_NUMBER < DrawEU)
+			{
+				continue;
+			}
+			const bool bBatteryReachable = LamplighterPower::IsInPowerField(
+					LampVoxel, Node.Voxel, LamplighterPower::BatteryPowerRadius)
+				|| IsAdjacentToCables(LampVoxel, Node.Cables);
+			if (!bBatteryReachable)
+			{
+				continue;
+			}
+
+			Node.RemainingSupplyEU -= DrawEU;
+			BatteryDischargeRateEU.FindOrAdd(Node.Voxel) += DrawEU;
+			PoweredLamps.Add(LampVoxel);
+			bSupplied = true;
+			break;
+		}
+
+		if (!bSupplied)
+		{
+			ShedLamps.Add(LampVoxel);
+		}
+	}
+
+	if (bGeneratorOn)
+	{
+		GeneratorLoadEU = LamplighterPower::GeneratorOutputEUPerSecond - GeneratorBudgetEU;
+		GeneratorSurplusEU = FMath::Max(0.0f, GeneratorBudgetEU);
+	}
+
+	// Report only lamps the allocation actually supplies as network-powered.
 	for (const FIntVector& CablePosition : PoweredCables)
 	{
 		for (const FIntVector& Direction : Directions)
 		{
 			const FIntVector Neighbor = CablePosition + Direction;
-			if (Lamps.Contains(Neighbor))
+			if (PoweredLamps.Contains(Neighbor))
 			{
 				NetworkPoweredLamps.Add(Neighbor);
 			}
 		}
 	}
 
-	// Attribute lamps to the batteries that can reach them; TickBatteries uses this to
-	// discharge only batteries that are actually supplying a network.
-	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
+	// Surplus charges generator-reachable batteries evenly, capped per battery.
+	if (GeneratorSurplusEU > 0.0f)
 	{
-		if (Pair.Value <= 0.0f)
+		TArray<int32> Charging;
+		for (int32 Index = 0; Index < BatteryNodes.Num(); ++Index)
 		{
-			continue;
-		}
-
-		TArray<FIntVector> BatterySource;
-		BatterySource.Add(Pair.Key);
-		TSet<FIntVector> BatteryCables;
-		LamplighterPower::FloodPoweredCables(Cables, BatterySource, BatteryCables);
-		for (const FIntVector& CablePosition : BatteryCables)
-		{
-			bool bFoundLamp = false;
-			for (const FIntVector& Direction : Directions)
+			if (BatteryNodes[Index].bGeneratorReachable)
 			{
-				if (Lamps.Contains(CablePosition + Direction))
-				{
-					bFoundLamp = true;
-					break;
-				}
+				Charging.Add(Index);
 			}
-			if (bFoundLamp)
+		}
+		if (Charging.Num() > 0)
+		{
+			const float Share = FMath::Min(
+				LamplighterPower::BatteryChargePerSecond,
+				GeneratorSurplusEU / static_cast<float>(Charging.Num()));
+			if (Share > 0.0f)
 			{
-				BatteriesPoweringLamps.Add(Pair.Key);
-				break;
+				for (const int32 Index : Charging)
+				{
+					BatteryChargeRateEU.Add(BatteryNodes[Index].Voxel, Share);
+				}
 			}
 		}
 	}
+
+	bPowerNetworkValid = true;
 }
 
-void AWorldGenerator::TickBatteries(
-	const float DeltaSeconds,
-	const TSet<FIntVector>& NetworkBatteries)
+void AWorldGenerator::TickBatteries(const float DeltaSeconds)
 {
 	if (DeltaSeconds <= 0.0f)
 	{
@@ -1714,19 +1832,23 @@ void AWorldGenerator::TickBatteries(
 
 			Seen.Add(Source.Position);
 			float& Charge = BatteryCharges.FindOrAdd(Source.Position);
-			const bool bCharging = bGeneratorActive
-				&& bGeneratorRegistered
-				&& LamplighterPower::IsInPowerField(
-					Source.Position, GeneratorVoxel, PowerFieldRadius);
-			// Drains while not charging and either a local lamp or a cable-network lamp draws
-			// from it. A remote network drains even while the generator powers another area.
-			const bool bDischarging = !bCharging
-				&& (HasLampNearVoxel(Source.Position, LamplighterPower::BatteryPowerRadius)
-					|| NetworkBatteries.Contains(Source.Position));
+
+			// RebuildPowerNetwork allocated the actual EU flow: surplus charges only
+			// generator-reachable batteries; every supplied lamp draws from its battery.
+			const float ChargeRate = BatteryChargeRateEU.FindRef(Source.Position);
+			const float DischargeRate = BatteryDischargeRateEU.FindRef(Source.Position);
+			const bool bCharging = ChargeRate > 0.0f;
+			const bool bDischarging = !bCharging && DischargeRate > 0.0f;
 
 			const bool bWasOn = Charge > 0.0f;
 			Charge = LamplighterPower::TickBatteryCharge(
-				Charge, DeltaSeconds, bCharging, bDischarging);
+				Charge,
+				DeltaSeconds,
+				bCharging,
+				bDischarging,
+				LamplighterPower::BatteryCapacityEU,
+				bCharging ? ChargeRate : LamplighterPower::BatteryChargePerSecond,
+				bDischarging ? DischargeRate : LamplighterPower::BatteryDischargePerSecond);
 			const bool bIsOn = Charge > 0.0f;
 			if (bWasOn != bIsOn)
 			{
@@ -1794,7 +1916,9 @@ bool AWorldGenerator::IsVoxelSkyExposed(const FIntVector& Voxel) const
 		Voxel.Z);
 }
 
-void AWorldGenerator::DebugBuildPowerNetwork()
+void AWorldGenerator::DebugBuildPowerNetwork(
+	const int32 ExtraLamps,
+	const float InitialBatteryChargeEU)
 {
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -1835,31 +1959,61 @@ void AWorldGenerator::DebugBuildPowerNetwork()
 	RememberAndSet(Base + FIntVector(1, -1, 0), BatteryID);
 	RememberAndSet(Base + FIntVector(1, 0, 1), CoalID);
 
+	// Extra lamps hang off the second cable for the EU shedding run.
+	const FIntVector ExtraOffsets[] = {
+		FIntVector(2, 1, 0),
+		FIntVector(2, -1, 0),
+		FIntVector(2, 0, 1),
+		FIntVector(2, 0, -1),
+	};
+	const int32 ExtraCount = FMath::Clamp(
+		ExtraLamps, 0, static_cast<int32>(UE_ARRAY_COUNT(ExtraOffsets)));
+	for (int32 Index = 0; Index < ExtraCount; ++Index)
+	{
+		RememberAndSet(Base + ExtraOffsets[Index], LampID);
+	}
+
 	GeneratorVoxel = Base;
 	bGeneratorRegistered = true;
 	bGeneratorScanDone = true;
 	bPowerStateDirty = true;
 	DebugLampVoxel = Base + FIntVector(3, 0, 0);
 	DebugBatteryVoxel = Base + FIntVector(1, -1, 0);
+	if (InitialBatteryChargeEU > 0.0f)
+	{
+		BatteryCharges.FindOrAdd(DebugBatteryVoxel) = FMath::Clamp(
+			InitialBatteryChargeEU,
+			0.0f,
+			LamplighterPower::BatteryCapacityEU);
+	}
 	UE_LOG(LogWorldGenerator, Display,
-		TEXT("Power debug network at (%d,%d,%d): cables (%d,%d,%d)/(%d,%d,%d), lamp (%d,%d,%d), battery (%d,%d,%d)."),
+		TEXT("Power debug network at (%d,%d,%d): cables (%d,%d,%d)/(%d,%d,%d), lamp (%d,%d,%d), %d extra lamp(s), battery (%d,%d,%d) charge %.1f."),
 		Base.X, Base.Y, Base.Z,
 		Base.X + 1, Base.Y, Base.Z,
 		Base.X + 2, Base.Y, Base.Z,
 		DebugLampVoxel.X, DebugLampVoxel.Y, DebugLampVoxel.Z,
-		DebugBatteryVoxel.X, DebugBatteryVoxel.Y, DebugBatteryVoxel.Z);
+		ExtraCount,
+		DebugBatteryVoxel.X, DebugBatteryVoxel.Y, DebugBatteryVoxel.Z,
+		GetBatteryChargeAt(DebugBatteryVoxel));
 }
 
 void AWorldGenerator::DebugReportPowerNetwork() const
 {
 	UE_LOG(LogWorldGenerator, Display,
-		TEXT("Power report: generator=%d burn=%.1f poweredCables=%d networkLamps=%d lamp=%d battery=%.1f."),
+		TEXT("Power report: generator=%d burn=%.1f outputEU=%.1f loadEU=%.1f surplusEU=%.1f poweredCables=%d networkLamps=%d poweredLamps=%d shedLamps=%d lamp=%d battery=%.1f chargeEU=%.1f dischargeEU=%.1f."),
 		bGeneratorActive ? 1 : 0,
 		GeneratorBurnRemaining,
+		bGeneratorActive ? LamplighterPower::GeneratorOutputEUPerSecond : 0.0f,
+		GeneratorLoadEU,
+		GeneratorSurplusEU,
 		PoweredCables.Num(),
 		NetworkPoweredLamps.Num(),
+		PoweredLamps.Num(),
+		ShedLamps.Num(),
 		IsLampPoweredAt(DebugLampVoxel) ? 1 : 0,
-		GetBatteryChargeAt(DebugBatteryVoxel));
+		GetBatteryChargeAt(DebugBatteryVoxel),
+		BatteryChargeRateEU.FindRef(DebugBatteryVoxel),
+		BatteryDischargeRateEU.FindRef(DebugBatteryVoxel));
 }
 
 void AWorldGenerator::DebugStopGenerator()
@@ -1901,7 +2055,13 @@ void AWorldGenerator::DebugRemovePowerNetwork()
 	BatteryCharges.Reset();
 	PoweredCables.Reset();
 	NetworkPoweredLamps.Reset();
-	BatteriesPoweringLamps.Reset();
+	PoweredLamps.Reset();
+	ShedLamps.Reset();
+	BatteryChargeRateEU.Reset();
+	BatteryDischargeRateEU.Reset();
+	GeneratorLoadEU = 0.0f;
+	GeneratorSurplusEU = 0.0f;
+	bPowerNetworkValid = false;
 	GeneratorVoxel = FIntVector(-1, -1, -1);
 	bGeneratorRegistered = false;
 	bGeneratorActive = false;
@@ -1912,16 +2072,9 @@ void AWorldGenerator::DebugRemovePowerNetwork()
 
 int32 AWorldGenerator::PurgePowerTestNetwork()
 {
-	// Known debug network positions from the fixed benchmark pose (200,200,7898) cm.
-	const FIntVector SolidVoxels[] = {
-		FIntVector(5, 2, 77), // generator
-		FIntVector(6, 2, 77), // cable
-		FIntVector(7, 2, 77), // cable
-		FIntVector(8, 2, 77), // lamp
-		FIntVector(5, 1, 77), // battery (first variant)
-		FIntVector(6, 1, 77), // battery (second variant)
-	};
-	const FIntVector CoalVoxel(6, 2, 78);
+	// Debug network near the fixed benchmark pose (200,200,7898) cm. The EU shedding variant
+	// adds lamps around the second cable, so scan a small volume instead of a fixed list.
+	const FIntVector Base(5, 2, 77);
 
 	const uint8 DebugIDs[] = {
 		static_cast<uint8>(EBlockType::Generator),
@@ -1943,33 +2096,57 @@ int32 AWorldGenerator::PurgePowerTestNetwork()
 		return false;
 	};
 
-	for (const FIntVector& Voxel : SolidVoxels)
+	for (int32 Dx = 0; Dx <= 3; ++Dx)
 	{
-		uint8 BlockID = 0;
-		if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, BlockID) && IsDebugBlock(BlockID))
+		for (int32 Dy = -2; Dy <= 2; ++Dy)
 		{
-			// Restore a ground-like block instead of leaving a hole in the spawn surface.
-			if (SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Dirt)))
+			for (int32 Dz = -2; Dz <= 2; ++Dz)
 			{
-				++Removed;
+				const FIntVector Voxel = Base + FIntVector(Dx, Dy, Dz);
+				uint8 BlockID = 0;
+				if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, BlockID) && IsDebugBlock(BlockID))
+				{
+					// Restore a ground-like block instead of leaving a hole in the spawn surface.
+					if (SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Dirt)))
+					{
+						++Removed;
+					}
+				}
 			}
 		}
 	}
 
-	uint8 CoalBlockID = 0;
-	if (GetVoxelAt(CoalVoxel.X, CoalVoxel.Y, CoalVoxel.Z, CoalBlockID)
-		&& CoalBlockID == static_cast<uint8>(EBlockType::Coal_Ore))
+	// The debug kit drops one coal block next to the generator; remove any leftovers.
+	for (int32 Dx = -1; Dx <= 1; ++Dx)
 	{
-		if (SetBlockSilently(CoalVoxel, static_cast<uint8>(EBlockType::Air)))
+		for (int32 Dy = -1; Dy <= 1; ++Dy)
 		{
-			++Removed;
+			for (int32 Dz = -1; Dz <= 1; ++Dz)
+			{
+				const FIntVector Voxel = Base + FIntVector(Dx, Dy, Dz);
+				uint8 CoalBlockID = 0;
+				if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, CoalBlockID)
+					&& CoalBlockID == static_cast<uint8>(EBlockType::Coal_Ore))
+				{
+					if (SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Air)))
+					{
+						++Removed;
+					}
+				}
+			}
 		}
 	}
 
 	BatteryCharges.Reset();
 	PoweredCables.Reset();
 	NetworkPoweredLamps.Reset();
-	BatteriesPoweringLamps.Reset();
+	PoweredLamps.Reset();
+	ShedLamps.Reset();
+	BatteryChargeRateEU.Reset();
+	BatteryDischargeRateEU.Reset();
+	GeneratorLoadEU = 0.0f;
+	GeneratorSurplusEU = 0.0f;
+	bPowerNetworkValid = false;
 	if (bGeneratorRegistered
 		&& GeneratorVoxel.X == 5 && GeneratorVoxel.Y == 2 && GeneratorVoxel.Z == 77)
 	{
@@ -2083,10 +2260,10 @@ void AWorldGenerator::TickPower(const float DeltaTime)
 		}
 	}
 
-	// Rebuild the cable network before and after the battery tick: the first pass decides which
-	// batteries are supplying lamps, the second reflects the new charges for the light query.
+	// Rebuild allocates EU flow from the current charges; TickBatteries applies the resulting
+	// charge/discharge rates, and the second pass reflects the new charges for the light query.
 	RebuildPowerNetwork();
-	TickBatteries(Step, BatteriesPoweringLamps);
+	TickBatteries(Step);
 	RebuildPowerNetwork();
 
 	if (bPowerStateDirty)

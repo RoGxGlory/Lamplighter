@@ -165,7 +165,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | LIGHT-02b | Cable power network (6-neighbour flood fill) | LIGHT | M | **Done** | LIGHT-02a | 98/98 + standalone generator→cables→lamp→battery report; battery backup through the network validated |
 | LIGHT-02c | Battery persistence (save v4) | LIGHT | S | **Done** | LIGHT-02a | 98/98; battery voxel+charge in World.dat v4, v1–v3 readable, clamps |
 | LIGHT-02d | Battery charge indicator | LIGHT | S | **Done** | LIGHT-02a | 98/98; pooled cyan halo while charge > 0, refreshed on 0↔positive transitions; clear PIE capture remains |
-| LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Next** (02e) | LIGHT-02b/c/d | EU accounting, source priority, circuit shedding, multi-circuit soak |
+| LIGHT-02e | EU accounting, source priority, circuit shedding | LIGHT | M | **Done** | LIGHT-02b/c/d | 98/98 + standalone 5-lamp shed run (`powered=3 shed=2 discharge=3.0`), purge 0; ADR-0041 |
+| LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Next** (soak) | LIGHT-02b/c/d/e | Multi-circuit soak; per-circuit meters are future polish |
 | AI-04 | Multi-observer/last-seen Angel behavior | AI | L | **Later** | AI-02 | `weeping-angels.md` |
 | PERF-02 | Mob LODs + dithered fade | PERF | M | **Later** | — | `p1-remaining-plan.md` |
 | AUDIO-02 | Ambience, Angel cues, music | AUDIO | L | **Later** | AUDIO-01 | Audio GDD |

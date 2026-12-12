@@ -800,20 +800,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   a reload.
 - **Power field**: a lamp is powered when within `PowerFieldRadius` (8) Chebyshev blocks of the
   active generator, **or** within `BatteryPowerRadius` (8) of a charged battery.
-- **Battery (LIGHT-02a)**: capacity 600 s, charges at 5 s/s while inside the active generator
-  field, discharges at 1 s/s while the generator is offline and a lamp is within radius. Battery
-  positions come from the worker-extracted light-source list; charges are transient (not saved).
+- **Battery (LIGHT-02a)**: capacity 600 EU, charges at up to 5 EU/s while generator-reachable,
+  delivers at most 3 EU/s while the generator is offline. Battery positions come from the
+  worker-extracted light-source list; charges are saved in `World.dat` v4.
 - **Cables (LIGHT-02b)**: Cable block 31. `FloodPoweredCables` floods 6-neighbour cable blocks
   from the active generator and charged batteries; lamps adjacent to a powered cable are powered.
-  `RebuildPowerNetwork` runs around `TickBatteries`; a battery drains only when not charging and
-  a local or network lamp draws from it. Standalone report: generator on → 2 cables/1 lamp/battery
-  charging; generator off → cables/lamp still powered by the battery and charge dropping.
+  `RebuildPowerNetwork` runs around `TickBatteries`.
+- **EU accounting and shedding (LIGHT-02e)**: 1 EU = one lamp for one second. Lamps draw
+  `LampDrawEUPerSecond` (1); the active generator supplies `GeneratorOutputEUPerSecond` (5); a
+  battery delivers at most `BatteryDischargeLimitEUPerSecond` (3). Lamps are allocated in voxel
+  order: generator first (field or generator cable flood), then batteries by descending charge
+  (voxel tie-break). Lamps beyond the combined budget go to `ShedLamps` and contribute no light.
+  Generator surplus charges generator-reachable batteries evenly (≤5 EU/s each). Standalone
+  reports: generator on 1 lamp → `loadEU=1.0 surplusEU=4.0`; 5 lamps → `loadEU=5.0 poweredLamps=5`;
+  generator off with 5 lamps → `poweredLamps=3 shedLamps=2 dischargeEU=3.0`.
 - **Battery persistence (LIGHT-02c)**: `World.dat` v4 adds `FSavedBattery` voxel+charge entries;
   v1–v3 still load with an empty battery list. Charges are clamped to capacity and pruned when the
-  battery block disappears.
+  battery block disappears. The scalar is EU 1:1, so v4 stays valid after LIGHT-02e.
 - **Charge indicator (LIGHT-02d)**: a charged battery acquires a dim cyan pooled point light above
   it; the light appears/disappears on 0↔positive charge transitions via `RefreshLightSources`.
-  EU accounting/shedding remain.
 - **Gameplay light**: `GetPowerLightAt` returns `max(0, 15 - distance)` within 8 blocks;
   `VoxelLightQuery::CalculateLightLevel` takes the max of sky, torch and powered-lamp light, so
   mob spawning and the Angel darkness gate respect lamps. An unpowered lamp contributes 0.
@@ -822,12 +827,15 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   pool remains capped at 16 shadowless lights.
 - **Playtest kit**: `GivePowerKit` and `mdw.Power.GiveKit` add generator/lamp/coal/battery to
   quick slots; this is a temporary acquisition path until crafted power blocks exist.
-- **Tests/evidence**: `Lamplighter.Power.Rules` (generator fuel + battery charge/discharge); PIE
-  evidence for the lamp in `production/evidence/light-01-powered-lamp-2026-12-12.md`; battery
-  evidence `production/evidence/light-02a-battery-2026-12-12.md`; suite **98/98**.
-- **ADR**: `Docs/architecture/adr-0031-light-power-v1.md`.
-- **Not yet implemented**: cables/network BFS, battery persistence/charge indicator, EU
-  accounting, multiple circuits/shedding, crafted acquisition, authored art/data rows.
+- **Tests/evidence**: `Lamplighter.Power.Rules` (generator fuel, battery charge/discharge, EU
+  allocation/shedding); PIE evidence for the lamp in
+  `production/evidence/light-01-powered-lamp-2026-12-12.md`; battery evidence
+  `production/evidence/light-02a-battery-2026-12-12.md`; shedding/priority evidence
+  `production/evidence/light-02e-eu-shedding-2026-12-12.md`; suite **98/98**.
+- **ADR**: `Docs/architecture/adr-0031-light-power-v1.md`,
+  `Docs/architecture/adr-0041-light-eu-shedding.md`.
+- **Not yet implemented**: per-circuit meters/priority groups, multiple active generators,
+  crafted acquisition, authored art/data rows.
 
 ### 23. Heightmaps (VOX-02)
 

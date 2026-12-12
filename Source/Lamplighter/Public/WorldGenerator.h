@@ -854,8 +854,12 @@ public:
 		FPOIItemStack& OutTaken,
 		int32& OutRemainingStacks);
 
-	/** Debug: build a generator -> cables -> lamp + battery network next to the player. */
-	void DebugBuildPowerNetwork();
+	/**
+	 * Debug: build a generator -> cables -> lamp + battery network next to the player.
+	 * ExtraLamps adds up to four lamps around the second cable; InitialBatteryChargeEU seeds
+	 * the battery so a shedding run can start with backup power.
+	 */
+	void DebugBuildPowerNetwork(int32 ExtraLamps = 0, float InitialBatteryChargeEU = 0.0f);
 
 	/** Debug: log the current cable/battery/lamp power state. */
 	void DebugReportPowerNetwork() const;
@@ -1080,24 +1084,33 @@ private:
 	float PowerTickAccumulator = 0.0f;
 	bool bPowerStateDirty = false;
 
-	/** Battery charges in seconds, keyed by world voxel. Not persisted yet. */
+	/** Battery charges in EU, keyed by world voxel. Persisted in World.dat v4+. */
 	TMap<FIntVector, float> BatteryCharges;
 
-	/** Cables reachable from an active source, and lamps adjacent to those cables. */
+	/** Cables reachable from any active source, and lamps supplied by that network. */
 	TSet<FIntVector> PoweredCables;
 	TSet<FIntVector> NetworkPoweredLamps;
 
-	/** Batteries whose cable network currently reaches a lamp (backup discharge). */
-	TSet<FIntVector> BatteriesPoweringLamps;
+	/** Lamps the current EU allocation supplies; everything else in the network is shed. */
+	TSet<FIntVector> PoweredLamps;
+	TSet<FIntVector> ShedLamps;
 
-	/** Rebuild the cable network from cached light sources + battery charges. */
+	/** EU/s the active generator spends on lamps and leaves for charging. */
+	float GeneratorLoadEU = 0.0f;
+	float GeneratorSurplusEU = 0.0f;
+
+	/** EU/s charged into / drawn from each tracked battery during the current power step. */
+	TMap<FIntVector, float> BatteryChargeRateEU;
+	TMap<FIntVector, float> BatteryDischargeRateEU;
+
+	/** True after the first rebuild; before that, lamps fall back to the legacy field test. */
+	bool bPowerNetworkValid = false;
+
+	/** Rebuild the cable network and allocate EU to lamps, batteries and shedding. */
 	void RebuildPowerNetwork();
 
-	/** Charge/discharge tracked batteries and refresh power lights on on/off transitions. */
-	void TickBatteries(float DeltaSeconds, const TSet<FIntVector>& NetworkBatteries);
-
-	/** True when a lamp light source is within RadiusBlocks of Voxel. */
-	bool HasLampNearVoxel(const FIntVector& Voxel, int32 RadiusBlocks) const;
+	/** Apply the rates computed by RebuildPowerNetwork and refresh lights on transitions. */
+	void TickBatteries(float DeltaSeconds);
 
 	FIntVector DebugLampVoxel = FIntVector(-1, -1, -1);
 	FIntVector DebugBatteryVoxel = FIntVector(-1, -1, -1);

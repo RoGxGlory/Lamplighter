@@ -114,7 +114,7 @@ Scope:
    - [x] Cable network (LIGHT-02b, 2026-12-12; 6-neighbour flood fill; standalone generator→cables→lamp→battery validated).
    - [x] Battery persistence (LIGHT-02c, 2026-12-12; World.dat v4, v1–v3 readable).
    - [x] Battery charge indicator (LIGHT-02d, 2026-12-12; pooled cyan halo).
-   - [ ] EU accounting, source priority and circuit shedding (LIGHT-02e).
+   - [x] EU accounting, source priority and circuit shedding (LIGHT-02e, 2026-12-12; ADR-0041).
 4. **Combat feedback**
    - [x] Damage vignette, low-health pulse and player death screen (UI-01a, 2026-12-12).
    - [x] Hit cue, camera shake, type-coloured vignette and procedural impact VFX/SFX (COMBAT-06 v1, 2026-12-12).

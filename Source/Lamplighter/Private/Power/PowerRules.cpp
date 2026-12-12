@@ -77,6 +77,22 @@ namespace LamplighterPower
 		return OutPoweredCables.Num();
 	}
 
+	int32 AllocateLampSupply(
+		const int32 LampCount,
+		const float SupplyEUPerSecond,
+		const float DrawPerLampEUPerSecond)
+	{
+		if (LampCount <= 0 || SupplyEUPerSecond <= 0.0f || DrawPerLampEUPerSecond <= 0.0f)
+		{
+			return 0;
+		}
+
+		// The epsilon keeps an exact budget (5 EU/s / 1 EU per lamp) from flooring to 4.
+		const int32 MaxBySupply = FMath::FloorToInt(
+			SupplyEUPerSecond / DrawPerLampEUPerSecond + KINDA_SMALL_NUMBER);
+		return FMath::Clamp(MaxBySupply, 0, LampCount);
+	}
+
 	float TickBatteryCharge(
 		const float Charge,
 		const float DeltaSeconds,

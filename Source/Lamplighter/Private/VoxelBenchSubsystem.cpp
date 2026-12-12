@@ -145,6 +145,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchClearInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchClearInventory"));
 	bBenchOpenInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchOpenInventory"));
 	bBenchPowerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerTest"));
+	bBenchPowerShedTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerShed"));
 	bBenchPurgePower = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgePower"));
 	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
@@ -446,6 +447,11 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		{
 			ResolveGenerator()->DebugBuildPowerNetwork();
 		}
+		if (bBenchPowerShedTest)
+		{
+			// Five lamps total, battery pre-charged so the offline pass has 3 EU/s to shed.
+			ResolveGenerator()->DebugBuildPowerNetwork(4, 600.0f);
+		}
 		if (bBenchPurgePower)
 		{
 			ResolveGenerator()->PurgePowerTestNetwork();
@@ -495,7 +501,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		}
 	}
 
-	if (bBenchPowerTest)
+	if (bBenchPowerTest || bBenchPowerShedTest)
 	{
 		if (Rows.Num() == 200)
 		{
@@ -505,7 +511,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		{
 			ResolveGenerator()->DebugReportPowerNetwork();
 		}
-		if (Rows.Num() == 250)
+		if (bBenchPowerTest && Rows.Num() == 250)
 		{
 			FScreenshotRequest::RequestScreenshot(TEXT("light-02d-battery"), false, false);
 		}

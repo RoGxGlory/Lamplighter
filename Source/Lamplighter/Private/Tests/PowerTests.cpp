@@ -83,6 +83,28 @@ bool FPowerRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("battery discharge floors at zero"), Charge, 0.0f, 0.001f);
 	Charge = LamplighterPower::TickBatteryCharge(200.0f, 5.0f, true, true);
 	TestEqual(TEXT("charging wins over discharging"), Charge, 225.0f, 0.001f);
+
+	// EU accounting and shedding.
+	TestEqual(TEXT("generator output powers five lamps"),
+		LamplighterPower::AllocateLampSupply(8, LamplighterPower::GeneratorOutputEUPerSecond), 5);
+	TestEqual(TEXT("one battery supplies three lamps"),
+		LamplighterPower::AllocateLampSupply(
+			8, LamplighterPower::BatteryDischargeLimitEUPerSecond), 3);
+	TestEqual(TEXT("generator plus one battery supplies eight lamps"),
+		LamplighterPower::AllocateLampSupply(
+			10,
+			LamplighterPower::GeneratorOutputEUPerSecond
+				+ LamplighterPower::BatteryDischargeLimitEUPerSecond), 8);
+	TestEqual(TEXT("partial supply sheds the extra lamp"),
+		LamplighterPower::AllocateLampSupply(4, 3.5f), 3);
+	TestEqual(TEXT("no supply sheds every lamp"),
+		LamplighterPower::AllocateLampSupply(4, 0.0f), 0);
+	TestEqual(TEXT("negative supply is ignored"),
+		LamplighterPower::AllocateLampSupply(4, -2.0f), 0);
+
+	Charge = LamplighterPower::TickBatteryCharge(
+		100.0f, 2.0f, false, true, LamplighterPower::BatteryCapacityEU, 5.0f, 2.5f);
+	TestEqual(TEXT("battery drains at the allocated circuit draw"), Charge, 95.0f, 0.001f);
 	return true;
 }
 

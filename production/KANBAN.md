@@ -298,7 +298,7 @@ Dates are sprint buckets, not calendar promises.
 | M3-S20 | POI-03b | Deterministic structure placement | L | 7.5 | POI-03a | Same seed → same POIs; no overlap; boundary tests. |
 | M3-S21 | CAM-01a | Powered camera actor + observation | L | 7.5 | LIGHT-01 | Camera observes the Angel and feeds the observation latch. |
 | M3-S22 | CAM-01b | Camera operator + power dependency | L | 7.5 | CAM-01a, LIGHT-01 | Operator staffing; power loss disables observation. |
-| M3-S23 | LIGHT-02 | Power shedding/generator/battery loop | L | 7.5 | LIGHT-01 | **02a battery + 02b cables done 2026-12-12**; PIE soak, persistence, shedding remain. |
+| M3-S23 | LIGHT-02 | Power shedding/generator/battery loop | L | 7.5 | LIGHT-01 | **02a–02e done 2026-12-12** (EU accounting/shedding); multi-circuit soak remains. |
 | M3-S24 | COLONY-01a | NPC records + schedules | L | 7.5 | POI-03b | NPC records, daily schedules, save/load. |
 | M3-S25 | COLONY-01b | Jobs + recruitment | L | 7.5 | COLONY-01a | Jobs, recruitment, persistence, no duplicate labour. |
 | M3-S26 | QA-04 | Automated PIE scenario runner | L | 7.5 | — | Scripted explore/encounter/save scenario runs unattended. |
@@ -404,6 +404,7 @@ M0 and the current sprint, so the board does not re-open them:
 - LIGHT-02b - cable network: Cable block, 6-neighbour flood fill from generator/batteries, network lamps and battery drain attribution; 98/98 + standalone generator→cables→lamp→battery report (2026-12-12).
 - LIGHT-02c - battery persistence: World.dat v4 battery voxel/charge table, v1–v3 readable, clamps; 98/98; indicator/EU/shedding remain (2026-12-12).
 - LIGHT-02d - battery charge indicator: pooled cyan halo above charged batteries, refresh on 0↔positive; 98/98; clear PIE capture remains (2026-12-12).
+- LIGHT-02e - EU accounting: 1 EU = one lamp-second, generator 5 EU/s, battery 3 EU/s discharge cap, generator-first priority, deterministic voxel-order shedding, surplus charging; standalone 5-lamp run powered 3/shed 2; 98/98 (2026-12-12).
 - VOX-02 - edit-safe heightmaps and heightmap-led spawn scan (2026-12-12).
 - LOOT-02 - chapel container one-time loot and persisted looted ids (ADR-0032) (2026-12-12).
 - UI-02a - live 9-slot inventory and Angel threat rim (ADR-0033) (2026-12-12).

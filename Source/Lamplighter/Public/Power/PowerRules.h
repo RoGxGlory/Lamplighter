@@ -26,14 +26,36 @@ namespace LamplighterPower
 	/** A charged battery powers lamps within this Chebyshev radius. */
 	constexpr int32 BatteryPowerRadius = 8;
 
-	/** Full battery capacity, in seconds of one-lamp draw. */
+	/** Full battery capacity, in EU (= seconds of one-lamp draw). */
 	constexpr float BatteryCapacitySeconds = 600.0f;
 
-	/** Charging speed while the generator field reaches the battery. */
+	/** Canonical name for the battery budget once EU accounting is enabled. */
+	constexpr float BatteryCapacityEU = BatteryCapacitySeconds;
+
+	/** One standard electric lamp draws this much per second. */
+	constexpr float LampDrawEUPerSecond = 1.0f;
+
+	/** An active generator supplies this much per second. */
+	constexpr float GeneratorOutputEUPerSecond = 5.0f;
+
+	/** A charged battery delivers at most this much per second (circuit shedding limit). */
+	constexpr float BatteryDischargeLimitEUPerSecond = 3.0f;
+
+	/** Maximum charge rate of one battery while the generator has surplus. */
 	constexpr float BatteryChargePerSecond = 5.0f;
 
-	/** Discharge speed while the battery powers at least one lamp. */
+	/** Legacy flat discharge used before EU accounting; kept for saved-state compatibility. */
 	constexpr float BatteryDischargePerSecond = 1.0f;
+
+	/**
+	 * Allocate a supply budget across lamps, in deterministic input order. Each powered lamp
+	 * consumes LampDrawEUPerSecond; lamps beyond the budget are shed. Pure so the shedding
+	 * policy can be tested without a world.
+	 */
+	LAMPLIGHTER_API int32 AllocateLampSupply(
+		int32 LampCount,
+		float SupplyEUPerSecond,
+		float DrawPerLampEUPerSecond = LampDrawEUPerSecond);
 
 	/**
 	 * Advance a battery charge in [0, Capacity]. Charging wins over discharging; the result is
