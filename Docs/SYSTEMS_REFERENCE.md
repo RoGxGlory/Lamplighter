@@ -846,6 +846,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: container UI, per-stack take/leave, item registry (ingots/tools),
   readable notes, opened-container visual.
 
+### 25. Inventory and threat UI (UI-02a)
+
+- **Panel**: `UInventoryWidget` is a native C++ panel created by `AGameplayPlayerController`
+  (Tab). It replaces the old 36-slot placeholder with the nine slots the game actually has.
+- **Read-only model**: `RefreshFromInventory` reads `UQuickSlotsInventorySystem::GetAllQuickSlots`
+  and the owning pawn's `UPlayerVitalSystem`; it owns no items, vitals or selection. It refreshes
+  on open and every 0.25 s while visible. The world is not paused.
+- **Slots**: icons from `AChunkActor::GetBlockIconTexture`, counts and key numbers, sodium ring
+  on the selected slot, selected block name, and a text state summary (HP/stamina/armor/XP).
+- **Threat rim**: pure `LamplighterUI::IsThreatInRange` (<15 blocks) and `ComputeThreatPulse`
+  (0.8 Hz); the panel finds the nearest alive `WeepingAngel` and maps the pulse to a 6 px
+  0.08–0.20 alpha rim. No icon, arrow, number or text.
+- **HUD rule**: no health/stamina bars; the damage vignette (UI-01a) is the health presentation.
+- **Tests/evidence**: `Lamplighter.UI.ThreatRules`; PIE evidence with inventory/threat captures
+  in `production/evidence/ui-02-inventory-2026-12-12.md`; suite 77/77.
+- **ADR**: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
+- **Not yet implemented**: drag/drop, split/take, crafting tab, ITEM-01/ITEM-02 view model,
+  audio/desaturation threat cues, HUD restyle of the legacy Blueprint bar.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

@@ -54,6 +54,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Feedback")
 	UCombatFeedbackWidget* GetCombatFeedbackWidget() const { return CombatFeedbackWidget; }
 
+	/** Inventory panel for diagnostics/PIE. */
+	UFUNCTION(BlueprintPure, Category = "UI")
+	UInventoryWidget* GetInventoryWidget() const { return InventoryWidget; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

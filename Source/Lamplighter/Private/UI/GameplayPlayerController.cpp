@@ -371,6 +371,7 @@ void AGameplayPlayerController::ShowInventory()
 	if (InventoryWidget)
 	{
 		InventoryWidget->SetVisibility(ESlateVisibility::Visible);
+		InventoryWidget->RefreshFromInventory();
 	}
 
 	FInputModeGameAndUI InputMode;

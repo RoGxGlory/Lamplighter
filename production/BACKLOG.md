@@ -58,10 +58,10 @@ next. Update status on the board, not here, so there is one source of truth.
 | LIGHT | Torches, generators, powered lights, power budget | Generator + powered lamp v1 done 2026-12-12; cables/battery/grid pending |
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
-| UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
+| UI | HUD, inventory, crafting, death, accessibility | Damage vignette/death screen + live inventory/threat rim done 2026-12-12; crafting/ITEM-02 + HUD restyle pending |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 76 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 77 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -122,6 +122,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen done 2026-12-12 (UI-01a); HUD restyle remains; `design/ui/ui-direction.md` |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
+| UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
 | PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **Next** | VOX-01 | VoxelBench |
 | QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
@@ -291,6 +292,19 @@ next. Update status on the board, not here, so there is one source of truth.
 - ADR: `Docs/architecture/adr-0032-poi-container-loot.md`.
 - Remaining: container UI, per-stack take/leave, ITEM-01 item registry/ingots/tools, readable
   notes, opened-container visual.
+
+### UI-02a — Live inventory + threat rim (Done 2026-12-12)
+
+- `UInventoryWidget` replaced the 36-slot placeholder with the nine real quick slots, icons,
+  counts, selected ring/name and a text vitals/XP summary. It reads the quick-slot facade and
+  `UPlayerVitalSystem`; it owns no state and refreshes every 0.25 s while open.
+- The world is not paused. An Angel within 15 blocks drives a 6 px warm rim pulsing at 0.8 Hz;
+  `ThreatRules` is pure and tested.
+- Tests: `Lamplighter.UI.ThreatRules`; PIE evidence
+  `production/evidence/ui-02-inventory-2026-12-12.md`; suite 77/77.
+- ADR: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
+- Remaining: drag/drop, split/take, crafting tab, ITEM-01/ITEM-02 view model, audio/desaturation
+  threat cues, HUD restyle of the legacy Blueprint bar.
 
 ### VOX-01 / VOX-02 - Paletted storage + heightmaps
 

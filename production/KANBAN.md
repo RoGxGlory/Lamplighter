@@ -35,7 +35,7 @@
 ### Definition of Done
 
 - Code builds (`LamplighterEditor`).
-- Full automation suite green (currently **76/76**).
+- Full automation suite green (currently **77/77**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
 - No P0/P1 regression.
@@ -180,19 +180,21 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **LIGHT-01** - generator, coal fuel, powered lamp (ADR-0031) - Done 2026-12-12 |
 | | | | | **VOX-02** - edit-safe heightmaps + spawn scan - Done 2026-12-12 |
 | | | | | **LOOT-02** - chapel container one-time loot (ADR-0032) - Done 2026-12-12 |
+| | | | | **UI-02a** - live inventory + Angel threat rim (ADR-0033) - Done 2026-12-12 |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |
-| | | | | **QA-01** - full suite **76/76** - Done 2026-12-12 |
+| | | | | **QA-01** - full suite **77/77** - Done 2026-12-12 |
 
-**Next action:** HUD/inventory UI pass, then the async voxel pipeline. Evidence:
+**Next action:** async voxel pipeline (`VOX-01`/`03`/`04`). Evidence:
 `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`,
 `production/evidence/ai-02-convergence-2026-12-12.md`,
 `production/evidence/combat-05-death-pipeline-2026-12-12.md`,
 `production/evidence/combat-06-cues-2026-12-12.md`,
 `production/evidence/light-01-powered-lamp-2026-12-12.md`,
 `production/evidence/vox-02-heightmap-2026-12-12.md`,
-`production/evidence/loot-01-container-2026-12-12.md` and
+`production/evidence/loot-01-container-2026-12-12.md`,
+`production/evidence/ui-02-inventory-2026-12-12.md` and
 `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
 
 ---
@@ -362,7 +364,7 @@ M5 gate: **~2029-08**. Goal: beta, certification, launch.
 M0 and the current sprint, so the board does not re-open them:
 
 - ARCH-01/02/03 — paths to `F:`, ADR index 0001–0026, roadmap and backlog.
-- QA-01 — full suite **76/76** (2026-12-12).
+- QA-01 — full suite **77/77** (2026-12-12).
 - QA-02 — PIE combat/spawn/movement/grounding/respawn smoke.
 - AI-01 — Angel stalk/latch/contact/breach/dormancy PIE evidence (2026-12-12).
 - CONTENT-01 — `BP_Mob_*` CDOs re-synced and saved (2026-12-12).
@@ -381,6 +383,7 @@ M0 and the current sprint, so the board does not re-open them:
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).
 - VOX-02 - edit-safe heightmaps and heightmap-led spawn scan (2026-12-12).
 - LOOT-02 - chapel container one-time loot and persisted looted ids (ADR-0032) (2026-12-12).
+- UI-02a - live 9-slot inventory and Angel threat rim (ADR-0033) (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.
