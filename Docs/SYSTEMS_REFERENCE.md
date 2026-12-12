@@ -159,8 +159,13 @@ Quickbar inventory management, dynamic opacity, and item drop launching.
 - **Functions**:
   - `TryAddItemToPlayerInventory(AActor* PlayerActor, uint8 BlockID, int32 Count, int32& OutRemainingCount)`: Stacks items up to 64, finds first empty slot, and updates HUD.
   - `RefreshQuickSlotVisual(UUserWidget* QuickSlotsWidget, int32 SlotIndex, uint8 BlockID, int32 ItemCount, const FName& BlockName)`:
-    - Sets slot texture and item name text.
+    - Sets slot texture and item name text. A slot is filled when `ItemCount > 0` and either the
+      block id or the authoritative item id is valid, so non-block items (ingots, coal, sticks)
+      no longer disappear from the HUD; the icon comes from `FItemRegistry::Get().GetIcon` and
+      falls back to the block texture.
     - **Dynamic Opacity Rule**: When item present, `SetRenderOpacity(1.0f)` and `SetVisibility(Visible)`. When empty, `SetRenderOpacity(0.0f)` and `SetVisibility(Hidden)`.
+    - Count text is only drawn when the `WB_QuickSlots` asset provides a matching text widget;
+      the current asset has icons/ItemName only, so stack counts are UI-01 restyle work.
   - `DropItemFromInventory(AActor* PlayerActor, int32 SlotIndexOverride)`:
     - Contextual: In gameplay, drops 1 item from the selected quickslot (`SelectedID - 1`). In an inventory/container panel, drops from the mouse-hovered slot.
     - Decrements stack count by 1 (clearing slot when empty).

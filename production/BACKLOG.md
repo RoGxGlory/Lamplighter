@@ -127,6 +127,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-02c | Native item furnace panel | ITEM | M | **Done** | ITEM-01b | 98/98; FOURNAGE panel (ore/fuel/output, progress, collect/close) opened on interaction; screenshot |
 | ITEM-02d | Native POI container panel | ITEM | M | **Done** | POI/ITEM-01a | 98/98; contents query + RELIQUAIRE panel with row icons/names/counts, take-all/close; screenshot |
 | ITEM-02e | Per-stack container take + remaining persistence | ITEM | M | **Done** | ITEM-02d | 98/98; FPOIContainerState, per-row PRENDRE, save v5, v1–v4 readable |
+| ITEM-02f | Non-block items in the legacy quick-slot HUD | ITEM | S | **Done** | ITEM-02e | 98/98; ItemID-aware icon/name, iron ingot screenshot; count text needs UI-01 asset change |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02f) | ITEM-01 | View model/drag-drop, split stacks, containers beyond the chapel, legacy HUD restyle |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |

@@ -215,13 +215,20 @@ void UQuickSlotsInventorySystem::RefreshQuickSlotVisual(
 		}
 	}
 
-	const bool bHasItem = (BlockID != 0 && ItemCount > 0);
+	// Non-block items have BlockID 0; resolve the authoritative item id so ingots/tools still
+	// show their icon, count and name in the legacy Blueprint HUD.
+	const int32 SlotItemID = GetQuickSlotItemID(SlotIndex - 1);
+	const bool bHasItem = (ItemCount > 0) && (BlockID != 0 || SlotItemID > 0);
 
 	if (SlotImage)
 	{
 		if (bHasItem)
 		{
-			UTexture2D* Icon = AChunkActor::GetBlockIconTexture(BlockID);
+			UTexture2D* Icon = SlotItemID > 0 ? FItemRegistry::Get().GetIcon(SlotItemID) : nullptr;
+			if (!Icon)
+			{
+				Icon = AChunkActor::GetBlockIconTexture(BlockID);
+			}
 			if (Icon)
 			{
 				SlotImage->SetBrushFromTexture(Icon, true);
@@ -323,6 +330,10 @@ void UQuickSlotsInventorySystem::RefreshQuickSlotVisual(
 			if (bHasItem && !BlockName.IsNone())
 			{
 				NameTextBlock->SetText(FText::FromName(BlockName));
+			}
+			else if (bHasItem && SlotItemID > 0)
+			{
+				NameTextBlock->SetText(FItemRegistry::Get().GetDisplayName(SlotItemID));
 			}
 			else
 			{

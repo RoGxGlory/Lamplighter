@@ -133,6 +133,9 @@ private:
 	/** Build a 5-lamp network, force the generator offline and log the battery shedding. */
 	bool bBenchPowerShedTest = false;
 
+	/** Capture the quick-slot HUD after a -VoxelBenchGiveItem grant. */
+	bool bBenchHudShot = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 
