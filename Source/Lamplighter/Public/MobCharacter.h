@@ -312,6 +312,9 @@ private:
 	/** Instigator captured while an instant effect resolves, so death keeps kill attribution. */
 	TWeakObjectPtr<AActor> PendingDamageInstigator;
 
+	/** Damage category captured alongside the instigator for the death event. */
+	EDamageType PendingDamageType = EDamageType::Generic;
+
 	bool bAbilitySystemInitialized = false;
 
 	/** Handle sunlight burning (legacy per-frame; retained for compatibility) */
@@ -344,8 +347,8 @@ private:
 	/** Find the closest player pawn */
 	APawn* FindClosestPlayer() const;
 
-	/** Handle mob death — spawn drops and XP orbs */
-	void HandleDeath(AActor* Killer);
+	/** Handle mob death: publish one death event, spawn drops and XP orbs. */
+	void HandleDeath(AActor* Killer, EDamageType DamageType);
 
 	/** Spawn item drops from mob's loot table */
 	void SpawnDrops();

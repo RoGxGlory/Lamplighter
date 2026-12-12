@@ -10,6 +10,7 @@
 #include "GameplayPlayerController.generated.h"
 
 class UCombatFeedbackWidget;
+class UDeathPipelineSubsystem;
 
 UCLASS()
 class LAMPLIGHTER_API AGameplayPlayerController : public APlayerController
@@ -32,6 +33,11 @@ public:
 	/** Trace the view and damage the first mob in reach. Returns true when a mob was hit. */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	bool TryMeleeAttack();
+
+public:
+	/** World death pipeline, for kill counters and quest/UI observers. */
+	UFUNCTION(BlueprintPure, Category = "Combat|Death")
+	UDeathPipelineSubsystem* GetDeathPipeline() const;
 
 protected:
 	virtual void BeginPlay() override;

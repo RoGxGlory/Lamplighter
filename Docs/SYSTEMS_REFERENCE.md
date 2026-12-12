@@ -712,8 +712,7 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `Lamplighter.AI.ConvergenceStrength`; PIE evidence in
   `production/evidence/ai-02-convergence-2026-12-12.md`.
 - **ADR**: `Docs/architecture/adr-0028-typed-damage.md`.
-- **Not yet implemented**: generic status effects (`COMBAT-04`), the cross-actor death pipeline
-  (`COMBAT-05`; the player death panel exists, section 19), hit VFX/SFX (`COMBAT-06`),
+- **Not yet implemented**: generic status effects (`COMBAT-04`), hit VFX/SFX (`COMBAT-06`),
   multi-nest convergence (`AI-02b`).
 
 ### 19. Combat feedback UI (`UCombatFeedbackWidget`, `AGameplayPlayerController`)
@@ -736,8 +735,30 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   tree is built in C++, so no widget Blueprint is required.
 - **Tests/evidence**: full suite 68/68; PIE evidence with screenshots in
   `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
-- **Not yet implemented**: hit VFX/SFX and camera feedback (`COMBAT-06`), cross-actor death
-  pipeline (`COMBAT-05`), HUD restyle and accessibility (`UI-01`/`UI-03`).
+- **Not yet implemented**: hit VFX/SFX and camera feedback (`COMBAT-06`), HUD restyle and
+  accessibility (`UI-01`/`UI-03`).
+
+### 20. Death pipeline (`UDeathPipelineSubsystem`, `FDeathEvent`)
+
+- **Single observation point**: `UDeathPipelineSubsystem` is a world subsystem with a
+  Blueprint-assignable `OnDeathEvent` and a native `OnDeathEventNative`. Both carry
+  `FDeathEvent` (victim, killer, `EDamageType`, player flag, location, world time).
+- **One report per death**: `UPlayerVitalSystem::HandleDeath` and `AMobCharacter::HandleDeath`
+  call `ReportDeath` after their own alive→dead transition and guard on `bIsAlive`; a second
+  lethal hit cannot duplicate the event.
+- **Attribution**: while a GAS damage effect resolves, the player stores a pending
+  `FDamageContext` and the mob stores a pending instigator/type; the health-change callback uses
+  them when it triggers death. `Kill()` reports `Generic`.
+- **Despawn is not death**: `DespawnNaturally` never calls `HandleDeath`, so despawn cannot
+  report a death or produce loot/XP. Loot and XP remain in `AMobCharacter::HandleDeath`.
+- **Additive**: `OnPlayerDied` and `OnMobDied` remain for existing listeners; the player death
+  screen still binds to `OnPlayerDied`, and future kill counters/quests bind to the subsystem.
+- **Diagnostics**: `GetDeathCount()` and `AGameplayPlayerController::GetDeathPipeline()`.
+- **Tests/evidence**: `Lamplighter.Combat.DeathPipelineMob`,
+  `Lamplighter.Combat.DeathPipelinePlayer`; PIE evidence in
+  `production/evidence/combat-05-death-pipeline-2026-12-12.md`; full suite 70/70.
+- **ADR**: `Docs/architecture/adr-0029-death-pipeline.md`.
+- **Not yet implemented**: persisted kill statistics, kill-feed UI, cue routing (`COMBAT-06`).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

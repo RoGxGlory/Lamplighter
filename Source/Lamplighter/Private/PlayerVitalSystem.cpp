@@ -1,5 +1,7 @@
 #include "PlayerVitalSystem.h"
 
+#include "Combat/DeathPipelineSubsystem.h"
+
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "BaublesSystem.h"
@@ -224,7 +226,7 @@ void UPlayerVitalSystem::OnHealthAttributeChanged(const FOnAttributeChangeData& 
 
 	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
-		HandleDeath();
+		HandleDeath(PendingDamageContext);
 	}
 }
 
@@ -301,7 +303,9 @@ float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
 		}
 
 		const float HealthBefore = AttributeSet->GetHealth();
+		PendingDamageContext = InContext;
 		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, MitigatedDamage);
+		PendingDamageContext = FDamageContext();
 		const float ActualDamage = FMath::Max(0.0f, HealthBefore - AttributeSet->GetHealth());
 
 		UE_LOG(LogTemp, Log,
@@ -338,9 +342,9 @@ float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
 		MaxHealth,
 		InContext.Instigator ? *InContext.Instigator->GetName() : TEXT("None"));
 
-	if (CurrentHealth <= 0.0f)
+	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
-		HandleDeath();
+		HandleDeath(InContext);
 	}
 
 	return ActualDamage;
@@ -409,22 +413,27 @@ void UPlayerVitalSystem::Kill()
 		return;
 	}
 
+	FDamageContext Context;
+	Context.Type = EDamageType::Generic;
+
 	if (bGASInitialized && AbilitySystemComponent && AttributeSet)
 	{
 		const float RemainingHealth = AttributeSet->GetHealth();
 		if (RemainingHealth > 0.0f)
 		{
+			PendingDamageContext = Context;
 			CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, RemainingHealth);
+			PendingDamageContext = FDamageContext();
 		}
 		if (bIsAlive)
 		{
-			HandleDeath();
+			HandleDeath(Context);
 		}
 		return;
 	}
 
 	CurrentHealth = 0.0f;
-	HandleDeath();
+	HandleDeath(Context);
 }
 
 void UPlayerVitalSystem::Respawn(const FVector& SpawnLocation)
@@ -542,8 +551,12 @@ void UPlayerVitalSystem::RestoreSaveState(
 		CurrentHealth, MaxHealth, CurrentStamina, GetArmorValue(), Level, CurrentXP, XPToNextLevel);
 }
 
-void UPlayerVitalSystem::HandleDeath()
+void UPlayerVitalSystem::HandleDeath(const FDamageContext& Context)
 {
+	if (!bIsAlive)
+	{
+		return;
+	}
 	bIsAlive = false;
 
 	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
@@ -556,6 +569,19 @@ void UPlayerVitalSystem::HandleDeath()
 	}
 
 	UE_LOG(LogTemp, Warning, TEXT("PlayerVitals: Player died!"));
+	if (UWorld* World = GetWorld())
+	{
+		if (UDeathPipelineSubsystem* Deaths = World->GetSubsystem<UDeathPipelineSubsystem>())
+		{
+			Deaths->ReportDeath(FDeathEvent(
+				GetOwner(),
+				Context.Instigator,
+				Context.Type,
+				true,
+				GetOwner() ? GetOwner()->GetActorLocation() : FVector::ZeroVector,
+				World->GetTimeSeconds()));
+		}
+	}
 	OnPlayerDied.Broadcast();
 
 	if (bAutoRespawn)

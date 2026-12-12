@@ -49,7 +49,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
 | SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done; convergence v1 done; other POI families next |
-| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + player death screen done; cross-actor pipeline/cues next |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + unified death pipeline + player death screen done; cues next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
@@ -61,7 +61,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 68 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 70 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -109,7 +109,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |
 | COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Done** | COMBAT-01 | Gap register §11 |
 | COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
-| COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Next** | COMBAT-03 | Player death panel done (UI-01a); cross-actor pipeline remains |
+| COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Done** | COMBAT-03 | ADR-0029; player panel UI-01a; PIE evidence 2026-12-12 |
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Next** | — | ADR-0023 follow-up |
 | ITEM-01 | Item registry + stack/component model | ITEM | XL | **Later** | — | Gap register §8 |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Gap register §8 |
@@ -212,7 +212,7 @@ next. Update status on the board, not here, so there is one source of truth.
 - Poison/Drowning floor at 1 HP; every other type can kill.
 - Call sites typed: player melee, mob melee, projectile, creeper, eye beam, sunlight.
 - ADR-0028; tests `Lamplighter.Combat.DamageTypeRules`, `Lamplighter.Combat.PlayerDamageContext`.
-- Remaining: COMBAT-04 status effects, COMBAT-05 cross-actor death pipeline, COMBAT-06 cues.
+- Remaining: COMBAT-04 status effects and COMBAT-06 cues.
 
 ### UI-01a — Combat damage vignette + death screen (Done 2026-12-12)
 
@@ -227,7 +227,23 @@ next. Update status on the board, not here, so there is one source of truth.
   `bAutoRespawn` is false); hidden again when health becomes positive.
 - No UI-owned gameplay state; the widget tree is C++-only.
 - PIE evidence with screenshots: `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
-- Remaining for UI-01: HUD restyle; COMBAT-05 pipeline and COMBAT-06 cues are separate cards.
+- Remaining for UI-01: HUD restyle; COMBAT-06 cues are a separate card.
+
+### COMBAT-05 — Unified death pipeline (Done 2026-12-12)
+
+- `UDeathPipelineSubsystem` (world subsystem) exposes `FDeathEvent` through a Blueprint
+  delegate and a native multicast: victim, killer, `EDamageType`, player flag, location, time.
+- `UPlayerVitalSystem::HandleDeath` and `AMobCharacter::HandleDeath` report exactly once after
+  their alive→dead transition; `bIsAlive` guards duplicates.
+- Pending `FDamageContext`/damage type is captured while GAS resolves, so the health callback
+  keeps attribution; `Kill()` reports `Generic`.
+- Despawn never calls `HandleDeath`, so it cannot report a death or produce loot/XP.
+- Additive: `OnPlayerDied`/`OnMobDied` still work; `AGameplayPlayerController::GetDeathPipeline()`
+  exposes the subsystem for future kill counters/quests.
+- Tests: `Lamplighter.Combat.DeathPipelineMob`, `.DeathPipelinePlayer`; PIE evidence
+  `production/evidence/combat-05-death-pipeline-2026-12-12.md`; suite 70/70.
+- ADR: `Docs/architecture/adr-0029-death-pipeline.md`.
+- Remaining: persisted kill statistics, kill-feed UI, cue routing (`COMBAT-06`).
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 
@@ -259,11 +275,12 @@ next. Update status on the board, not here, so there is one source of truth.
 - ADR: `Docs/architecture/adr-0026-world-save-v2.md`; tests: `Lamplighter.Save.*`.
 - Remaining: POI instance section once `POI-02` exists; async encode is `SAVE-02`.
 
-### COMBAT-03 / COMBAT-05 — Damage types + death pipeline
+### COMBAT-03 / COMBAT-05 — Damage types + death pipeline (Done 2026-12-12)
 
 - Damage carries category, instigator, and source.
 - Armor/immunity/status interactions are explicit per category.
 - Player and mob death share one observable pipeline; loot/XP only on death, not despawn.
+- Typed damage is ADR-0028; the shared event is ADR-0029.
 
 ---
 

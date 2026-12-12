@@ -14,6 +14,7 @@
 #include "Navigation/VoxelPathfinder.h"
 #include "Simulation/WorldSimulationSubsystem.h"
 #include "World/EntityRecordSubsystem.h"
+#include "Combat/DeathPipelineSubsystem.h"
 #include "GAS/CharacterAttributeSet.h"
 #include "GAS/CharacterGameplayEffects.h"
 #include "AbilitySystemComponent.h"
@@ -413,8 +414,10 @@ float AMobCharacter::ApplyMobDamageContext(const FDamageContext& InContext)
 	{
 		const float HealthBefore = AttributeSet->GetHealth();
 		PendingDamageInstigator = InContext.Instigator;
+		PendingDamageType = InContext.Type;
 		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, DamageAmount);
 		PendingDamageInstigator.Reset();
+		PendingDamageType = EDamageType::Generic;
 		CurrentHealth = AttributeSet->GetHealth();
 		ActualDamage = FMath::Max(0.0f, HealthBefore - CurrentHealth);
 	}
@@ -465,7 +468,7 @@ float AMobCharacter::ApplyMobDamageContext(const FDamageContext& InContext)
 
 	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
-		HandleDeath(InContext.Instigator);
+		HandleDeath(InContext.Instigator, InContext.Type);
 	}
 
 	return ActualDamage;
@@ -1315,7 +1318,7 @@ void AMobCharacter::OnHealthAttributeChanged(const FOnAttributeChangeData& Data)
 	CurrentHealth = Data.NewValue;
 	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
-		HandleDeath(PendingDamageInstigator.Get());
+		HandleDeath(PendingDamageInstigator.Get(), PendingDamageType);
 	}
 }
 
@@ -1428,10 +1431,28 @@ AActor* AMobCharacter::GetPerceptionTarget() const
 
 // ==================== DEATH ====================
 
-void AMobCharacter::HandleDeath(AActor* Killer)
+void AMobCharacter::HandleDeath(AActor* Killer, const EDamageType DamageType)
 {
+	if (!bIsAlive)
+	{
+		return;
+	}
 	bIsAlive = false;
 	CurrentAIState = EMobAIState::Idle;
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UDeathPipelineSubsystem* Deaths = World->GetSubsystem<UDeathPipelineSubsystem>())
+		{
+			Deaths->ReportDeath(FDeathEvent(
+				this,
+				Killer,
+				DamageType,
+				false,
+				GetActorLocation(),
+				World->GetTimeSeconds()));
+		}
+	}
 
 	if (SunBurnHandle.IsValid() && AbilitySystemComponent)
 	{

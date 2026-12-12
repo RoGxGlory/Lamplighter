@@ -298,7 +298,9 @@ private:
 
 	void ProcessRegen(float DeltaTime);
 	void ProcessStaminaRegen(float DeltaTime);
-	void HandleDeath();
+
+	/** Apply the death transition and publish one FDeathEvent. */
+	void HandleDeath(const FDamageContext& Context);
 	void HandleRespawnTimer();
 	void RecalculateXPProgress();
 
@@ -311,4 +313,7 @@ private:
 	bool bGASInitialized = false;
 	FTimerHandle RespawnTimerHandle;
 	double LastMeleeAttackTime = -1000.0;
+
+	/** Context captured while a GAS damage effect resolves, so death keeps attribution. */
+	FDamageContext PendingDamageContext;
 };

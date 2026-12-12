@@ -1,5 +1,6 @@
 #include "UI/GameplayPlayerController.h"
 
+#include "Combat/DeathPipelineSubsystem.h"
 #include "Engine/World.h"
 #include "PlayerVitalSystem.h"
 #include "UI/CombatFeedbackWidget.h"
@@ -120,6 +121,11 @@ void AGameplayPlayerController::OnPossess(APawn* InPawn)
 	{
 		BindCombatFeedback();
 	}
+}
+
+UDeathPipelineSubsystem* AGameplayPlayerController::GetDeathPipeline() const
+{
+	return GetWorld() ? GetWorld()->GetSubsystem<UDeathPipelineSubsystem>() : nullptr;
 }
 
 void AGameplayPlayerController::BindCombatFeedback()
