@@ -81,6 +81,18 @@ Always use these paths; never guess or re-scan unless they fail.
 - **Required tests:** voxel generation/chunk boundaries, crafting/smelting recipes, player vitals, inventory/slots, mob spawning rules, save/load data
 - **Verification:** build the editor target and run the automation suite before claiming a feature is done
 
+## Editor Focus (mandatory for PIE, benchmarks, screenshots)
+
+- **Always bring the editor to the foreground after launching it or starting PIE.** An unfocused PIE
+  is throttled (often ~30 FPS), which invalidates performance numbers and screenshots.
+- Use the **window handle**: `ShowWindow(mainWindowHandle, SW_MAXIMIZE)` then
+  `SetForegroundWindow(mainWindowHandle)`, and verify with `GetForegroundWindow`.
+  `WScript.Shell.AppActivate("Lamplighter - Unreal Editor")` alone is **not reliable** and must
+  not be the only focus attempt.
+- Re-focus before every measurement and record the foreground window title with the capture.
+  Discard any benchmark whose foreground window is not the editor.
+- Do this automatically; never rely on the user to click the window.
+
 ## Forbidden Patterns
 
 - `new` / `delete` for `UObject` instances — use `NewObject<>`, `CreateDefaultSubobject<>`, `TObjectPtr<>`
