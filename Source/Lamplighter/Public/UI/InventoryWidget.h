@@ -65,6 +65,8 @@ private:
 
 	TWeakObjectPtr<AWorldGenerator> CachedWorldGenerator;
 	float RefreshAccumulator = 0.0f;
+	float ThreatUpdateAccumulator = 0.0f;
 	float CurrentThreatAlpha = 0.0f;
+	float LastAppliedThreatAlpha = -1.0f;
 	bool bThreatActive = false;
 };

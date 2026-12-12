@@ -76,5 +76,8 @@ private:
 	float DamageFlash = 0.0f;
 	float PulseTime = 0.0f;
 	float HitMarkerTime = 0.0f;
+	float VitalsBindRetry = 0.0f;
+	float LastAppliedOpacity = -1.0f;
+	ESlateVisibility LastAppliedVisibility = ESlateVisibility::Collapsed;
 	bool bDead = false;
 };

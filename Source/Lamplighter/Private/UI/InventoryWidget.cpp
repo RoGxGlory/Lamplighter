@@ -356,7 +356,11 @@ void UInventoryWidget::UpdateThreat(const float DeltaTime)
 	{
 		bThreatActive = false;
 		CurrentThreatAlpha = 0.0f;
-		if (ThreatBorder) ThreatBorder->SetBrushColor(FLinearColor(0.91f, 0.64f, 0.24f, 0.0f));
+		if (ThreatBorder && !FMath::IsNearlyEqual(LastAppliedThreatAlpha, 0.0f, 0.002f))
+		{
+			ThreatBorder->SetBrushColor(FLinearColor(0.91f, 0.64f, 0.24f, 0.0f));
+			LastAppliedThreatAlpha = 0.0f;
+		}
 		return;
 	}
 
@@ -387,10 +391,11 @@ void UInventoryWidget::UpdateThreat(const float DeltaTime)
 		? 0.08f + 0.12f * LamplighterUI::ComputeThreatPulse(GetWorld()->GetTimeSeconds())
 		: 0.0f;
 
-	if (ThreatBorder)
+	// Slate invalidates paint work on every SetBrushColor; only touch it when the value moved.
+	if (ThreatBorder && !FMath::IsNearlyEqual(CurrentThreatAlpha, LastAppliedThreatAlpha, 0.005f))
 	{
-		FLinearColor Rim = FLinearColor(0.91f, 0.64f, 0.24f, CurrentThreatAlpha);
-		ThreatBorder->SetBrushColor(Rim);
+		ThreatBorder->SetBrushColor(FLinearColor(0.91f, 0.64f, 0.24f, CurrentThreatAlpha));
+		LastAppliedThreatAlpha = CurrentThreatAlpha;
 	}
 }
 
@@ -410,7 +415,14 @@ void UInventoryWidget::NativeTick(const FGeometry& MyGeometry, const float InDel
 		RefreshFromInventory();
 	}
 
-	UpdateThreat(InDeltaTime);
+	// The rim pulse is 0.8 Hz; scanning every mob at 10 Hz is plenty.
+	ThreatUpdateAccumulator += InDeltaTime;
+	if (ThreatUpdateAccumulator >= 0.1f)
+	{
+		const float ThreatDelta = ThreatUpdateAccumulator;
+		ThreatUpdateAccumulator = 0.0f;
+		UpdateThreat(ThreatDelta);
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

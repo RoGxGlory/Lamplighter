@@ -251,17 +251,21 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
-	// Self-healing binding: the controller may not have possessed the pawn yet when the widget
-	// is created. Bind as soon as the owning player has vitals, regardless of call order.
+	// Self-healing binding: retry at 2 Hz instead of every frame.
 	if (!Vitals.IsValid())
 	{
-		if (const APlayerController* PC = GetOwningPlayer())
+		VitalsBindRetry += InDeltaTime;
+		if (VitalsBindRetry >= 0.5f)
 		{
-			if (APawn* PlayerPawn = PC->GetPawn())
+			VitalsBindRetry = 0.0f;
+			if (const APlayerController* PC = GetOwningPlayer())
 			{
-				if (UPlayerVitalSystem* Found = PlayerPawn->FindComponentByClass<UPlayerVitalSystem>())
+				if (APawn* PlayerPawn = PC->GetPawn())
 				{
-					BindToVitals(Found);
+					if (UPlayerVitalSystem* Found = PlayerPawn->FindComponentByClass<UPlayerVitalSystem>())
+					{
+						BindToVitals(Found);
+					}
 				}
 			}
 		}
@@ -273,6 +277,29 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 	}
 
 	PulseTime += InDeltaTime;
+
+	const UPlayerVitalSystem* PlayerVitals = Vitals.Get();
+	const bool bLowHealth = !bDead
+		&& PlayerVitals
+		&& PlayerVitals->bIsAlive
+		&& PlayerVitals->GetHealthPercent() <= 0.25f;
+
+	// Fast path: nothing visible. Collapse once, then avoid all per-frame widget invalidation.
+	if (DamageFlash <= 0.0f && HitMarkerTime <= 0.0f && !bLowHealth)
+	{
+		if (LastAppliedVisibility != ESlateVisibility::Collapsed)
+		{
+			DamageOverlay->SetVisibility(ESlateVisibility::Collapsed);
+			LastAppliedVisibility = ESlateVisibility::Collapsed;
+		}
+		if (!FMath::IsNearlyEqual(LastAppliedOpacity, 0.0f, 0.001f))
+		{
+			DamageOverlay->SetRenderOpacity(0.0f);
+			LastAppliedOpacity = 0.0f;
+		}
+		return;
+	}
+
 	if (DamageFlash > 0.0f)
 	{
 		DamageFlash = FMath::Max(0.0f, DamageFlash - InDeltaTime / 1.2f);
@@ -292,15 +319,9 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 	}
 
 	float LowHealthPulse = 0.0f;
-	if (!bDead)
+	if (bLowHealth)
 	{
-		if (const UPlayerVitalSystem* PlayerVitals = Vitals.Get())
-		{
-			if (PlayerVitals->bIsAlive && PlayerVitals->GetHealthPercent() <= 0.25f)
-			{
-				LowHealthPulse = 0.07f + 0.05f * (0.5f + 0.5f * FMath::Sin(PulseTime * 3.2f));
-			}
-		}
+		LowHealthPulse = 0.07f + 0.05f * (0.5f + 0.5f * FMath::Sin(PulseTime * 3.2f));
 	}
 
 	// The flash keeps the damage category's colour; the low-health pulse falls back to rust.
@@ -313,10 +334,20 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 	}
 
 	const float Opacity = FMath::Max(DamageFlash, LowHealthPulse);
-	DamageOverlay->SetRenderOpacity(Opacity);
-	DamageOverlay->SetVisibility(Opacity > 0.002f
+	if (!FMath::IsNearlyEqual(Opacity, LastAppliedOpacity, 0.002f))
+	{
+		DamageOverlay->SetRenderOpacity(Opacity);
+		LastAppliedOpacity = Opacity;
+	}
+
+	const ESlateVisibility DesiredVisibility = Opacity > 0.002f
 		? ESlateVisibility::HitTestInvisible
-		: ESlateVisibility::Collapsed);
+		: ESlateVisibility::Collapsed;
+	if (DesiredVisibility != LastAppliedVisibility)
+	{
+		DamageOverlay->SetVisibility(DesiredVisibility);
+		LastAppliedVisibility = DesiredVisibility;
+	}
 }
 
 #undef LOCTEXT_NAMESPACE
