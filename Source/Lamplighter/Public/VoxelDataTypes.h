@@ -80,7 +80,8 @@ enum class EBlockType : uint8
 	Coal_Ore        = 27 UMETA(DisplayName = "Coal Ore"),
 	Generator       = 28 UMETA(DisplayName = "Generator"),
 	Electric_Lamp   = 29 UMETA(DisplayName = "Electric Lamp"),
-	Battery         = 30 UMETA(DisplayName = "Battery")
+	Battery         = 30 UMETA(DisplayName = "Battery"),
+	Cable           = 31 UMETA(DisplayName = "Cable")
 };
 
 /** Directional face of a voxel cube */

@@ -23,6 +23,7 @@ void LamplighterLight::ExtractSources(
 	constexpr uint8 Torch = static_cast<uint8>(EBlockType::Torch);
 	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
 	constexpr uint8 Battery = static_cast<uint8>(EBlockType::Battery);
+	constexpr uint8 Cable = static_cast<uint8>(EBlockType::Cable);
 
 	for (int32 Z = 0; Z <= MaxSourceZ; ++Z)
 	{
@@ -32,7 +33,7 @@ void LamplighterLight::ExtractSources(
 			{
 				const uint8 BlockID = Snapshot.Blocks[
 					X + Y * CHUNK_SIZE_X + Z * CHUNK_SIZE_X * CHUNK_SIZE_Y];
-				if (BlockID != Torch && BlockID != Lamp && BlockID != Battery)
+				if (BlockID != Torch && BlockID != Lamp && BlockID != Battery && BlockID != Cable)
 				{
 					continue;
 				}

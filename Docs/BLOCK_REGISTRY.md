@@ -39,6 +39,7 @@ Complete registry of all voxel block types, texture mappings, collision modes, h
 | **28** | `Generator` | Generator | Pickaxe | 4.0 | QueryAndPhysics | No | Consumes Coal Ore in a 3×3×3 neighbourhood; one active generator (LIGHT-01) |
 | **29** | `Electric_Lamp` | Electric Lamp | Pickaxe | 2.0 | QueryAndPhysics | No | Powered by an active generator within 8 blocks; light 15 falling to 7 at the edge |
 | **30** | `Battery` | Battery | Pickaxe | 4.0 | QueryAndPhysics | No | Stores 600 s of backup power; charges at 5 s/s in the generator field, powers lamps at 1 s/s when the generator is offline (LIGHT-02a) |
+| **31** | `Cable` | Cable | Pickaxe | 1.0 | QueryAndPhysics | No | Connects generators/batteries to lamps through a 6-neighbour cable network (LIGHT-02b) |
 
 > Blocks 28–29 (LIGHT-01) currently use fallback textures (`iron_block` casing + `furnace_front`
 > for the Generator, `gold_block` for the Electric Lamp) and C++ quick-slot names until authored

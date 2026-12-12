@@ -39,6 +39,15 @@ namespace LamplighterPower
 	 * Advance a battery charge in [0, Capacity]. Charging wins over discharging; the result is
 	 * a pure value so the economy can be tested without a world.
 	 */
+	/**
+	 * Flood the cable blocks reachable from any source through six-neighbour cable steps.
+	 * OutPoweredCables receives the connected cables; the return value is their count.
+	 */
+	LAMPLIGHTER_API int32 FloodPoweredCables(
+		const TSet<FIntVector>& Cables,
+		const TArray<FIntVector>& Sources,
+		TSet<FIntVector>& OutPoweredCables);
+
 	LAMPLIGHTER_API float TickBatteryCharge(
 		float Charge,
 		float DeltaSeconds,

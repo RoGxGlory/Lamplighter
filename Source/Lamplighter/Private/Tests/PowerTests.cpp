@@ -57,6 +57,22 @@ bool FPowerRulesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("no fuel means no consumption"), Result.bConsumeFuel);
 	TestEqual(TEXT("offline burn budget is zero"), Result.BurnRemaining, 0.0f, 0.001f);
 
+	TSet<FIntVector> Cables;
+	Cables.Add(FIntVector(1, 0, 0));
+	Cables.Add(FIntVector(2, 0, 0));
+	Cables.Add(FIntVector(3, 0, 0));
+	Cables.Add(FIntVector(10, 0, 0));
+	TArray<FIntVector> Sources;
+	Sources.Add(FIntVector(0, 0, 0));
+	TSet<FIntVector> Powered;
+	TestEqual(TEXT("three connected cables are powered"),
+		LamplighterPower::FloodPoweredCables(Cables, Sources, Powered), 3);
+	TestTrue(TEXT("far cable is powered"), Powered.Contains(FIntVector(3, 0, 0)));
+	TestFalse(TEXT("disconnected cable stays dark"), Powered.Contains(FIntVector(10, 0, 0)));
+	Sources.Add(FIntVector(11, 0, 0));
+	TestEqual(TEXT("a second source powers the disconnected segment"),
+		LamplighterPower::FloodPoweredCables(Cables, Sources, Powered), 4);
+
 	float Charge = LamplighterPower::TickBatteryCharge(0.0f, 10.0f, true, false);
 	TestEqual(TEXT("battery charges at 5 seconds per second"), Charge, 50.0f, 0.001f);
 	Charge = LamplighterPower::TickBatteryCharge(Charge, 1000.0f, true, false);

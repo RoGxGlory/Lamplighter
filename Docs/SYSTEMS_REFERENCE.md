@@ -803,7 +803,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Battery (LIGHT-02a)**: capacity 600 s, charges at 5 s/s while inside the active generator
   field, discharges at 1 s/s while the generator is offline and a lamp is within radius. Battery
   positions come from the worker-extracted light-source list; charges are transient (not saved).
-  Cables/circuit shedding/persistence are LIGHT-02b/c.
+- **Cables (LIGHT-02b)**: Cable block 31. `FloodPoweredCables` floods 6-neighbour cable blocks
+  from the active generator and charged batteries; lamps adjacent to a powered cable are powered.
+  `RebuildPowerNetwork` runs around `TickBatteries`; a battery drains only when not charging and
+  a local or network lamp draws from it. Persistence/indicator/shedding are LIGHT-02c.
 - **Gameplay light**: `GetPowerLightAt` returns `max(0, 15 - distance)` within 8 blocks;
   `VoxelLightQuery::CalculateLightLevel` takes the max of sky, torch and powered-lamp light, so
   mob spawning and the Angel darkness gate respect lamps. An unpowered lamp contributes 0.

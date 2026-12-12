@@ -840,9 +840,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Power")
 	bool IsBatteryPoweringLamp(const FIntVector& LampVoxel) const;
 
-	/** Adds a small generator/lamp/coal/battery kit to the player's quick slots (playtest aid). */
+	/** Adds a small generator/lamp/coal/battery/cable kit to the player's quick slots (playtest aid). */
 	UFUNCTION(BlueprintCallable, Category = "Power")
-	void GivePowerKit(int32 Generators = 1, int32 Lamps = 2, int32 Coal = 4, int32 Batteries = 1);
+	void GivePowerKit(
+		int32 Generators = 1,
+		int32 Lamps = 2,
+		int32 Coal = 4,
+		int32 Batteries = 1,
+		int32 Cables = 8);
 
 	// ==================== BLOCK INTERACTION ====================
 
@@ -1045,8 +1050,18 @@ private:
 	/** Battery charges in seconds, keyed by world voxel. Not persisted yet. */
 	TMap<FIntVector, float> BatteryCharges;
 
+	/** Cables reachable from an active source, and lamps adjacent to those cables. */
+	TSet<FIntVector> PoweredCables;
+	TSet<FIntVector> NetworkPoweredLamps;
+
+	/** Batteries whose cable network currently reaches a lamp (backup discharge). */
+	TSet<FIntVector> BatteriesPoweringLamps;
+
+	/** Rebuild the cable network from cached light sources + battery charges. */
+	void RebuildPowerNetwork();
+
 	/** Charge/discharge tracked batteries and refresh power lights on on/off transitions. */
-	void TickBatteries(float DeltaSeconds);
+	void TickBatteries(float DeltaSeconds, const TSet<FIntVector>& NetworkBatteries);
 
 	/** True when a lamp light source is within RadiusBlocks of Voxel. */
 	bool HasLampNearVoxel(const FIntVector& Voxel, int32 RadiusBlocks) const;

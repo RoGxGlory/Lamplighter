@@ -24,7 +24,7 @@ FItemRegistry::FItemRegistry()
 
 void FItemRegistry::AddBlockItems()
 {
-	const int32 HighestBlockID = static_cast<int32>(EBlockType::Battery);
+	const int32 HighestBlockID = static_cast<int32>(EBlockType::Cable);
 	for (int32 BlockID = 1; BlockID <= HighestBlockID; ++BlockID)
 	{
 		FItemDefinition Definition;

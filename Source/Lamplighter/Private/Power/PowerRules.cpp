@@ -1,5 +1,7 @@
 #include "Power/PowerRules.h"
 
+#include "Containers/Queue.h"
+
 namespace LamplighterPower
 {
 	bool IsInPowerField(const FIntVector& Lamp, const FIntVector& Generator, const int32 Radius)
@@ -29,6 +31,50 @@ namespace LamplighterPower
 			return 0;
 		}
 		return FMath::Max(0, LampLightLevel - Distance);
+	}
+
+	int32 FloodPoweredCables(
+		const TSet<FIntVector>& Cables,
+		const TArray<FIntVector>& Sources,
+		TSet<FIntVector>& OutPoweredCables)
+	{
+		OutPoweredCables.Reset();
+		if (Cables.Num() == 0)
+		{
+			return 0;
+		}
+
+		static const FIntVector Directions[6] = {
+			FIntVector(1, 0, 0), FIntVector(-1, 0, 0),
+			FIntVector(0, 1, 0), FIntVector(0, -1, 0),
+			FIntVector(0, 0, 1), FIntVector(0, 0, -1),
+		};
+
+		TQueue<FIntVector> Queue;
+		auto EnqueueCableNeighbors = [&](const FIntVector& Position)
+		{
+			for (const FIntVector& Direction : Directions)
+			{
+				const FIntVector Neighbor = Position + Direction;
+				if (Cables.Contains(Neighbor) && !OutPoweredCables.Contains(Neighbor))
+				{
+					OutPoweredCables.Add(Neighbor);
+					Queue.Enqueue(Neighbor);
+				}
+			}
+		};
+
+		for (const FIntVector& Source : Sources)
+		{
+			EnqueueCableNeighbors(Source);
+		}
+
+		FIntVector Position;
+		while (Queue.Dequeue(Position))
+		{
+			EnqueueCableNeighbors(Position);
+		}
+		return OutPoweredCables.Num();
 	}
 
 	float TickBatteryCharge(

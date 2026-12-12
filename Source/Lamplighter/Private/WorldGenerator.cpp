@@ -515,6 +515,7 @@ void AWorldGenerator::InitializeBlockCache()
 	RegisterDefault(28, 28, 28, 28, 19);       // Generator (iron casing, furnace front)
 	RegisterDefault(29, 24, 24, 24, 24);       // Electric Lamp (gold/sodium block)
 	RegisterDefault(30, 8, 8, 8, 8);           // Battery (iron casing, provisional)
+	RegisterDefault(31, 22, 22, 22, 22);       // Cable (furnace-metal casing, provisional)
 
 	// If a DataTable is assigned, read its actual row properties via reflection
 	if (BlockDataTable)
@@ -859,7 +860,7 @@ void AWorldGenerator::EnsureMeshLookupCache() const
 		return;
 	}
 
-	const int32 HighestBlockID = static_cast<int32>(EBlockType::Battery);
+	const int32 HighestBlockID = static_cast<int32>(EBlockType::Cable);
 	const int32 FaceCount = (HighestBlockID + 1) * 6;
 	MeshFaceTextureCache.SetNumZeroed(FaceCount);
 	MeshTransparentCache.SetNumZeroed(HighestBlockID + 1);
@@ -1437,6 +1438,10 @@ void AWorldGenerator::ReleaseTorchLight(UPointLightComponent* Light)
 
 bool AWorldGenerator::IsLampPoweredAt(const FIntVector& LampVoxel) const
 {
+	if (NetworkPoweredLamps.Contains(LampVoxel))
+	{
+		return true;
+	}
 	if (bGeneratorActive
 		&& bGeneratorRegistered
 		&& LamplighterPower::IsInPowerField(LampVoxel, GeneratorVoxel, PowerFieldRadius))
@@ -1558,7 +1563,111 @@ bool AWorldGenerator::HasLampNearVoxel(const FIntVector& Voxel, const int32 Radi
 	return false;
 }
 
-void AWorldGenerator::TickBatteries(const float DeltaSeconds)
+void AWorldGenerator::RebuildPowerNetwork()
+{
+	PoweredCables.Reset();
+	NetworkPoweredLamps.Reset();
+	BatteriesPoweringLamps.Reset();
+
+	constexpr uint8 Cable = static_cast<uint8>(EBlockType::Cable);
+	constexpr uint8 Lamp = static_cast<uint8>(EBlockType::Electric_Lamp);
+
+	TSet<FIntVector> Cables;
+	TSet<FIntVector> Lamps;
+	for (const TPair<FChunkCoord, AChunkActor*>& ChunkPair : ActiveChunks)
+	{
+		const AChunkActor* Chunk = ChunkPair.Value;
+		if (!IsValid(Chunk))
+		{
+			continue;
+		}
+		for (const FVoxelLightSource& Source : Chunk->GetLightSources())
+		{
+			if (Source.BlockID == Cable)
+			{
+				Cables.Add(Source.Position);
+			}
+			else if (Source.BlockID == Lamp)
+			{
+				Lamps.Add(Source.Position);
+			}
+		}
+	}
+
+	if (Cables.Num() == 0)
+	{
+		return;
+	}
+
+	TArray<FIntVector> Sources;
+	if (bGeneratorActive && bGeneratorRegistered)
+	{
+		Sources.Add(GeneratorVoxel);
+	}
+	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
+	{
+		if (Pair.Value > 0.0f)
+		{
+			Sources.Add(Pair.Key);
+		}
+	}
+
+	LamplighterPower::FloodPoweredCables(Cables, Sources, PoweredCables);
+
+	static const FIntVector Directions[6] = {
+		FIntVector(1, 0, 0), FIntVector(-1, 0, 0),
+		FIntVector(0, 1, 0), FIntVector(0, -1, 0),
+		FIntVector(0, 0, 1), FIntVector(0, 0, -1),
+	};
+
+	for (const FIntVector& CablePosition : PoweredCables)
+	{
+		for (const FIntVector& Direction : Directions)
+		{
+			const FIntVector Neighbor = CablePosition + Direction;
+			if (Lamps.Contains(Neighbor))
+			{
+				NetworkPoweredLamps.Add(Neighbor);
+			}
+		}
+	}
+
+	// Attribute lamps to the batteries that can reach them; TickBatteries uses this to
+	// discharge only batteries that are actually supplying a network.
+	for (const TPair<FIntVector, float>& Pair : BatteryCharges)
+	{
+		if (Pair.Value <= 0.0f)
+		{
+			continue;
+		}
+
+		TArray<FIntVector> BatterySource;
+		BatterySource.Add(Pair.Key);
+		TSet<FIntVector> BatteryCables;
+		LamplighterPower::FloodPoweredCables(Cables, BatterySource, BatteryCables);
+		for (const FIntVector& CablePosition : BatteryCables)
+		{
+			bool bFoundLamp = false;
+			for (const FIntVector& Direction : Directions)
+			{
+				if (Lamps.Contains(CablePosition + Direction))
+				{
+					bFoundLamp = true;
+					break;
+				}
+			}
+			if (bFoundLamp)
+			{
+				BatteriesPoweringLamps.Add(Pair.Key);
+				break;
+			}
+		}
+	}
+}
+
+void AWorldGenerator::TickBatteries(
+	const float DeltaSeconds,
+	const TSet<FIntVector>& NetworkBatteries)
 {
 	if (DeltaSeconds <= 0.0f)
 	{
@@ -1589,10 +1698,11 @@ void AWorldGenerator::TickBatteries(const float DeltaSeconds)
 				&& bGeneratorRegistered
 				&& LamplighterPower::IsInPowerField(
 					Source.Position, GeneratorVoxel, PowerFieldRadius);
-			// The battery is a backup: it only drains while the generator is offline and a lamp
-			// is close enough to draw from it.
-			const bool bDischarging = !bGeneratorActive
-				&& HasLampNearVoxel(Source.Position, LamplighterPower::BatteryPowerRadius);
+			// Drains while not charging and either a local lamp or a cable-network lamp draws
+			// from it. A remote network drains even while the generator powers another area.
+			const bool bDischarging = !bCharging
+				&& (HasLampNearVoxel(Source.Position, LamplighterPower::BatteryPowerRadius)
+					|| NetworkBatteries.Contains(Source.Position));
 
 			const bool bWasOn = Charge > 0.0f;
 			Charge = LamplighterPower::TickBatteryCharge(
@@ -1668,7 +1778,8 @@ void AWorldGenerator::GivePowerKit(
 	const int32 Generators,
 	const int32 Lamps,
 	const int32 Coal,
-	const int32 Batteries)
+	const int32 Batteries,
+	const int32 Cables)
 {
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Player)
@@ -1686,10 +1797,12 @@ void AWorldGenerator::GivePowerKit(
 		Player, static_cast<uint8>(EBlockType::Coal_Ore), FMath::Max(0, Coal), Remaining);
 	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 		Player, static_cast<uint8>(EBlockType::Battery), FMath::Max(0, Batteries), Remaining);
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, static_cast<uint8>(EBlockType::Cable), FMath::Max(0, Cables), Remaining);
 
 	UE_LOG(LogWorldGenerator, Log,
-		TEXT("Power kit: %d generator(s), %d lamp(s), %d coal, %d batter(ies)."),
-		Generators, Lamps, Coal, Batteries);
+		TEXT("Power kit: %d generator(s), %d lamp(s), %d coal, %d batter(ies), %d cable(s)."),
+		Generators, Lamps, Coal, Batteries, Cables);
 }
 
 void AWorldGenerator::TickPower(const float DeltaTime)
@@ -1758,8 +1871,11 @@ void AWorldGenerator::TickPower(const float DeltaTime)
 		}
 	}
 
-	// Batteries charge from the active generator field and drain only while it is offline.
-	TickBatteries(Step);
+	// Rebuild the cable network before and after the battery tick: the first pass decides which
+	// batteries are supplying lamps, the second reflects the new charges for the light query.
+	RebuildPowerNetwork();
+	TickBatteries(Step, BatteriesPoweringLamps);
+	RebuildPowerNetwork();
 
 	if (bPowerStateDirty)
 	{

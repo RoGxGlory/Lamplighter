@@ -477,6 +477,10 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
 		{
 			BlockRowName = FName(TEXT("Battery"));
 		}
+		else if (BlockID == static_cast<uint8>(EBlockType::Cable))
+		{
+			BlockRowName = FName(TEXT("Cable"));
+		}
 	}
 
 	// Resolve active on-screen WB_QuickSlots widget via AC_Inventory / WB_HUD / Viewport

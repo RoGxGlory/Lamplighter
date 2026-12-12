@@ -3,7 +3,7 @@
 namespace PlacementRulesConstants
 {
 	/** Highest block ID that currently exists in `EBlockType` (Battery). */
-	constexpr uint8 HighestBlockID = static_cast<uint8>(EBlockType::Battery);
+	constexpr uint8 HighestBlockID = static_cast<uint8>(EBlockType::Cable);
 }
 
 const TArray<FIntVector>& FPlacementRules::FaceOffsets()
