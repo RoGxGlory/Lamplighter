@@ -140,6 +140,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | PERF-08 | 1440p native pass budget + resolution-aware default | PERF | S | **Done** | PERF-04 | Lumen 1.09 ms, shadows 0.67, volumetrics 0.71; first run ≥1440p defaults to Performance; 85/85 |
 | PERF-09 | Native TAA option (cheaper AA than TSR) | PERF | S | **Done** | PERF-08 | 1440p native: TAA 9.85 ms / GPU 9.13 vs TSR 11.33 / 10.62 (−13 %); optional, more aliasing; 85/85 |
 | PERF-10 | DLSS Frame Generation (experimental) | PERF | M | **Done (off by default)** | PERF-07 | 67 %+FG 140 FPS presented at 143 Hz, base 14.3 ms; plugin disabled by default (2.8 ms overhead, no 1440p Lumen headroom); ADR-0036 |
+| PERF-11 | Phase C UI/Slate and trace audit | PERF | S | **Done** | — | In-run A/B: UI+Slate 0.41 ms GT (<1.5 ms target), 0 GPU; trace throttles showed no gain and were reverted; `NoUI` bench flags |
 | QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
 | QA-04 | Automated PIE scenario runner | QA | L | **Later** | — | EngineWire scripts |
 | TECH-01 | Replace `LogTemp` in touched production files | ARCH | M | **Later** | — | Audit item 44 |

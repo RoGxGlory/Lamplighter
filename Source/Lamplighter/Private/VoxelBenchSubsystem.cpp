@@ -4,6 +4,7 @@
 #include "World/EntityRecordSubsystem.h"
 
 #include "DynamicRHI.h"
+#include "Blueprint/UserWidget.h"
 #include "BlockItemPickup.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -16,6 +17,7 @@
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
+#include "UObject/UObjectIterator.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -133,6 +135,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchTravelSpeed="), BenchTravelSpeed);
 	bBenchWalk = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchWalk"));
 	bBenchJump = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchJump"));
+	bBenchNoUI = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoUI"));
+	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchNoUIAtFrame="), NoUIAtFrame);
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -295,6 +299,21 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 					{
 						It->Destroy();
 					}
+					if (bBenchNoUI)
+					{
+						TArray<UUserWidget*> Widgets;
+						for (TObjectIterator<UUserWidget> It; It; ++It)
+						{
+							if (It->GetWorld() == World)
+							{
+								Widgets.Add(*It);
+							}
+						}
+						for (UUserWidget* Widget : Widgets)
+						{
+							Widget->RemoveFromParent();
+						}
+					}
 					for (TActorIterator<ABlockItemPickup> It(World); It; ++It)
 					{
 						It->Destroy();
@@ -380,6 +399,26 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+	}
+
+	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			TArray<UUserWidget*> Widgets;
+			for (TObjectIterator<UUserWidget> It; It; ++It)
+			{
+				if (It->GetWorld() == World)
+				{
+					Widgets.Add(*It);
+				}
+			}
+			for (UUserWidget* Widget : Widgets)
+			{
+				Widget->RemoveFromParent();
+			}
+		}
+		AddMarker(TEXT("NoUI"));
 	}
 
 	AppendRow(*Generator, DeltaTime, nullptr);

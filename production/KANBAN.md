@@ -408,6 +408,7 @@ M0 and the current sprint, so the board does not re-open them:
 - VOX-03b-perf - deferred neighbour remesh, dirty-only light scan, cached mesh lookups, async cook by distance; async mesh now default (2026-12-12).
 - VOX-04a - worker terrain generation with nearest-first publication, mesh-job coalescing, load-safe mob activation and damage gate; load 15.2 -> 8.5 s, streaming p99 22.35 -> 19.92 ms, 86/86 (ADR-0037) (2026-12-12).
 - VOX-04b - dedicated greedy collision mesh, invisible collision PMC, entity-activation gate and pawn collision guard; load 8.5 -> 2.6 s, walk 0% >16.7 ms, 0 falls/stuck, 89/89 (ADR-0038) (2026-12-12).
+- PERF-11 - Phase C in-run UI A/B: UI+Slate 0.41 ms GT / 0 GPU, target <1.5 ms met; trace throttles reverted (no gain); NoUI bench diagnostics (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

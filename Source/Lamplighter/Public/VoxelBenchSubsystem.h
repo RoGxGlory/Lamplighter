@@ -104,6 +104,12 @@ private:
 	/** Jump whenever possible while walking, so 1-block terrain steps do not stop the run. */
 	bool bBenchJump = false;
 
+	/** Remove every UMG widget for the run to measure its Game Thread/Slate cost. */
+	bool bBenchNoUI = false;
+
+	/** Remove the UI after this many recorded frames (0 = never); enables an in-run A/B. */
+	int32 NoUIAtFrame = 0;
+
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */
 	void ApplyBenchPose();
 
