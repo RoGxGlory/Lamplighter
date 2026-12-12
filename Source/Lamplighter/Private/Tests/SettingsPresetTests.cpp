@@ -70,6 +70,21 @@ bool FSettingsPresetScaleMappingTest::RunTest(const FString& Parameters)
 		UGameSettingsSubsystem::FSRQualityModeForScale(33),
 		4);
 
+	TestEqual(
+		TEXT("1440p defaults to Performance"),
+		static_cast<int32>(UGameSettingsSubsystem::DefaultPresetForHeight(1440)),
+		static_cast<int32>(ELamplighterGraphicsPreset::Performance));
+
+	TestEqual(
+		TEXT("1080p defaults to Quality"),
+		static_cast<int32>(UGameSettingsSubsystem::DefaultPresetForHeight(1080)),
+		static_cast<int32>(ELamplighterGraphicsPreset::Quality));
+
+	TestEqual(
+		TEXT("900p defaults to Quality"),
+		static_cast<int32>(UGameSettingsSubsystem::DefaultPresetForHeight(900)),
+		static_cast<int32>(ELamplighterGraphicsPreset::Quality));
+
 	return true;
 }
 

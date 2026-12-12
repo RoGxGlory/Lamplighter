@@ -15,7 +15,8 @@ background**; its numbers are invalid and were replaced by the clean pass below.
   - DLSS: `r.NGX.DLSS.Enable=1` + screen percentage;
   - FSR: `r.FidelityFX.FSR.Enabled=1` + `QualityMode` derived from the scale.
 - Defaults: **Quality = 100 %**, **Performance = 67 %**, **Custom** when the slider moves off a
-  preset value. TSR is the default technique.
+  preset value. TSR is the default technique. On a first run at **1440p or above**, the default is
+  Performance; below 1440p it is Quality. An existing saved choice is preserved.
 - Graphics tab: upscaler dropdown (TSR always; DLSS/FSR when available), "Profil graphique"
   dropdown, internal-resolution slider and a note that follows the selection.
 
@@ -39,6 +40,20 @@ Deterministic standalone bench: `-VoxelBenchGod -VoxelBenchPose -VoxelBenchNoMob
 - VRAM peaks at 6.3 GB on 12 GB; no saturation. The earlier 11.5 GB figure was PoE2 sharing the
   GPU.
 - Run-to-run GPU clock warm-up moves an identical scene by up to ~1 ms; paired runs are used.
+
+## Native Quality budget (1440p)
+
+| Variant | Frame p50 | GPU p50 | Delta |
+|---|---:|---:|---:|
+| Baseline Quality | 11.33 ms | 10.62 ms | — |
+| Lumen GI + reflections off | 10.24 ms | 9.47 ms | −1.09 ms |
+| Shadows off | 10.66 ms | 9.92 ms | −0.67 ms |
+| Volumetrics off | 10.62 ms | 9.77 ms | −0.71 ms |
+
+Each Lumen/shadow/volumetric knob is under 1.1 ms and removes a visible feature. The remaining
+~8 ms is the deferred base pass, TSR, post-processing and draw submission. The practical native
+lever is the internal-resolution preset, not those knobs. Diagnostics used `[SystemSettings]`
+because scalability overrides `-ExecCmds` for these CVars; they are not shipped.
 
 ## DLSS and FSR (ADR-0035)
 

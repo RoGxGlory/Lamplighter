@@ -178,6 +178,9 @@ public:
 	static int32 ResolutionScaleForPreset(ELamplighterGraphicsPreset Preset);
 	static ELamplighterGraphicsPreset PresetForResolutionScale(int32 Scale);
 
+	/** First-run default: Performance at 1440p and above, Quality below. */
+	static ELamplighterGraphicsPreset DefaultPresetForHeight(int32 ScreenHeight);
+
 	UFUNCTION(BlueprintPure, Category = "Settings|Gameplay")
 	float GetMouseSensitivity() const { return Settings.MouseSensitivity; }
 	UFUNCTION(BlueprintCallable, Category = "Settings|Gameplay")

@@ -50,6 +50,31 @@ Performance **125**, 50 % **142**.
 4. **Wrong layer**: chunk generation, worker meshing, UI ticks and collisions are CPU/load work;
    the steady-state limiter is the GPU at native resolution.
 
+## Native Quality pass budget (1440p, TSR 100 %)
+
+Diagnostics were applied through `[SystemSettings]` because the scalability system overrides
+`-ExecCmds` values for these CVars. They are **not shipped**; they tell us where the 10.6 ms GPU
+budget goes.
+
+| Variant | Frame p50 | GPU p50 | Delta |
+|---|---:|---:|---:|
+| Baseline Quality | 11.33 ms | 10.62 ms | — |
+| Lumen GI + reflections off | 10.24 ms | 9.47 ms | **−1.09 ms** |
+| Shadows off (`r.ShadowQuality=0`) | 10.66 ms | 9.92 ms | **−0.67 ms** |
+| Volumetric fog + clouds off | 10.62 ms | 9.77 ms | **−0.71 ms** |
+
+Each of the three is under 1.1 ms and costs a visible feature; none justifies changing the authored
+look. The remaining **~8 ms** is the deferred base pass, TSR reconstruction, post-processing and
+draw submission — the same conclusion the 1600×900 shadow test reached. The practical native-safe
+lever is the internal-resolution preset: 67 % = 7.98 ms (~125 FPS), 50 % = 7.05 ms (~142 FPS).
+
+## Default preset by resolution
+
+`UGameSettingsSubsystem::DefaultPresetForHeight()` now selects **Performance (67 %)** when the
+output height is 1440p or more, and **Quality (100 %)** below. It only applies on a first run
+(no saved `GraphicsPreset`); an existing choice is preserved. This install is set to Performance
+so the 1440p monitor gets ~125 FPS by default; Quality remains one click away (~88 FPS).
+
 ## Upscalers at 1440p (clean pass)
 
 | Upscaler @ 67 % | Frame p50 | GPU p50 | Peak VRAM |

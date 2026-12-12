@@ -2,6 +2,8 @@
 
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "UObject/Class.h"
@@ -135,7 +137,25 @@ void UGameSettingsSubsystem::Load()
 	if (GConfig->GetInt(Section, TEXT("FOV"), IntVal, IniFile)) { Settings.FOV = IntVal; }
 	if (GConfig->GetBool(Section, TEXT("MotionBlur"), BoolVal, IniFile)) { Settings.bMotionBlur = BoolVal; }
 
-	if (GConfig->GetInt(Section, TEXT("GraphicsPreset"), IntVal, IniFile)) { Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(FMath::Clamp(IntVal, 0, 2)); }
+	if (GConfig->GetInt(Section, TEXT("GraphicsPreset"), IntVal, IniFile))
+	{
+		Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(FMath::Clamp(IntVal, 0, 2));
+	}
+	else
+	{
+		// First run: pick the preset from the output resolution. 1440p and above default to
+		// Performance so a fresh install is playable without opening the settings screen.
+		FIntPoint ScreenResolution(0, 0);
+		if (GEngine)
+		{
+			if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
+			{
+				ScreenResolution = UserSettings->GetScreenResolution();
+			}
+		}
+		Settings.GraphicsPreset = DefaultPresetForHeight(ScreenResolution.Y);
+		Settings.ResolutionScale = ResolutionScaleForPreset(Settings.GraphicsPreset);
+	}
 	if (GConfig->GetInt(Section, TEXT("ResolutionScale"), IntVal, IniFile)) { Settings.ResolutionScale = IntVal; }
 	if (GConfig->GetInt(Section, TEXT("Upscaler"), IntVal, IniFile)) { Settings.Upscaler = IntVal; }
 
@@ -284,6 +304,13 @@ ELamplighterGraphicsPreset UGameSettingsSubsystem::PresetForResolutionScale(cons
 		return ELamplighterGraphicsPreset::Performance;
 	}
 	return ELamplighterGraphicsPreset::Custom;
+}
+
+ELamplighterGraphicsPreset UGameSettingsSubsystem::DefaultPresetForHeight(const int32 ScreenHeight)
+{
+	return ScreenHeight >= 1440
+		? ELamplighterGraphicsPreset::Performance
+		: ELamplighterGraphicsPreset::Quality;
 }
 
 void UGameSettingsSubsystem::SetGraphicsPreset(const ELamplighterGraphicsPreset Value)

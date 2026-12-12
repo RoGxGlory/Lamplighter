@@ -43,6 +43,8 @@ plugin would fail or fall back silently.
    apply at GameInstance initialisation, so the menu and the game start with the saved preset.
 5. Defaults remain **Quality**: existing players and the art direction keep the current look until
    they opt into Performance.
+6. **First-run default is resolution-aware**: 1440p and above start on Performance (67 %), below
+   1440p on Quality (100 %). An already-saved preset is never overridden.
 
 ## Consequences
 
@@ -52,7 +54,10 @@ plugin would fail or fall back silently.
   reaches 7.05 ms (~142 FPS). At 1440p the pixel saving is larger in absolute terms.
 - The Performance preset trades internal resolution for reconstruction; TSR ghosting/sharpness
   must be checked on foliage, torches and the voxel grid at 16:9, 21:9 and 4:3. Quality remains
-  the default for visual sign-off.
+  the default below 1440p and the visual reference.
+- Native 1440p pass budget: Lumen GI+reflections 1.09 ms, shadows 0.67 ms, volumetrics 0.71 ms;
+  the rest is base pass + TSR + post + submission. No sub-millisecond native knob justifies a
+  visible feature loss, so the product lever is the resolution preset, not Lumen/shadow cuts.
 - `r.ScreenPercentage` below 100 requires TSR (SM5/DX11 minimum); the presets do not change the
   engine feature level.
 - The setting is a renderer state, not gameplay state: it is not replicated and does not affect
