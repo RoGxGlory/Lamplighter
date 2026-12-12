@@ -187,6 +187,8 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **SPWN-03** - spawn gate, real loading screen, chunk audit, fall rescue and safe respawn - Done 2026-12-12 |
 | | | | | **SPWN-04** - Phase A correctness: PIE loading gate, StateTree removal, mob placement/controllers, mesh audit, degenerate triangles - Done 2026-12-12 |
 | | | | | **PERF-03** - height-bounded chunk generation/mesh/light scans - Done 2026-12-12 |
+| | | | | **PERF-04** - standalone runtime benchmark (GT/RT/GPU/draws, auto-run) - Done 2026-12-12 |
+| | | | | **PERF-05** - static chunk mobility - Rejected 2026-12-12 (RT 11.3 vs 7.6 ms) |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |
@@ -402,6 +404,8 @@ M0 and the current sprint, so the board does not re-open them:
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).
+- PERF-04 - standalone runtime benchmark with GT/RT/GPU/draws and warmup/quit auto-run (2026-12-12).
+- UI idle invalidation guard: damage overlay and threat scan only write when values change (2026-12-12).
 - Research - extreme optimization catalog and 2010/UE5 feasibility report (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.

@@ -88,6 +88,11 @@ private:
 	float WarmupRemainingSeconds = 0.0f;
 	int32 AutoStopAfterFrames = 0;
 	bool bQuitWhenDone = false;
+	bool bApplyGodMode = false;
+	bool bNoMobs = false;
+	bool bHasBenchPose = false;
+	FVector BenchPoseLocation = FVector::ZeroVector;
+	FRotator BenchPoseRotation = FRotator::ZeroRotator;
 	FString PendingLabel;
 
 	TArray<FString> Rows;

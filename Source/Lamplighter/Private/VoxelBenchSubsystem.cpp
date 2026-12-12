@@ -3,8 +3,11 @@
 #include "WorldGenerator.h"
 
 #include "DynamicRHI.h"
+#include "BlockItemPickup.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -16,9 +19,12 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "MobCharacter.h"
+#include "MobSpawnerSystem.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "Stats/Stats.h"
+#include "XPOrbPickup.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVoxelBench, Log, All);
 
@@ -123,6 +129,27 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	const bool bWarmupSpecified = FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchWarmup="), WarmupSeconds);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchFrames="), AutoStopAfterFrames);
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
+	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
+	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
+
+	FString PoseText;
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchPose="), PoseText))
+	{
+		TArray<FString> Parts;
+		PoseText.ParseIntoArray(Parts, TEXT(","), /*CullEmpty=*/true);
+		if (Parts.Num() >= 3)
+		{
+			BenchPoseLocation = FVector(
+				FCString::Atof(*Parts[0]),
+				FCString::Atof(*Parts[1]),
+				FCString::Atof(*Parts[2]));
+			if (Parts.Num() >= 5)
+			{
+				BenchPoseRotation = FRotator(FCString::Atof(*Parts[4]), FCString::Atof(*Parts[3]), 0.0f);
+			}
+			bHasBenchPose = true;
+		}
+	}
 
 	if (bWarmupSpecified)
 	{
@@ -211,6 +238,58 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 		bAutoStartPending = false;
 		bWarmupWaitsForLoad = false;
+
+		if (UWorld* World = GetWorld())
+		{
+			if (bNoMobs)
+			{
+				// A deterministic render budget needs a stable silhouette set: mobs walk in and
+				// out of the camera and swing bespoke skeletal meshes, which moves the draw call
+				// count by hundreds between runs.
+				if (AWorldGenerator* BenchGenerator = ResolveGenerator())
+				{
+					if (UMobSpawnerSystem* Spawner = BenchGenerator->FindComponentByClass<UMobSpawnerSystem>())
+					{
+						Spawner->SetComponentTickEnabled(false);
+					}
+				}
+				for (TActorIterator<AMobCharacter> It(World); It; ++It)
+				{
+					It->Destroy();
+				}
+				for (TActorIterator<ABlockItemPickup> It(World); It; ++It)
+				{
+					It->Destroy();
+				}
+				for (TActorIterator<AXPOrbPickup> It(World); It; ++It)
+				{
+					It->Destroy();
+				}
+			}
+
+			if (bApplyGodMode)
+			{
+				GEngine->Exec(World, TEXT("god"));
+			}
+
+			if (bHasBenchPose)
+			{
+				if (APlayerController* PC = World->GetFirstPlayerController())
+				{
+					if (APawn* Pawn = PC->GetPawn())
+					{
+						Pawn->SetActorLocation(BenchPoseLocation, false, nullptr, ETeleportType::TeleportPhysics);
+						if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+						{
+							Movement->StopMovementImmediately();
+							Movement->SetMovementMode(MOVE_None);
+						}
+					}
+					PC->SetControlRotation(BenchPoseRotation);
+				}
+			}
+		}
+
 		StartRecording(PendingLabel.IsEmpty() ? FString(TEXT("auto")) : PendingLabel);
 		return;
 	}

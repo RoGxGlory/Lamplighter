@@ -57,6 +57,38 @@ is the limiter**, not gameplay C++.
 Shadows are ~10 % of the frame. A near-only shadow budget can recover part of this, but any
 distance cull changes distant shadows, so it is a quality decision rather than a free win.
 
+## Deterministic mode and environment incident
+
+The first fixed-pose runs exposed two separate problems:
+
+1. **C: was full.** It had 0.62 GB free; the ZenLocal DDC answered `Insufficient Storage
+   (507)` and a standalone launch hung on a black window. The UE `DerivedDataCache` and `Zen`
+   folders (5.6 GB, under `%LOCALAPPDATA%\UnrealEngine\Common`) were moved to
+   `F:\UE_LocalDDC\` and left as directory junctions on C:. NVIDIA `DXCache` and `GLCache`
+   (22.8 GB of regenerable shader cache) were cleared. C: went from 0.62 to 28.3 GB free.
+   Benchmarks taken before and after this cleanup are **not comparable**.
+2. **Live world variance.** Mobs walking through the camera and the death/respawn loop moved
+   the draw count by hundreds. The bench now supports:
+
+   - `-VoxelBenchGod` — player cannot die;
+   - `-VoxelBenchPose=X,Y,Z,Yaw,Pitch` — teleport and freeze the pawn (movement mode `None`);
+   - `-VoxelBenchNoMobs` — disables the mob spawner and destroys mobs and pickups.
+
+With `God + Pose + NoMobs` the scene is stable:
+
+| Run | Frame p50 | GT p50 | RT p50 | GPU p50 | Draws | Primitives | Chunks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 8.56 | 4.84 | 8.56 | 7.70 | 609 | 4.32 M | 197 |
+| 2 | 8.53 | 4.62 | 8.52 | 7.82 | 621 | 4.40 M | 197 |
+| 3 | 7.28 | 4.58 | 7.28 | 6.34 | 617 | 4.39 M | 197 |
+
+Runs 1-2 prove scene determinism. Run 3 is faster with identical geometry, which points to GPU
+clock warm-up; A/B tests must therefore be run **in pairs (ABAB)**, never as isolated runs.
+
+The teleport resolves to `(166,466,7798)` instead of the requested `(200,200,7898)` because the
+pawn is collision-corrected on arrival; the resolved position is identical on every run, so it
+is a valid fixed camera.
+
 ## Caveats
 
 - The live world (mob attacks, death/respawn, time of day) moves run-to-run medians by up to
@@ -68,7 +100,7 @@ distance cull changes distant shadows, so it is a quality decision rather than a
 
 ## Next
 
-1. Deterministic bench pose and a no-mob switch.
-2. Static mobility for chunk meshes (cached draw commands) — visual-neutral, measure RT.
-3. Shadow distance budget or an explicit quality option.
-4. Load/streaming work (worker generation, custom voxel collision) as a separate slice.
+1. Paired ABAB A/B for the remaining candidates (shadows, Lumen, static mobility) on the
+   deterministic scene.
+2. Decide the quality/perf contract: strict visual parity vs a temporal-upscaling tier.
+3. Load/streaming work (worker generation, custom voxel collision) as a separate slice.

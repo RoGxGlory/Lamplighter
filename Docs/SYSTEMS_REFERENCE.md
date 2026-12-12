@@ -79,11 +79,17 @@ and writes a CSV to `Saved/Profiling/VoxelBench-<label>-<timestamp>.csv`.
 - **Start / stop**: console `mdw.Bench.Start [label]`, `mdw.Bench.Stop`, `mdw.Bench.Marker <text>`;
   Blueprint via `StartRecording` / `StopRecording` / `AddMarker`; automatically with the
   `-VoxelBench` command-line switch or `mdw.Bench.AutoStart 1`.
-- **CSV columns**: sample, elapsed seconds, frame ms, active chunks, pending generation, pending
-  remesh, chunks generated/remeshed this frame, per-stage milliseconds (streaming, generation,
-  mesh, remesh), player position, render distance, fast-leaves flag, optional marker.
+- **Standalone auto-run**: `-VoxelBench -VoxelBenchWarmup=<seconds> -VoxelBenchFrames=<n>
+  -VoxelBenchQuit [-VoxelBenchLabel=<name>]` waits for `IsWorldLoadComplete()`, then the warmup,
+  records exactly `n` frames, writes the CSV and exits. This is the editor-free performance oracle.
+- **CSV columns**: sample, elapsed seconds, frame ms, **game-thread ms, render-thread ms, GPU ms,
+  RHI-thread ms, draw calls, primitives**, active chunks, pending generation, pending remesh,
+  chunks generated/remeshed this frame, per-stage milliseconds (streaming, generation, mesh,
+  remesh), player position, render distance, fast-leaves flag, optional marker.
 - **On stop** it logs the headline summary: frame count, duration, average/p50/p95/p99/max frame
-  time, and how many frames exceeded 16.7 ms and 33.3 ms.
+  time, how many frames exceeded 16.7 ms and 33.3 ms, and the p50/p95 game, render and GPU times.
+- **Caveat**: PIE numbers include the editor's Slate windows; use a standalone run for GPU/UI and
+  shipping budgets. Evidence: `production/evidence/standalone-runtime-benchmark-2026-12-12.md`.
 - **Scope**: Game and PIE worlds only; the editor preview world has no gameplay streaming.
 
 ### 1.2 World simulation foundation (`UWorldSimulationSubsystem`)
