@@ -13,6 +13,7 @@ class UBorder;
 class UButton;
 class UComboBoxString;
 class USlider;
+class UTextBlock;
 
 UCLASS()
 class LAMPLIGHTER_API USettingsWidget : public UUserWidget
@@ -67,9 +68,13 @@ private:
 	// --- dropdown handlers ---
 	UFUNCTION() void OnColourblindChanged(FString Item, ESelectInfo::Type Type);
 	UFUNCTION() void OnGraphicsPresetChanged(FString Item, ESelectInfo::Type Type);
+	UFUNCTION() void OnUpscalerChanged(FString Item, ESelectInfo::Type Type);
 
 	// --- graphics preset handlers ---
 	UFUNCTION() void OnResolutionScaleChanged(float V);
+
+	/** Refresh the note under the upscaler dropdown. */
+	void UpdateUpscalerNote(int32 UpscalerId);
 
 	UButton* MakeTabButton(const FText& Label, int32 PageIndex);
 
@@ -87,7 +92,12 @@ private:
 	UPROPERTY() TObjectPtr<UBorder> Panel;
 	UPROPERTY() TObjectPtr<UComboBoxString> GraphicsPresetCombo;
 	UPROPERTY() TObjectPtr<USlider> ResolutionScaleSlider;
+	UPROPERTY() TObjectPtr<UComboBoxString> UpscalerCombo;
+	UPROPERTY() TObjectPtr<UTextBlock> UpscalerNoteText;
 	UPROPERTY() int32 CurrentPage = 0;
+
+	/** Maps the visible upscaler dropdown entries to 0 = TSR, 1 = DLSS, 2 = FSR. */
+	TArray<int32> UpscalerIds;
 
 	/** Guards programmatic combo/slider writes from re-entering the change handlers. */
 	bool bUpdatingGraphicsControls = false;

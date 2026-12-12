@@ -335,7 +335,35 @@ void USettingsWidget::BuildGraphicsPage(UVerticalBox* Container)
 	UGameSettingsSubsystem* S = GetSettings();
 	if (!S) { return; }
 
-	// --- render preset + internal resolution (TSR upscales back to the output resolution) ---
+	// --- upscaler technique (TSR always; DLSS/FSR only when their plugins are available) ---
+	TArray<FString> UpscalerOptions;
+	UpscalerIds.Reset();
+	UpscalerOptions.Add(LOCTEXT("UpscalerTSR", "TSR").ToString());
+	UpscalerIds.Add(0);
+	if (UGameSettingsSubsystem::IsUpscalerAvailable(1))
+	{
+		UpscalerOptions.Add(LOCTEXT("UpscalerDLSS", "DLSS").ToString());
+		UpscalerIds.Add(1);
+	}
+	if (UGameSettingsSubsystem::IsUpscalerAvailable(2))
+	{
+		UpscalerOptions.Add(LOCTEXT("UpscalerFSR", "FSR").ToString());
+		UpscalerIds.Add(2);
+	}
+
+	int32 SelectedUpscaler = UpscalerIds.IndexOfByKey(S->GetUpscaler());
+	if (SelectedUpscaler == INDEX_NONE)
+	{
+		SelectedUpscaler = 0;
+	}
+	UpscalerCombo = MakeDropdown(
+		Container,
+		LOCTEXT("Upscaler", "UPSCALER"),
+		UpscalerOptions,
+		SelectedUpscaler);
+	UpscalerCombo->OnSelectionChanged.AddDynamic(this, &USettingsWidget::OnUpscalerChanged);
+
+	// --- render preset + internal resolution (TSR/DLSS/FSR reconstruct back to native) ---
 	const TArray<FString> PresetOptions = {
 		LOCTEXT("PresetQuality", "Qualité — natif (100 %)").ToString(),
 		LOCTEXT("PresetPerformance", "Performance — TSR (67 %)").ToString(),
@@ -357,15 +385,15 @@ void USettingsWidget::BuildGraphicsPage(UVerticalBox* Container)
 	ResolutionScaleSlider->SetStepSize(1.0f);
 	ResolutionScaleSlider->OnValueChanged.AddDynamic(this, &USettingsWidget::OnResolutionScaleChanged);
 
-	UTextBlock* UpscalerNote = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	UpscalerNote->SetText(LOCTEXT("UpscalerNote", "TSR actif : l'image est reconstruite en résolution native. DLSS sera proposé si le plugin NVIDIA est installé."));
-	UpscalerNote->SetFont(UIFont(12));
-	UpscalerNote->SetColorAndOpacity(FSlateColor(Ash()));
-	UpscalerNote->SetAutoWrapText(true);
-	if (UVerticalBoxSlot* NoteSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(UpscalerNote)))
+	UpscalerNoteText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	UpscalerNoteText->SetFont(UIFont(12));
+	UpscalerNoteText->SetColorAndOpacity(FSlateColor(Ash()));
+	UpscalerNoteText->SetAutoWrapText(true);
+	if (UVerticalBoxSlot* NoteSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(UpscalerNoteText)))
 	{
 		NoteSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
 	}
+	UpdateUpscalerNote(S->GetUpscaler());
 
 	USlider* RD = MakeSlider(Container, LOCTEXT("RenderDistance", "DISTANCE DE RENDU"), 2.f, 64.f, (float)S->GetRenderDistance());
 	RD->OnValueChanged.AddDynamic(this, &USettingsWidget::OnRenderDistanceChanged);
@@ -546,6 +574,64 @@ void USettingsWidget::OnResolutionScaleChanged(float V)
 		GraphicsPresetCombo->SetSelectedIndex(static_cast<int32>(S->GetGraphicsPreset()));
 	}
 	bUpdatingGraphicsControls = false;
+}
+
+void USettingsWidget::OnUpscalerChanged(FString Item, ESelectInfo::Type Type)
+{
+	if (bUpdatingGraphicsControls)
+	{
+		return;
+	}
+
+	UGameSettingsSubsystem* S = GetSettings();
+	if (!S || !UpscalerCombo)
+	{
+		return;
+	}
+
+	const int32 Index = UpscalerCombo->GetSelectedIndex();
+	if (!UpscalerIds.IsValidIndex(Index))
+	{
+		return;
+	}
+
+	const int32 Requested = UpscalerIds[Index];
+	S->SetUpscaler(Requested);
+	UpdateUpscalerNote(S->GetUpscaler());
+
+	// The subsystem refuses an unavailable upscaler; resync the dropdown if that happened.
+	if (S->GetUpscaler() != Requested)
+	{
+		bUpdatingGraphicsControls = true;
+		UpscalerCombo->SetSelectedIndex(UpscalerIds.IndexOfByKey(S->GetUpscaler()));
+		bUpdatingGraphicsControls = false;
+	}
+}
+
+void USettingsWidget::UpdateUpscalerNote(const int32 UpscalerId)
+{
+	if (!UpscalerNoteText)
+	{
+		return;
+	}
+
+	switch (UpscalerId)
+	{
+	case 1:
+		UpscalerNoteText->SetText(LOCTEXT("UpscalerNoteDLSS",
+			"DLSS actif : la qualité suit la résolution interne (100 % = DLAA). Plugin NVIDIA requis."));
+		break;
+
+	case 2:
+		UpscalerNoteText->SetText(LOCTEXT("UpscalerNoteFSR",
+			"FSR actif : la résolution interne choisit le mode de qualité. FSR 4 sur Radeon compatibles, FSR 3.1 sinon."));
+		break;
+
+	default:
+		UpscalerNoteText->SetText(LOCTEXT("UpscalerNoteTSR",
+			"TSR actif : la résolution interne reconstruit l'image en résolution native."));
+		break;
+	}
 }
 
 void USettingsWidget::OnSubtitlesChanged(bool V)

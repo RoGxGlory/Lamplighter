@@ -56,7 +56,7 @@ struct FGameSettings
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	int32 ResolutionScale = 100;
 
-	/** 0 = TSR (built in). DLSS is reserved for when the NVIDIA plugin is installed. */
+	/** 0 = TSR (built in), 1 = NVIDIA DLSS, 2 = AMD FSR. */
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	int32 Upscaler = 0;
 
@@ -164,9 +164,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
 	void SetUpscaler(int32 Value);
 
-	/** Push the graphics fields to the renderer (TSR + r.ScreenPercentage). */
+	/** Push the graphics fields to the renderer (TSR/DLSS/FSR + screen percentage). */
 	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
 	void ApplyGraphicsSettings();
+
+	/** True when the upscaler plugin is loaded and supported on this machine (0 = TSR always true). */
+	static bool IsUpscalerAvailable(int32 InUpscaler);
+
+	/** FSR quality mode (0 Native AA, 1 Quality, 2 Balanced, 3 Performance, 4 Ultra Performance). */
+	static int32 FSRQualityModeForScale(int32 Scale);
 
 	/** Pure mapping used by the settings UI and by automation tests. */
 	static int32 ResolutionScaleForPreset(ELamplighterGraphicsPreset Preset);

@@ -190,6 +190,7 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **PERF-04** - standalone runtime benchmark (GT/RT/GPU/draws, auto-run) - Done 2026-12-12 |
 | | | | | **PERF-05** - static chunk mobility - Rejected 2026-12-12 (RT 11.3 vs 7.6 ms) |
 | | | | | **PERF-06** - Quality/Performance presets + TSR upscaling in the settings screen - Done 2026-12-12 |
+| | | | | **PERF-07** - DLSS 4.5 + FSR 4.1.2 upscalers, optional plugins, FSR 5.8.2 patch - Done 2026-12-12 |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |

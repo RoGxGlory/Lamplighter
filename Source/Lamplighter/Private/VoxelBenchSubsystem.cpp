@@ -223,6 +223,42 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			return;
 		}
 
+		if (!bEarlySetupApplied)
+		{
+			bEarlySetupApplied = true;
+			if (UWorld* World = GetWorld())
+			{
+				// Apply the gameplay controls before the loading gate and warmup: mobs must not
+				// kill the god-mode-less pawn while the world is still streaming.
+				if (bApplyGodMode)
+				{
+					GEngine->Exec(World, TEXT("god"));
+				}
+				if (bNoMobs)
+				{
+					if (AWorldGenerator* BenchGenerator = ResolveGenerator())
+					{
+						if (UMobSpawnerSystem* Spawner = BenchGenerator->FindComponentByClass<UMobSpawnerSystem>())
+						{
+							Spawner->SetComponentTickEnabled(false);
+						}
+					}
+					for (TActorIterator<AMobCharacter> It(World); It; ++It)
+					{
+						It->Destroy();
+					}
+					for (TActorIterator<ABlockItemPickup> It(World); It; ++It)
+					{
+						It->Destroy();
+					}
+					for (TActorIterator<AXPOrbPickup> It(World); It; ++It)
+					{
+						It->Destroy();
+					}
+				}
+			}
+		}
+
 		if (bWarmupWaitsForLoad)
 		{
 			if (!Generator->IsWorldLoadComplete())
@@ -241,37 +277,6 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 		if (UWorld* World = GetWorld())
 		{
-			if (bNoMobs)
-			{
-				// A deterministic render budget needs a stable silhouette set: mobs walk in and
-				// out of the camera and swing bespoke skeletal meshes, which moves the draw call
-				// count by hundreds between runs.
-				if (AWorldGenerator* BenchGenerator = ResolveGenerator())
-				{
-					if (UMobSpawnerSystem* Spawner = BenchGenerator->FindComponentByClass<UMobSpawnerSystem>())
-					{
-						Spawner->SetComponentTickEnabled(false);
-					}
-				}
-				for (TActorIterator<AMobCharacter> It(World); It; ++It)
-				{
-					It->Destroy();
-				}
-				for (TActorIterator<ABlockItemPickup> It(World); It; ++It)
-				{
-					It->Destroy();
-				}
-				for (TActorIterator<AXPOrbPickup> It(World); It; ++It)
-				{
-					It->Destroy();
-				}
-			}
-
-			if (bApplyGodMode)
-			{
-				GEngine->Exec(World, TEXT("god"));
-			}
-
 			if (bHasBenchPose)
 			{
 				if (APlayerController* PC = World->GetFirstPlayerController())

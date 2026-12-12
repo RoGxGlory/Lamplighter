@@ -1,0 +1,21 @@
+diff --git a/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp b/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
+index 4ebd6f4..a0a6e39 100644
+--- a/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
++++ b/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
+@@ -995,7 +995,15 @@ public:
+ #if PLATFORM_WINDOWS
+ 		if (ensure(IsRHID3D12()))
+ 		{
+-			IDXGIAdapter* Adapter = ((FD3D12DynamicRHI*)GetID3D12DynamicRHI())->GetAdapter().GetAdapter();
++			FD3D12DynamicRHI* D3D12RHI = (FD3D12DynamicRHI*)GetID3D12DynamicRHI();
++			// UE 5.8.2 can reach the upscaler during loading-screen passes before the adapter is
++			// chosen; dereferencing ChosenAdapter there asserts. Report plenty of VRAM instead of
++			// 0 so the upscaler does not tear down its context every frame.
++			if (!D3D12RHI->HasAdapter())
++			{
++				return MAX_uint64;
++			}
++			IDXGIAdapter* Adapter = D3D12RHI->GetAdapter().GetAdapter();
+ 			if (ensure(Adapter))
+ 			{
+ #if UE_VERSION_AT_LEAST(5, 8, 0)

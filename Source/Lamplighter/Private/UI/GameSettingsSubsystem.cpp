@@ -4,6 +4,8 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "UObject/Class.h"
+#include "UObject/UObjectGlobals.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGameSettings, Log, All);
 
@@ -25,6 +27,74 @@ namespace
 			// GameSetting priority: a player's console value still wins, but the menu applies
 			// over scalability defaults and over the previous preset.
 			CVar->Set(Value, ECVF_SetByGameSetting);
+		}
+	}
+
+	/** Load the DLSS Blueprint library without linking the project against the optional plugin. */
+	UClass* FindDLSSLibraryClass()
+	{
+		static TWeakObjectPtr<UClass> Cached;
+		if (Cached.IsValid())
+		{
+			return Cached.Get();
+		}
+
+		UClass* Class = FindObject<UClass>(nullptr, TEXT("/Script/DLSSBlueprint.DLSSLibrary"));
+		if (!Class)
+		{
+			Class = LoadObject<UClass>(
+				nullptr,
+				TEXT("/Script/DLSSBlueprint.DLSSLibrary"),
+				nullptr,
+				LOAD_Quiet | LOAD_NoWarn);
+		}
+		Cached = Class;
+		return Class;
+	}
+
+	bool QueryDLSSSupported()
+	{
+		UClass* Class = FindDLSSLibraryClass();
+		if (!Class)
+		{
+			return false;
+		}
+
+		UFunction* Function = Class->FindFunctionByName(TEXT("IsDLSSSupported"));
+		if (!Function)
+		{
+			return false;
+		}
+
+		struct FParameters
+		{
+			bool ReturnValue = false;
+		} Parameters;
+
+		Class->GetDefaultObject()->ProcessEvent(Function, &Parameters);
+		return Parameters.ReturnValue;
+	}
+
+	void SetDLSSEnabled(const bool bEnabled)
+	{
+		if (UClass* Class = FindDLSSLibraryClass())
+		{
+			if (UFunction* Function = Class->FindFunctionByName(TEXT("EnableDLSS")))
+			{
+				struct FParameters
+				{
+					bool bEnabled = false;
+				} Parameters;
+				Parameters.bEnabled = bEnabled;
+				Class->GetDefaultObject()->ProcessEvent(Function, &Parameters);
+				return;
+			}
+		}
+
+		// Fallback for a stripped build: the plugin's enable CVar performs the same switch.
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.NGX.DLSS.Enable")))
+		{
+			CVar->Set(bEnabled ? 1 : 0, ECVF_SetByGameSetting);
 		}
 	}
 }
@@ -131,7 +201,13 @@ void UGameSettingsSubsystem::ApplyClamps()
 	Settings.GraphicsPreset = static_cast<ELamplighterGraphicsPreset>(
 		FMath::Clamp(static_cast<int32>(Settings.GraphicsPreset), 0, 2));
 	Settings.ResolutionScale = FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100);
-	Settings.Upscaler = 0; // DLSS is not shipped with this engine install; TSR is the only upscaler.
+	Settings.Upscaler = FMath::Clamp(Settings.Upscaler, 0, 2);
+	if (!IsUpscalerAvailable(Settings.Upscaler))
+	{
+		UE_LOG(LogGameSettings, Warning,
+			TEXT("Saved upscaler %d is not available; falling back to TSR."), Settings.Upscaler);
+		Settings.Upscaler = 0;
+	}
 
 	if (Settings.GraphicsPreset == ELamplighterGraphicsPreset::Quality)
 	{
@@ -231,24 +307,97 @@ void UGameSettingsSubsystem::SetResolutionScale(const int32 Value)
 
 void UGameSettingsSubsystem::SetUpscaler(const int32 Value)
 {
-	if (Value != 0)
+	const int32 Requested = FMath::Clamp(Value, 0, 2);
+	if (!IsUpscalerAvailable(Requested))
 	{
-		// DLSS requires the NVIDIA plugin, which is not installed. Refuse the value instead of
-		// leaving the renderer without a valid temporal upscaler.
 		UE_LOG(LogGameSettings, Warning,
-			TEXT("Upscaler %d is not available in this build; keeping TSR (0)."), Value);
+			TEXT("Upscaler %d is not available in this build; keeping TSR (0)."), Requested);
+		Settings.Upscaler = 0;
 	}
-	Settings.Upscaler = 0;
+	else
+	{
+		Settings.Upscaler = Requested;
+	}
 	Save();
 	ApplyGraphicsSettings();
 }
 
+bool UGameSettingsSubsystem::IsUpscalerAvailable(const int32 InUpscaler)
+{
+	switch (InUpscaler)
+	{
+	case 1:
+		// The plugin query also covers driver/OS/GPU support; the CVar is a stripped-build fallback.
+		if (QueryDLSSSupported())
+		{
+			return true;
+		}
+		return IConsoleManager::Get().FindConsoleVariable(TEXT("r.NGX.DLSS.Enable")) != nullptr;
+
+	case 2:
+		return IConsoleManager::Get().FindConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) != nullptr;
+
+	case 0:
+	default:
+		return true;
+	}
+}
+
+int32 UGameSettingsSubsystem::FSRQualityModeForScale(const int32 Scale)
+{
+	if (Scale >= 100)
+	{
+		return 0; // Native AA
+	}
+	if (Scale >= 63)
+	{
+		return 1; // Quality (1.5x)
+	}
+	if (Scale >= 54)
+	{
+		return 2; // Balanced (1.7x)
+	}
+	if (Scale >= 40)
+	{
+		return 3; // Performance (2.0x)
+	}
+	return 4; // Ultra Performance (3.0x)
+}
+
 void UGameSettingsSubsystem::ApplyGraphicsSettings()
 {
-	// TSR is the only upscaler shipped with the engine install. The internal percentage drives
-	// its input resolution; at 100 % it reconstructs at native resolution.
+	// All three upscalers are temporal: keep the engine in TSR mode so the plugin can replace
+	// the temporal upscale pass. The internal percentage drives TSR and DLSS; FSR maps it to a
+	// quality mode and ignores the screen percentage.
 	SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
-	SetIntCVar(TEXT("r.ScreenPercentage"), FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100));
+	SetIntCVar(TEXT("r.TemporalAA.Upsampling"), 1);
+
+	const int32 Scale = FMath::Clamp(Settings.ResolutionScale, MinResolutionScale, 100);
+	const int32 EffectiveUpscaler = IsUpscalerAvailable(Settings.Upscaler) ? Settings.Upscaler : 0;
+
+	// Only one external temporal upscaler may be active at a time.
+	SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), 0);
+	SetDLSSEnabled(false);
+	SetIntCVar(TEXT("r.NGX.DLSS.Enable"), 0);
+
+	switch (EffectiveUpscaler)
+	{
+	case 1:
+		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
+		SetDLSSEnabled(true);
+		SetIntCVar(TEXT("r.NGX.DLSS.Enable"), 1);
+		break;
+
+	case 2:
+		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
+		SetIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), FSRQualityModeForScale(Scale));
+		SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), 1);
+		break;
+
+	default:
+		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
+		break;
+	}
 }
 
 void UGameSettingsSubsystem::SetMouseSensitivity(float Value)

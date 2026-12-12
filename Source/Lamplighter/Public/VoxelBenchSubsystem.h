@@ -85,6 +85,7 @@ private:
 	/** Command-line run waiting for the world (and optional warmup) before sampling. */
 	bool bAutoStartPending = false;
 	bool bWarmupWaitsForLoad = false;
+	bool bEarlySetupApplied = false;
 	float WarmupRemainingSeconds = 0.0f;
 	int32 AutoStopAfterFrames = 0;
 	bool bQuitWhenDone = false;

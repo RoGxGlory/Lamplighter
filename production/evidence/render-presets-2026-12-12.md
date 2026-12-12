@@ -43,6 +43,30 @@ Deterministic standalone bench: 1600×900, `-VoxelBenchGod -VoxelBenchPose -Voxe
 - The preset is applied to the running renderer immediately (CVar check in PIE), and persisted
   through `UGameSettingsSubsystem::Save()`.
 
+## DLSS and FSR (ADR-0035)
+
+NVIDIA DLSS 4.5 (v8.9.0) and AMD FSR 4.1.2 are installed and exposed in the same Graphics tab.
+The dropdown lists TSR always, then DLSS/FSR only when the plugin and hardware support them.
+Applying one disables the other; TSR remains the default.
+
+| Upscaler @ 67 % (1600×900) | Frame p50 | GPU p50 | Result |
+|---|---:|---:|---|
+| TSR | **6.50 ms** | **5.94 ms** | default, fastest here |
+| FSR 4.1.2 (patched, FSR 3.1 provider) | 7.38 ms | 6.39 ms | functional, ~0.9 ms slower |
+| DLSS 4.5 (default preset K) | 12.59 ms | 10.11 ms | transformer cost dominates at 900p |
+| DLSS 4.5 (preset M, engine exposure) | 11.88 ms | 8.24 ms | faster than K, still slower than TSR |
+
+- **FSR plugin patch**: the stock UE 5.8 build asserts in
+  `FFXD3D12Backend::GetAvailableVRAM()` during loading-screen passes because the D3D12 adapter is
+  not chosen yet. `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch` guards `HasAdapter()` and
+  returns `MAX_uint64`; FSR Frame Generation and its swapchain are disabled.
+- **DLSS** is functional (NGX log: `SrcRect 1072x603 -> DestRect 1600x900`, Quality mode) but the
+  transformer model is slower than TSR at this output resolution. It stays available for image
+  quality/4K comparisons; no preset forces it.
+- UI: `production/evidence/render-upscaler-tsr.png`, `render-upscaler-dlss.png`,
+  `render-upscaler-fsr.png`. Selecting DLSS/FSR flips `r.NGX.DLSS.Enable` /
+  `r.FidelityFX.FSR.Enabled` exclusively.
+
 ## Tests
 
 `Automation RunTests Lamplighter`: **85/85**, including the new
@@ -52,5 +76,6 @@ Deterministic standalone bench: 1600×900, `-VoxelBenchGod -VoxelBenchPose -Voxe
 
 - TSR at 67 % must be visually checked on foliage, torches and the voxel grid at 16:9, 21:9 and
   4:3 before release; Quality remains the default for visual sign-off.
-- DLSS requires the NVIDIA plugin; when installed, `Upscaler` can enable it and TSR stays the
-  portable fallback.
+- DLSS 4.5 and FSR 4.1.2 are optional local installs (ADR-0035). The FSR plugin needs the
+  UE 5.8.2 adapter-guard patch after every reinstall. At 1600×900 DLSS is slower than TSR on the
+  RTX 4070 Ti, so no preset forces it.

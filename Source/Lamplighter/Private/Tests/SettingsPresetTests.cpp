@@ -45,6 +45,31 @@ bool FSettingsPresetScaleMappingTest::RunTest(const FString& Parameters)
 		static_cast<int32>(UGameSettingsSubsystem::PresetForResolutionScale(50)),
 		static_cast<int32>(ELamplighterGraphicsPreset::Custom));
 
+	TestEqual(
+		TEXT("FSR 100% is Native AA"),
+		UGameSettingsSubsystem::FSRQualityModeForScale(100),
+		0);
+
+	TestEqual(
+		TEXT("FSR 67% is Quality"),
+		UGameSettingsSubsystem::FSRQualityModeForScale(67),
+		1);
+
+	TestEqual(
+		TEXT("FSR 59% is Balanced"),
+		UGameSettingsSubsystem::FSRQualityModeForScale(59),
+		2);
+
+	TestEqual(
+		TEXT("FSR 50% is Performance"),
+		UGameSettingsSubsystem::FSRQualityModeForScale(50),
+		3);
+
+	TestEqual(
+		TEXT("FSR 33% is Ultra Performance"),
+		UGameSettingsSubsystem::FSRQualityModeForScale(33),
+		4);
+
 	return true;
 }
 

@@ -99,3 +99,6 @@ Lamplighter.slnx
 
 # Local Minecraft reference source (research only, never distributed)
 /minecraft_src/
+
+# Third-party upscalers installed locally (see ADR-0035); binaries and sources are not committed.
+Plugins/FSR/

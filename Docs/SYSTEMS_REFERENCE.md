@@ -990,19 +990,24 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Evidence**: `production/evidence/height-bounded-chunks-2026-12-12.md`.
 - **Next**: worker generation separately; dedicated voxel collision before any async cook.
 
-### 32. Render presets and TSR (`UGameSettingsSubsystem`, `USettingsWidget`)
+### 32. Render presets, upscalers and TSR (`UGameSettingsSubsystem`, `USettingsWidget`)
 
-- **Presets**: Quality (native 100 %, default), Performance (TSR at 67 % internal resolution),
-  Custom (50–100 % slider). Stored as `GraphicsPreset` + `ResolutionScale` in
-  `[Lamplighter.GameSettings]`, applied at GameInstance init and on every change.
-- **Renderer mapping**: `r.AntiAliasingMethod=4` (TSR) and `r.ScreenPercentage=<scale>` with
-  `ECVF_SetByGameSetting`; no material, light or post-process change.
-- **UI**: Graphics tab dropdown "Profil graphique", slider "Résolution interne (%)", and an
-  upscaler note. Selecting a preset updates the slider; moving the slider selects Custom.
-- **Measured**: deterministic standalone 1600×900 — Quality p50 8.53 ms / GPU 7.82; Performance
-  p50 **6.50 ms** / GPU 5.94 (−24 %, ~154 FPS). Suite 85/85.
-- **DLSS**: reserved in data but not shipped; this engine install has no DLSS plugin. TSR is the
-  portable fallback. See `Docs/architecture/adr-0034-render-presets-tsr.md`.
+- **Presets**: Quality (native 100 %, default), Performance (67 %), Custom (50–100 % slider).
+  Stored as `GraphicsPreset` + `ResolutionScale` in `[Lamplighter.GameSettings]`, applied at
+  GameInstance init and on every change.
+- **Upscalers**: TSR (built in), DLSS 4.5 (optional NVIDIA plugin), FSR 4.1.2 (optional project
+  plugin). `Upscaler` is persisted; only available entries are listed; applying one disables the
+  other. Defaults stay TSR/Quality.
+- **Renderer mapping**: `r.AntiAliasingMethod=4` + `r.TemporalAA.Upsampling=1`; TSR uses
+  `r.ScreenPercentage`, DLSS `r.NGX.DLSS.Enable` + screen percentage, FSR
+  `r.FidelityFX.FSR.Enabled` + `QualityMode` (100/67/59/50 → Native/Quality/Balanced/Performance).
+- **UI**: "Upscaler" dropdown, "Profil graphique" dropdown, "Résolution interne (%)" slider and
+  a note that changes with the selected technique.
+- **Measured** (RTX 4070 Ti, 1600×900): TSR 67 % 6.50 ms / GPU 5.94; FSR 7.38 / 6.39; DLSS 12.59 /
+  10.11 (preset K) or 11.88 / 8.24 (preset M). TSR is the performance choice at this resolution.
+- **Install**: DLSS in `Engine/Plugins/Marketplace/DLSS` (v8.9.0); FSR in `Plugins/FSR`
+  (v4.1.2, git-ignored) with `Docs/patches/fsr-4.1.2-ue5.8.2-adapter-guard.patch`; plugins are
+  optional in the uproject. See `Docs/architecture/adr-0035-dlss-fsr-upscalers.md`.
 - **Evidence**: `production/evidence/render-presets-2026-12-12.md`.
 
 ## Sky and Time-of-Day (Celestial Vault)

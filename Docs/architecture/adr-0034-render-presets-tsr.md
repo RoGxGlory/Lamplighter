@@ -1,6 +1,8 @@
 # ADR-0034 — Render presets and temporal upscaling (TSR)
 
 - **Status:** Accepted (2026-12-12)
+- **Amended by:** `adr-0035-dlss-fsr-upscalers.md` — DLSS/FSR are now installed as optional
+  upscalers; TSR remains the default.
 - **Deciders:** user, technical director, art director
 - **Related:** `adr-0020` (simulation), `SEC-…` none; UI-02a settings screen; PERF-04 runtime benchmark
 
