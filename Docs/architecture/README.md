@@ -40,6 +40,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0028](adr-0028-typed-damage.md) | Typed damage context and per-category mitigation | Accepted | 2026-12-12 |
 | [0029](adr-0029-death-pipeline.md) | One observable death pipeline for the player and mobs | Accepted | 2026-12-12 |
 | [0030](adr-0030-combat-cues.md) | Combat cues are a data-driven, asset-free presentation layer | Accepted | 2026-12-12 |
+| [0031](adr-0031-light-power-v1.md) | LIGHT-01: block-native generator and lamp with a local power field | Accepted | 2026-12-12 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

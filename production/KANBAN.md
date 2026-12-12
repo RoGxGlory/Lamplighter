@@ -35,7 +35,7 @@
 ### Definition of Done
 
 - Code builds (`LamplighterEditor`).
-- Full automation suite green (currently **73/73**).
+- Full automation suite green (currently **74/74**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
 - No P0/P1 regression.
@@ -177,16 +177,18 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **UI-01a** - damage vignette + death screen - Done 2026-12-12 |
 | | | | | **COMBAT-05** - one death pipeline (ADR-0029) - Done 2026-12-12 |
 | | | | | **COMBAT-06** - camera/hit cue/VFX/SFX layer (ADR-0030) - Done 2026-12-12 |
+| | | | | **LIGHT-01** - generator, coal fuel, powered lamp (ADR-0031) - Done 2026-12-12 |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |
-| | | | | **QA-01** - full suite **73/73** - Done 2026-12-12 |
+| | | | | **QA-01** - full suite **74/74** - Done 2026-12-12 |
 
-**Next action:** `LIGHT-01`, then `VOX-02`. Evidence:
+**Next action:** `VOX-02`, then the chapel container loot interaction. Evidence:
 `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`,
 `production/evidence/ai-02-convergence-2026-12-12.md`,
 `production/evidence/combat-05-death-pipeline-2026-12-12.md`,
-`production/evidence/combat-06-cues-2026-12-12.md` and
+`production/evidence/combat-06-cues-2026-12-12.md`,
+`production/evidence/light-01-powered-lamp-2026-12-12.md` and
 `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
 
 ---
@@ -356,7 +358,7 @@ M5 gate: **~2029-08**. Goal: beta, certification, launch.
 M0 and the current sprint, so the board does not re-open them:
 
 - ARCH-01/02/03 — paths to `F:`, ADR index 0001–0026, roadmap and backlog.
-- QA-01 — full suite **73/73** (2026-12-12).
+- QA-01 — full suite **74/74** (2026-12-12).
 - QA-02 — PIE combat/spawn/movement/grounding/respawn smoke.
 - AI-01 — Angel stalk/latch/contact/breach/dormancy PIE evidence (2026-12-12).
 - CONTENT-01 — `BP_Mob_*` CDOs re-synced and saved (2026-12-12).
@@ -372,6 +374,7 @@ M0 and the current sprint, so the board does not re-open them:
 - UI-01a — native combat feedback widget: damage vignette, low-health pulse, death screen (2026-12-12).
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
+- LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.

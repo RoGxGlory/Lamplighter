@@ -7,6 +7,15 @@
 | **Implementation** | `UMobSpawnerSystem::CalculateLightLevel`, `UDayNightCycleSystem`, `AWorldGenerator::PlaceBlock` (torch resting), `AChunkActor` (torch mesh + non-solid mesh) |
 | **Related** | `design/gdd/day-night-cycle.md`, `design/gdd/weather-system.md`, `design/gdd/mob-spawning.md`, `design/gdd/light-and-power.md` (phase-3 power grid), `design/gdd/angels.md`, `design/art/art-direction.md` §3, `Docs/SYSTEMS_REFERENCE.md` §9–10, `Docs/architecture/adr-0001-lumen-mandatory.md`, `Docs/architecture/adr-0004-render-policy.md` |
 
+> **Implementation amendment (2026-12-12) — LIGHT-01 v1.** Generator (block 28) and Electric
+> Lamp (block 29) now exist as solid voxel blocks. One active generator consumes a Coal Ore block
+> in its 3×3×3 neighbourhood every 80 s; a lamp within 8 Chebyshev blocks is powered and
+> contributes `max(0, 15 - distance)` through `VoxelLightQuery`, so mob spawning and the Angel
+> gate respect it. The 16-light render pool lights powered lamps above the block top. Cables,
+> batteries, EU/s accounting and circuit shedding remain LIGHT-02/phase-3 work. The playtest kit
+> is `GivePowerKit` / `mdw.Power.GiveKit` until ITEM-01/crafting exists. Torches remain infinite,
+> per §3.3.
+
 ---
 
 ## 1. Overview

@@ -55,13 +55,13 @@ next. Update status on the board, not here, so there is one source of truth.
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
 | SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks + POI state; async pending SAVE-02 |
 | POI | POI index, placement, structures, nests | Chapel v1 done 2026-12-12 (region grid, deterministic layout, chunk index, two-Angel nest); other families next |
-| LIGHT | Torches, generators, powered lights, power budget | Design only/partial |
+| LIGHT | Torches, generators, powered lights, power budget | Generator + powered lamp v1 done 2026-12-12; cables/battery/grid pending |
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
 | UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 73 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 74 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -118,7 +118,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
-| LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Later** | — | `light-and-power.md` |
+| LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen done 2026-12-12 (UI-01a); HUD restyle remains; `design/ui/ui-direction.md` |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
@@ -259,6 +259,23 @@ next. Update status on the board, not here, so there is one source of truth.
   evidence `production/evidence/combat-06-cues-2026-12-12.md`; suite 73/73.
 - ADR: `Docs/architecture/adr-0030-combat-cues.md`.
 - Remaining: final authored VFX/SFX (`AUDIO-01`/art), replication/pooling, respawn cue.
+
+### LIGHT-01 — Generator, fuel and powered lamp (Done v1, 2026-12-12)
+
+- New solid blocks: `Generator` (28) and `Electric_Lamp` (29); fallback textures + quick-slot
+  names until authored data rows.
+- One active generator (last placed). Consumes a Coal Ore block in its 3×3×3 neighbourhood every
+  `GeneratorBurnSeconds` (80 s default); coal removal is silent and saved in the chunk.
+- Lamp powered within 8 Chebyshev blocks. `GetPowerLightAt` returns `max(0, 15 - distance)`;
+  `VoxelLightQuery::CalculateLightLevel` includes it, so mob spawning and the Angel gate respect
+  powered lamps. Unpowered lamps contribute 0.
+- Render pool lights powered lamps above the solid block top (sodium, wider than a torch).
+- Playtest kit: `GivePowerKit` / `mdw.Power.GiveKit`; temporary until ITEM-01.
+- Tests: `Lamplighter.Power.Rules`; PIE evidence
+  `production/evidence/light-01-powered-lamp-2026-12-12.md`; suite 74/74.
+- ADR: `Docs/architecture/adr-0031-light-power-v1.md`.
+- Remaining: cables, battery, EU accounting, multiple circuits/shedding, crafting acquisition,
+  authored art/data rows.
 
 ### VOX-01 / VOX-02 - Paletted storage + heightmaps
 

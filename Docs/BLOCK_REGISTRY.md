@@ -35,7 +35,13 @@ Complete registry of all voxel block types, texture mappings, collision modes, h
 | **24** | `Door` | Wooden Door | Axe | 3.0 | QueryAndPhysics | Yes | Cube placeholder — open/close state not implemented |
 | **25** | `Bedrock` | Bedrock | Indestructible | $\infty$ | QueryAndPhysics | No | Indestructible world floor |
 | **26** | `Water` | Water | Bucket | 100.0 | QueryOnly | Yes | Placeholder — no liquid simulation, no bucket item |
-| **27** | `Coal_Ore` | Coal Ore | Pickaxe | 3.0 | QueryAndPhysics | No | Smelting fuel ore |
+| **27** | `Coal_Ore` | Coal Ore | Pickaxe | 3.0 | QueryAndPhysics | No | Smelting fuel ore; generator fuel |
+| **28** | `Generator` | Generator | Pickaxe | 4.0 | QueryAndPhysics | No | Consumes Coal Ore in a 3×3×3 neighbourhood; one active generator (LIGHT-01) |
+| **29** | `Electric_Lamp` | Electric Lamp | Pickaxe | 2.0 | QueryAndPhysics | No | Powered by an active generator within 8 blocks; light 15 falling to 7 at the edge |
+
+> Blocks 28–29 (LIGHT-01) currently use fallback textures (`iron_block` casing + `furnace_front`
+> for the Generator, `gold_block` for the Electric Lamp) and C++ quick-slot names until authored
+> `Block_DataTable` rows exist.
 
 ### Implementation limits (audit 2026-11-09)
 

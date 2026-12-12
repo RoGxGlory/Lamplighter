@@ -77,7 +77,9 @@ enum class EBlockType : uint8
 	Door            = 24 UMETA(DisplayName = "Door"),
 	Bedrock         = 25 UMETA(DisplayName = "Bedrock"),
 	Water           = 26 UMETA(DisplayName = "Water"),
-	Coal_Ore        = 27 UMETA(DisplayName = "Coal Ore")
+	Coal_Ore        = 27 UMETA(DisplayName = "Coal Ore"),
+	Generator       = 28 UMETA(DisplayName = "Generator"),
+	Electric_Lamp   = 29 UMETA(DisplayName = "Electric Lamp")
 };
 
 /** Directional face of a voxel cube */

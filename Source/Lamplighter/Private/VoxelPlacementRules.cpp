@@ -2,8 +2,8 @@
 
 namespace PlacementRulesConstants
 {
-	/** Highest block ID that currently exists in `EBlockType` (Coal_Ore). */
-	constexpr uint8 HighestBlockID = static_cast<uint8>(EBlockType::Coal_Ore);
+	/** Highest block ID that currently exists in `EBlockType` (Electric_Lamp). */
+	constexpr uint8 HighestBlockID = static_cast<uint8>(EBlockType::Electric_Lamp);
 }
 
 const TArray<FIntVector>& FPlacementRules::FaceOffsets()

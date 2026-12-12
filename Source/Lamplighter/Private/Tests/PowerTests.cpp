@@ -1,0 +1,62 @@
+// LAMPLIGHTER - generator fuel and local power-field rules.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Power/PowerRules.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPowerRulesTest,
+	"Lamplighter.Power.Rules",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPowerRulesTest::RunTest(const FString& Parameters)
+{
+	const FIntVector Generator(10, 20, 30);
+
+	TestTrue(TEXT("lamp at the generator is powered"),
+		LamplighterPower::IsInPowerField(Generator, Generator, 8));
+	TestTrue(TEXT("lamp eight blocks away is powered"),
+		LamplighterPower::IsInPowerField(FIntVector(18, 20, 30), Generator, 8));
+	TestTrue(TEXT("diagonal corner is powered at radius 8"),
+		LamplighterPower::IsInPowerField(FIntVector(18, 28, 38), Generator, 8));
+	TestFalse(TEXT("lamp nine blocks away is not powered"),
+		LamplighterPower::IsInPowerField(FIntVector(19, 20, 30), Generator, 8));
+	TestTrue(TEXT("negative coordinates work"),
+		LamplighterPower::IsInPowerField(FIntVector(-2, -2, -2), FIntVector(-10, -10, -10), 8));
+
+	const FIntVector Lamp(0, 0, 0);
+	TestEqual(TEXT("lamp centre is level 15"), LamplighterPower::GetLampLightAt(Lamp, Lamp), 15);
+	TestEqual(TEXT("one block away is level 14"),
+		LamplighterPower::GetLampLightAt(FIntVector(1, 0, 0), Lamp), 14);
+	TestEqual(TEXT("eight blocks away is still safe at level 7"),
+		LamplighterPower::GetLampLightAt(FIntVector(0, 8, 0), Lamp), 7);
+	TestEqual(TEXT("nine blocks away is dark"),
+		LamplighterPower::GetLampLightAt(FIntVector(0, 9, 0), Lamp), 0);
+	TestEqual(TEXT("diagonal distance uses the longest axis"),
+		LamplighterPower::GetLampLightAt(FIntVector(4, 3, 2), Lamp), 11);
+
+	FGeneratorTickResult Result = LamplighterPower::TickGenerator(false, 0.0f, 1.0f, true, 80.0f);
+	TestTrue(TEXT("idle generator starts with fuel"), Result.bActive);
+	TestTrue(TEXT("starting consumes one fuel"), Result.bConsumeFuel);
+	TestEqual(TEXT("starting fills the burn budget"), Result.BurnRemaining, 80.0f, 0.001f);
+
+	Result = LamplighterPower::TickGenerator(true, 10.0f, 3.0f, true, 80.0f);
+	TestTrue(TEXT("burning generator stays online"), Result.bActive);
+	TestFalse(TEXT("burning does not consume fuel early"), Result.bConsumeFuel);
+	TestEqual(TEXT("burn time decreases"), Result.BurnRemaining, 7.0f, 0.001f);
+
+	Result = LamplighterPower::TickGenerator(true, 1.0f, 2.0f, true, 80.0f);
+	TestTrue(TEXT("refuelled generator stays online"), Result.bActive);
+	TestTrue(TEXT("empty burn budget consumes fuel"), Result.bConsumeFuel);
+	TestEqual(TEXT("refuel resets the budget"), Result.BurnRemaining, 80.0f, 0.001f);
+
+	Result = LamplighterPower::TickGenerator(true, 1.0f, 2.0f, false, 80.0f);
+	TestFalse(TEXT("generator goes offline without fuel"), Result.bActive);
+	TestFalse(TEXT("no fuel means no consumption"), Result.bConsumeFuel);
+	TestEqual(TEXT("offline burn budget is zero"), Result.BurnRemaining, 0.0f, 0.001f);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

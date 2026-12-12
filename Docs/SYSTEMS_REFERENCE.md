@@ -781,6 +781,32 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: final authored VFX/SFX (`AUDIO-01`/art), replication/pooling, a
   dedicated respawn cue.
 
+### 22. Light and power v1 (`Generator`, `Electric_Lamp`, `LamplighterPower`)
+
+- **Blocks**: `Generator` (28, iron casing + furnace front) and `Electric_Lamp` (29, sodium/gold)
+  are solid voxel blocks using the existing placement and chunk-save paths. Fallback textures
+  and quick-slot names are set until authored Block_DataTable rows exist.
+- **Generator**: one active generator in v1 (the last placed). It consumes one Coal Ore block in
+  its 3×3×3 neighbourhood whenever `GeneratorBurnRemaining` reaches 0; a coal block burns for
+  `GeneratorBurnSeconds` (80 s). The coal removal is silent (no drops, debris or noise) and is
+  saved with the chunk. The burn timer itself is transient and restarts from remaining coal after
+  a reload.
+- **Power field**: a lamp is powered when within `PowerFieldRadius` (8) Chebyshev blocks of the
+  active generator. Cables/batteries/circuit shedding are LIGHT-02.
+- **Gameplay light**: `GetPowerLightAt` returns `max(0, 15 - distance)` within 8 blocks;
+  `VoxelLightQuery::CalculateLightLevel` takes the max of sky, torch and powered-lamp light, so
+  mob spawning and the Angel darkness gate respect lamps. An unpowered lamp contributes 0.
+- **Rendering**: `AChunkActor` acquires a pool light for each powered lamp, brighter/wider than a
+  torch, and lifts it above the solid lamp block so the block cannot occlude its own pool. The
+  pool remains capped at 16 shadowless lights.
+- **Playtest kit**: `GivePowerKit` and `mdw.Power.GiveKit` add generator/lamp/coal to quick
+  slots; this is a temporary acquisition path until ITEM-01.
+- **Tests/evidence**: `Lamplighter.Power.Rules`; PIE evidence with a night capture in
+  `production/evidence/light-01-powered-lamp-2026-12-12.md`; suite 74/74.
+- **ADR**: `Docs/architecture/adr-0031-light-power-v1.md`.
+- **Not yet implemented**: cables, battery, EU accounting, multiple circuits/shedding, crafting
+  acquisition, authored art/data rows.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

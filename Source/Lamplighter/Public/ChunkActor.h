@@ -257,6 +257,9 @@ public:
 	UPROPERTY()
 	TMap<int32, uint8> BlockMetadata;
 
+	/** Re-evaluate torch/lamp light-pool acquisition after a power-state change. */
+	void RefreshLightSources();
+
 	/** Player edit with rotation/state data. Flags the chunk as modified. */
 	void SetBlockWithMeta(int32 X, int32 Y, int32 Z, uint8 BlockID, uint8 MetaRotation);
 

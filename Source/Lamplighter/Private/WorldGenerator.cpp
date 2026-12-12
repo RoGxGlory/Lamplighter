@@ -28,6 +28,8 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "PlayerVitalSystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Power/PowerRules.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Misc/ConfigCacheIni.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -50,6 +52,44 @@ namespace
 
 	/** Material Parameter Collection that carries the runtime world knobs read by M_Global. */
 	const TCHAR* const GWorldCollectionPath = TEXT("/Game/Materials/MPC_World.MPC_World");
+
+	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
+		TEXT("mdw.Power.GiveKit"),
+		TEXT("Add one generator, two electric lamps and four coal to the player's quick slots."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+			{
+				It->GivePowerKit();
+				break;
+			}
+		}));
+
+	FAutoConsoleCommandWithWorld GPowerStatusCommand(
+		TEXT("mdw.Power.Status"),
+		TEXT("Log the active generator and its burn budget."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+			{
+				UE_LOG(LogWorldGenerator, Log,
+					TEXT("Power: active=%s burn=%.1fs generator=(%d, %d, %d)"),
+					It->IsGeneratorActive() ? TEXT("yes") : TEXT("no"),
+					It->GetGeneratorBurnRemaining(),
+					It->GetGeneratorVoxel().X,
+					It->GetGeneratorVoxel().Y,
+					It->GetGeneratorVoxel().Z);
+				break;
+			}
+		}));
 }
 
 AWorldGenerator::AWorldGenerator()
@@ -306,6 +346,8 @@ void AWorldGenerator::Tick(float DeltaTime)
 		FurnaceTotalBurnTime = CraftingSmeltingSystem->FurnaceTotalBurnTime;
 		FurnaceSmeltProgress = CraftingSmeltingSystem->FurnaceSmeltProgress;
 	}
+
+	TickPower(DeltaTime);
 }
 
 void AWorldGenerator::InitializeBlockCache()
@@ -360,6 +402,8 @@ void AWorldGenerator::InitializeBlockCache()
 	RegisterDefault(25, 35, 35, 35, 35);       // Bedrock -> stone (35); no bedrock slice
 	RegisterDefault(26, 23, 23, 23, 23, true); // Water placeholder -> glass (23), transparent
 	RegisterDefault(27, 5, 5, 5, 5);           // Coal Ore (5 coal_ore)
+	RegisterDefault(28, 28, 28, 28, 19);       // Generator (iron casing, furnace front)
+	RegisterDefault(29, 24, 24, 24, 24);       // Electric Lamp (gold/sodium block)
 
 	// If a DataTable is assigned, read its actual row properties via reflection
 	if (BlockDataTable)
@@ -1216,7 +1260,283 @@ void AWorldGenerator::ReleaseTorchLight(UPointLightComponent* Light)
 		{
 			TorchLightInUse[i] = false;
 			Light->SetVisibility(false);
+
 			return;
+		}
+	}
+}
+
+bool AWorldGenerator::IsLampPoweredAt(const FIntVector& LampVoxel) const
+{
+	if (!bGeneratorActive || !bGeneratorRegistered)
+	{
+		return false;
+	}
+	return LamplighterPower::IsInPowerField(LampVoxel, GeneratorVoxel, PowerFieldRadius);
+}
+
+int32 AWorldGenerator::GetPowerLightAt(const FIntVector& Voxel) const
+{
+	if (!bGeneratorActive || !bGeneratorRegistered)
+	{
+		return 0;
+	}
+
+	const int32 Reach = PowerFieldRadius + LamplighterPower::LampLightRadius;
+	if (!LamplighterPower::IsInPowerField(Voxel, GeneratorVoxel, Reach))
+	{
+		return 0;
+	}
+
+	int32 BestLight = 0;
+	for (int32 Dz = -LamplighterPower::LampLightRadius; Dz <= LamplighterPower::LampLightRadius; ++Dz)
+	{
+		for (int32 Dy = -LamplighterPower::LampLightRadius; Dy <= LamplighterPower::LampLightRadius; ++Dy)
+		{
+			for (int32 Dx = -LamplighterPower::LampLightRadius; Dx <= LamplighterPower::LampLightRadius; ++Dx)
+			{
+				const FIntVector LampVoxel(Voxel.X + Dx, Voxel.Y + Dy, Voxel.Z + Dz);
+				uint8 BlockID = 0;
+				if (!GetVoxelAt(LampVoxel.X, LampVoxel.Y, LampVoxel.Z, BlockID)
+					|| BlockID != static_cast<uint8>(EBlockType::Electric_Lamp)
+					|| !IsLampPoweredAt(LampVoxel))
+				{
+					continue;
+				}
+				BestLight = FMath::Max(
+					BestLight,
+					LamplighterPower::GetLampLightAt(Voxel, LampVoxel));
+			}
+		}
+	}
+	return BestLight;
+}
+
+void AWorldGenerator::GivePowerKit(const int32 Generators, const int32 Lamps, const int32 Coal)
+{
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player)
+	{
+		UE_LOG(LogWorldGenerator, Warning, TEXT("Power kit requested without a local player."));
+		return;
+	}
+
+	int32 Remaining = 0;
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, static_cast<uint8>(EBlockType::Generator), FMath::Max(0, Generators), Remaining);
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, static_cast<uint8>(EBlockType::Electric_Lamp), FMath::Max(0, Lamps), Remaining);
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+		Player, static_cast<uint8>(EBlockType::Coal_Ore), FMath::Max(0, Coal), Remaining);
+
+	UE_LOG(LogWorldGenerator, Log,
+		TEXT("Power kit: %d generator(s), %d lamp(s), %d coal."),
+		Generators, Lamps, Coal);
+}
+
+void AWorldGenerator::TickPower(const float DeltaTime)
+{
+	PowerTickAccumulator += FMath::Max(0.0f, DeltaTime);
+	if (PowerTickAccumulator < 1.0f && !bPowerStateDirty)
+	{
+		return;
+	}
+
+	const float Step = PowerTickAccumulator;
+	PowerTickAccumulator = 0.0f;
+
+	if (!bGeneratorRegistered && !bGeneratorScanDone)
+	{
+		FindGeneratorVoxel();
+	}
+
+	if (bGeneratorRegistered)
+	{
+		uint8 BlockID = 0;
+		const bool bGeneratorExists = GetVoxelAt(
+			GeneratorVoxel.X, GeneratorVoxel.Y, GeneratorVoxel.Z, BlockID)
+			&& BlockID == static_cast<uint8>(EBlockType::Generator);
+		if (!bGeneratorExists)
+		{
+			GeneratorVoxel = FIntVector(-1, -1, -1);
+			bGeneratorRegistered = false;
+			bGeneratorActive = false;
+			GeneratorBurnRemaining = 0.0f;
+			bGeneratorScanDone = true;
+			bPowerStateDirty = true;
+		}
+		else
+		{
+			const bool bWasActive = bGeneratorActive;
+			const bool bFuelAvailable = HasCoalNearGenerator();
+			const FGeneratorTickResult Result = LamplighterPower::TickGenerator(
+				bGeneratorActive,
+				GeneratorBurnRemaining,
+				Step,
+				bFuelAvailable,
+				GeneratorBurnSeconds);
+
+			if (Result.bConsumeFuel && !ConsumeCoalNearGenerator())
+			{
+				// The coal disappeared between the scan and the consumption (player or save).
+				bGeneratorActive = false;
+				GeneratorBurnRemaining = 0.0f;
+			}
+			else
+			{
+				bGeneratorActive = Result.bActive;
+				GeneratorBurnRemaining = Result.BurnRemaining;
+			}
+
+			if (bWasActive != bGeneratorActive)
+			{
+				bPowerStateDirty = true;
+				UE_LOG(LogWorldGenerator, Log,
+					TEXT("Generator at (%d, %d, %d) %s (burn %.1fs)."),
+					GeneratorVoxel.X, GeneratorVoxel.Y, GeneratorVoxel.Z,
+					bGeneratorActive ? TEXT("online") : TEXT("offline"),
+					GeneratorBurnRemaining);
+			}
+		}
+	}
+
+	if (bPowerStateDirty)
+	{
+		RefreshPowerLights();
+		bPowerStateDirty = false;
+	}
+}
+
+void AWorldGenerator::FindGeneratorVoxel()
+{
+	bGeneratorScanDone = true;
+	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
+	{
+		AChunkActor* Chunk = Pair.Value;
+		if (!Chunk)
+		{
+			continue;
+		}
+		for (int32 Z = 0; Z < Chunk->ChunkHeight; ++Z)
+		{
+			for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
+			{
+				for (int32 X = 0; X < CHUNK_SIZE_X; ++X)
+				{
+					if (Chunk->GetBlock(X, Y, Z) == static_cast<uint8>(EBlockType::Generator))
+					{
+						GeneratorVoxel = FIntVector(
+							Pair.Key.X * CHUNK_SIZE_X + X,
+							Pair.Key.Y * CHUNK_SIZE_Y + Y,
+							Z);
+						bGeneratorRegistered = true;
+						bPowerStateDirty = true;
+						UE_LOG(LogWorldGenerator, Log,
+							TEXT("Registered generator at (%d, %d, %d)."),
+							GeneratorVoxel.X, GeneratorVoxel.Y, GeneratorVoxel.Z);
+						return;
+					}
+				}
+			}
+		}
+	}
+}
+
+bool AWorldGenerator::HasCoalNearGenerator() const
+{
+	if (!bGeneratorRegistered)
+	{
+		return false;
+	}
+	for (int32 Dz = -1; Dz <= 1; ++Dz)
+	{
+		for (int32 Dy = -1; Dy <= 1; ++Dy)
+		{
+			for (int32 Dx = -1; Dx <= 1; ++Dx)
+			{
+				if (Dx == 0 && Dy == 0 && Dz == 0)
+				{
+					continue;
+				}
+				uint8 BlockID = 0;
+				if (GetVoxelAt(
+					GeneratorVoxel.X + Dx,
+					GeneratorVoxel.Y + Dy,
+					GeneratorVoxel.Z + Dz,
+					BlockID)
+					&& BlockID == static_cast<uint8>(EBlockType::Coal_Ore))
+				{
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+bool AWorldGenerator::ConsumeCoalNearGenerator()
+{
+	if (!bGeneratorRegistered)
+	{
+		return false;
+	}
+	for (int32 Dz = -1; Dz <= 1; ++Dz)
+	{
+		for (int32 Dy = -1; Dy <= 1; ++Dy)
+		{
+			for (int32 Dx = -1; Dx <= 1; ++Dx)
+			{
+				if (Dx == 0 && Dy == 0 && Dz == 0)
+				{
+					continue;
+				}
+				const FIntVector FuelVoxel(
+					GeneratorVoxel.X + Dx,
+					GeneratorVoxel.Y + Dy,
+					GeneratorVoxel.Z + Dz);
+				uint8 BlockID = 0;
+				if (GetVoxelAt(FuelVoxel.X, FuelVoxel.Y, FuelVoxel.Z, BlockID)
+					&& BlockID == static_cast<uint8>(EBlockType::Coal_Ore)
+					&& SetBlockSilently(FuelVoxel, static_cast<uint8>(EBlockType::Air)))
+				{
+					UE_LOG(LogWorldGenerator, Log,
+						TEXT("Generator consumed coal at (%d, %d, %d)."),
+						FuelVoxel.X, FuelVoxel.Y, FuelVoxel.Z);
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+bool AWorldGenerator::SetBlockSilently(const FIntVector& Voxel, const uint8 BlockID)
+{
+	const int32 ChunkX = FMath::FloorToInt(static_cast<float>(Voxel.X) / CHUNK_SIZE_X);
+	const int32 ChunkY = FMath::FloorToInt(static_cast<float>(Voxel.Y) / CHUNK_SIZE_Y);
+	const FChunkCoord Coord(ChunkX, ChunkY);
+	AChunkActor* const* FoundChunk = ActiveChunks.Find(Coord);
+	if (!FoundChunk || !*FoundChunk || Voxel.Z < 0 || Voxel.Z >= ChunkHeight)
+	{
+		return false;
+	}
+
+	const int32 LocalX = Voxel.X - ChunkX * CHUNK_SIZE_X;
+	const int32 LocalY = Voxel.Y - ChunkY * CHUNK_SIZE_Y;
+	(*FoundChunk)->SetBlock(LocalX, LocalY, Voxel.Z, BlockID);
+	(*FoundChunk)->UpdateMesh();
+	RemeshVoxelNeighbourhood(Voxel);
+	SaveChunkDelta(*FoundChunk);
+	return true;
+}
+
+void AWorldGenerator::RefreshPowerLights()
+{
+	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->RefreshLightSources();
 		}
 	}
 }
@@ -1858,6 +2178,22 @@ bool AWorldGenerator::BreakBlockAtVoxel(int32 VoxelX, int32 VoxelY, int32 VoxelZ
 			(*FoundChunk)->SetBlock(LocalX, LocalY, VoxelZ, static_cast<uint8>(EBlockType::Air));
 			(*FoundChunk)->UpdateMesh();
 
+			const bool bWasGenerator = OutDroppedBlockID == static_cast<uint8>(EBlockType::Generator)
+				&& FIntVector(VoxelX, VoxelY, VoxelZ) == GeneratorVoxel;
+			if (bWasGenerator)
+			{
+				GeneratorVoxel = FIntVector(-1, -1, -1);
+				bGeneratorRegistered = false;
+				bGeneratorActive = false;
+				GeneratorBurnRemaining = 0.0f;
+				bGeneratorScanDone = true;
+				bPowerStateDirty = true;
+			}
+			else if (OutDroppedBlockID == static_cast<uint8>(EBlockType::Electric_Lamp))
+			{
+				bPowerStateDirty = true;
+			}
+
 			// The block is gone: destroy any mining crack overlay that was sitting on it.
 			const FIntVector BrokenVoxel(VoxelX, VoxelY, VoxelZ);
 			if (TWeakObjectPtr<ABlockCrackActor>* CrackEntry = BlockCrackOverlays.Find(BrokenVoxel))
@@ -2213,6 +2549,21 @@ EPlaceBlockResult AWorldGenerator::TryPlaceBlock(
 			{
 				EncodedMeta = FPlacementRules::EncodeAttachMeta(AttachDir);
 				(*FoundChunk)->SetBlockWithMeta(LocalX, LocalY, Voxel.Z, BlockID, EncodedMeta);
+			}
+
+			if (BlockID == static_cast<uint8>(EBlockType::Generator))
+			{
+				// LIGHT-01 v1 supports one active generator. The last placed one wins.
+				GeneratorVoxel = Voxel;
+				bGeneratorRegistered = true;
+				GeneratorBurnRemaining = 0.0f;
+				bGeneratorActive = false;
+				bGeneratorScanDone = true;
+				bPowerStateDirty = true;
+			}
+			else if (BlockID == static_cast<uint8>(EBlockType::Electric_Lamp))
+			{
+				bPowerStateDirty = true;
 			}
 
 			// Cascade support loss for replaced blocks

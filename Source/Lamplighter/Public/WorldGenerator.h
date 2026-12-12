@@ -728,6 +728,49 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	static float GetFuelBurnDuration(uint8 FuelBlockID);
 
+	// ==================== LIGHT & POWER ====================
+
+	/** True while the active generator has burn time and powers its field. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power")
+	bool bGeneratorActive = false;
+
+	/** Voxel of the active generator, or (-1,-1,-1) when none is registered. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power")
+	FIntVector GeneratorVoxel = FIntVector(-1, -1, -1);
+
+	/** Remaining burn seconds on the active generator. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Power")
+	float GeneratorBurnRemaining = 0.0f;
+
+	/** Seconds one coal block burns. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Power", meta = (ClampMin = "5.0", ClampMax = "600.0"))
+	float GeneratorBurnSeconds = 80.0f;
+
+	/** Chebyshev radius in which a lamp is powered by the generator (v1 local field). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Power", meta = (ClampMin = "1", ClampMax = "32"))
+	int32 PowerFieldRadius = 8;
+
+	UFUNCTION(BlueprintPure, Category = "Power")
+	bool IsGeneratorActive() const { return bGeneratorActive; }
+
+	UFUNCTION(BlueprintPure, Category = "Power")
+	float GetGeneratorBurnRemaining() const { return GeneratorBurnRemaining; }
+
+	UFUNCTION(BlueprintPure, Category = "Power")
+	FIntVector GetGeneratorVoxel() const { return GeneratorVoxel; }
+
+	/** True when the lamp at this voxel is inside an active generator's field. */
+	UFUNCTION(BlueprintPure, Category = "Power")
+	bool IsLampPoweredAt(const FIntVector& LampVoxel) const;
+
+	/** Best powered-lamp light level at a voxel (0 when outside every lamp). */
+	UFUNCTION(BlueprintPure, Category = "Power")
+	int32 GetPowerLightAt(const FIntVector& Voxel) const;
+
+	/** Adds a small generator/lamp/coal kit to the player's quick slots (playtest aid). */
+	UFUNCTION(BlueprintCallable, Category = "Power")
+	void GivePowerKit(int32 Generators = 1, int32 Lamps = 2, int32 Coal = 4);
+
 	// ==================== BLOCK INTERACTION ====================
 
 	/** Delegate fired when the crafting table UI should open */
@@ -876,6 +919,33 @@ private:
 	TArray<bool> TorchLightInUse;
 
 	void InitializeTorchLightPool();
+
+	// ==================== LIGHT & POWER (internal) ====================
+
+	void TickPower(float DeltaTime);
+
+	/** Scan loaded chunks once for a Generator block when none is registered. */
+	void FindGeneratorVoxel();
+
+	bool HasCoalNearGenerator() const;
+
+	/** Remove one Coal Ore block next to the generator without drops or debris. */
+	bool ConsumeCoalNearGenerator();
+
+	/** Write a block and remesh without drops, debris, noise or item consumption. */
+	bool SetBlockSilently(const FIntVector& Voxel, uint8 BlockID);
+
+	/** Re-evaluate torch/lamp light-pool acquisition on every loaded chunk. */
+	void RefreshPowerLights();
+
+	float PowerTickAccumulator = 0.0f;
+	bool bPowerStateDirty = false;
+
+	/** True when GeneratorVoxel identifies a live Generator block (X may be negative). */
+	bool bGeneratorRegistered = false;
+
+	/** Loaded chunks are scanned once for a Generator after load; placement registers directly. */
+	bool bGeneratorScanDone = false;
 
 	/** Chunks waiting for a full remesh after a setting that changes face culling. */
 	TArray<FChunkCoord> RemeshQueue;

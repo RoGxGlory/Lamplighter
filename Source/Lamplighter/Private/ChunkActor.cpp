@@ -931,41 +931,90 @@ void AChunkActor::UpdateTorchLights()
 	}
 	TorchLights.Empty();
 
-	TArray<FVector> RequiredTorchLocations;
+	struct FLightRequest
+	{
+		FVector Location = FVector::ZeroVector;
+		bool bLamp = false;
+	};
+	TArray<FLightRequest> Requests;
 
+	AWorldGenerator* Generator = WorldGenerator.Get();
 	for (int32 Z = 0; Z < ChunkHeight; ++Z)
 	{
 		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
 		{
 			for (int32 X = 0; X < CHUNK_SIZE_X; ++X)
 			{
-				if (BlockData[GetBlockIndex(X, Y, Z)] == static_cast<uint8>(EBlockType::Torch))
+				const uint8 BlockID = BlockData[GetBlockIndex(X, Y, Z)];
+				const bool bTorch = BlockID == static_cast<uint8>(EBlockType::Torch);
+				const bool bLamp = BlockID == static_cast<uint8>(EBlockType::Electric_Lamp);
+				if (!bTorch && !bLamp)
 				{
-					const FVector WorldPos = GetActorLocation() + FVector(
-						(static_cast<float>(X) + 0.5f) * BlockScale,
-						(static_cast<float>(Y) + 0.5f) * BlockScale,
-						(static_cast<float>(Z) + 0.65f) * BlockScale
-					);
-					RequiredTorchLocations.Add(WorldPos);
+					continue;
 				}
+
+				if (bLamp)
+				{
+					if (!Generator)
+					{
+						continue;
+					}
+					const FIntVector LampVoxel(
+						ChunkCoord.X * CHUNK_SIZE_X + X,
+						ChunkCoord.Y * CHUNK_SIZE_Y + Y,
+						Z);
+					if (!Generator->IsLampPoweredAt(LampVoxel))
+					{
+						continue;
+					}
+				}
+
+				FLightRequest Request;
+				Request.Location = GetActorLocation() + FVector(
+					(static_cast<float>(X) + 0.5f) * BlockScale,
+					(static_cast<float>(Y) + 0.5f) * BlockScale,
+					(static_cast<float>(Z) + 0.65f) * BlockScale
+				);
+				Request.bLamp = bLamp;
+				Requests.Add(Request);
 			}
 		}
 	}
 
 	// Acquire from the global pool (max 16, shadowless). Stop once the pool is empty.
-	if (WorldGenerator.IsValid())
+	if (Generator)
 	{
-		for (const FVector& Loc : RequiredTorchLocations)
+		for (const FLightRequest& Request : Requests)
 		{
-			UPointLightComponent* Light = WorldGenerator->AcquireTorchLight();
+			UPointLightComponent* Light = Generator->AcquireTorchLight();
 			if (!Light)
 			{
 				break;
 			}
-			Light->SetWorldLocation(Loc);
+			Light->SetWorldLocation(Request.Location);
+			if (Request.bLamp)
+			{
+				// The lamp is a solid block: keep the light above its top face so the block
+				// geometry cannot occlude the pool. Sodium, brighter and wider than a torch.
+				Light->SetWorldLocation(Request.Location + FVector(0.0f, 0.0f, BlockScale * 0.45f));
+				Light->SetIntensity(12000.0f);
+				Light->SetAttenuationRadius(1600.0f);
+				Light->SetLightColor(FLinearColor(1.0f, 0.72f, 0.35f));
+			}
+			else
+			{
+				Light->SetIntensity(2500.0f);
+				Light->SetAttenuationRadius(900.0f);
+				Light->SetLightColor(FLinearColor(1.0f, 0.78f, 0.50f));
+			}
 			TorchLights.Add(Light);
 		}
 	}
+}
+
+void AChunkActor::RefreshLightSources()
+{
+	UpdateTorchLights();
 }
 
 void AChunkActor::ClearTorchLights()

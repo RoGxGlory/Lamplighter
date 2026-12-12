@@ -82,6 +82,9 @@ namespace VoxelLightQuery
 		{
 			LightLevel = FMath::Max(LightLevel, 14);
 		}
+
+		// Powered lamps are a gameplay light source even when the 16-light render pool is full.
+		LightLevel = FMath::Max(LightLevel, WorldGenerator->GetPowerLightAt(Voxel));
 		return LightLevel;
 	}
 }

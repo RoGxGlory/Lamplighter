@@ -406,6 +406,20 @@ bool UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
 		}
 	}
 
+	// LIGHT-01 adds Generator/Electric Lamp before Block_DataTable rows are authored.
+	// Keep their quick-slot names readable instead of showing the previous selection.
+	if (BlockRowName.IsNone())
+	{
+		if (BlockID == static_cast<uint8>(EBlockType::Generator))
+		{
+			BlockRowName = FName(TEXT("Generator"));
+		}
+		else if (BlockID == static_cast<uint8>(EBlockType::Electric_Lamp))
+		{
+			BlockRowName = FName(TEXT("Electric Lamp"));
+		}
+	}
+
 	// Resolve active on-screen WB_QuickSlots widget via AC_Inventory / WB_HUD / Viewport
 	UUserWidget* QuickSlotsWidget = ResolveQuickSlotsWidget(PlayerActor);
 	if (QuickSlotsWidget)
