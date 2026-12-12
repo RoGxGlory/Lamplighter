@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "PlayerVitalSystem.h"
+#include "UI/CombatFeedbackWidget.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
 #include "QuickSlotsInventorySystem.h"
@@ -84,6 +85,64 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		InventoryWidget->AddToViewport(40);
 		InventoryWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());
+	if (CombatFeedbackWidget)
+	{
+		// Above the Blueprint HUD, horror overlay and pause/settings widgets: the death screen
+		// must never be hidden by content that happens to use a higher default Z-order.
+		// AddToViewport uses a full-screen slot by default. Do not call SetPositionInViewport
+		// or SetDesiredSizeInViewport here: those replace the slot with an auto-sized one and
+		// collapse the overlay into the top-left corner.
+		CombatFeedbackWidget->AddToViewport(10000);
+		BindCombatFeedback();
+
+		// BeginPlay can run before the pawn possession, and OnPossess can run before the widget
+		// exists. Retry until the vitals component is available, then stop.
+		if (!bCombatFeedbackBound)
+		{
+			GetWorld()->GetTimerManager().SetTimer(
+				CombatBindTimerHandle,
+				this,
+				&AGameplayPlayerController::BindCombatFeedback,
+				0.5f,
+				true);
+		}
+	}
+}
+
+void AGameplayPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+
+	if (IsLocalController())
+	{
+		BindCombatFeedback();
+	}
+}
+
+void AGameplayPlayerController::BindCombatFeedback()
+{
+	if (!CombatFeedbackWidget)
+	{
+		return;
+	}
+
+	APawn* PlayerPawn = GetPawn();
+	UPlayerVitalSystem* Vitals = PlayerPawn
+		? PlayerPawn->FindComponentByClass<UPlayerVitalSystem>()
+		: nullptr;
+	if (!Vitals)
+	{
+		return;
+	}
+
+	CombatFeedbackWidget->BindToVitals(Vitals);
+	bCombatFeedbackBound = true;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(CombatBindTimerHandle);
 	}
 }
 

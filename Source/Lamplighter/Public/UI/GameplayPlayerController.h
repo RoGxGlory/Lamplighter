@@ -9,6 +9,8 @@
 #include "UI/SettingsWidget.h"
 #include "GameplayPlayerController.generated.h"
 
+class UCombatFeedbackWidget;
+
 UCLASS()
 class LAMPLIGHTER_API AGameplayPlayerController : public APlayerController
 {
@@ -34,6 +36,10 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
+	virtual void OnPossess(APawn* InPawn) override;
+
+	/** Bind the combat overlay to the current pawn's vitals. */
+	void BindCombatFeedback();
 
 	UFUNCTION()
 	void HandlePausePressed();
@@ -67,6 +73,13 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UInventoryWidget> InventoryWidget;
+
+	UPROPERTY()
+	TObjectPtr<UCombatFeedbackWidget> CombatFeedbackWidget;
+
+	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
+	FTimerHandle CombatBindTimerHandle;
+	bool bCombatFeedbackBound = false;
 
 	bool bInventoryOpen = false;
 

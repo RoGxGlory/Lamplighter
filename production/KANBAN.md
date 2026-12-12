@@ -179,7 +179,9 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **SAVE-01** — POI section added; full v2 world/chunks/records/player/POI · Done 2026-12-12 |
 | | | | | **QA-01** — full suite **68/68** · Done 2026-12-12 |
 
-**Next action:** `COMBAT-05` death pipeline/screen, then `LIGHT-01`. Evidence:
+| | | | | **UI-01a** — damage vignette + death screen — Done 2026-12-12 |
+
+**Next action:** `COMBAT-05` cross-actor death pipeline, then `COMBAT-06` cues and `LIGHT-01`. Evidence:
 `production/evidence/poi-02-spwn-02-pie-2026-12-12.md` and
 `production/evidence/ai-02-convergence-2026-12-12.md`.
 
@@ -363,6 +365,7 @@ M0 and the current sprint, so the board does not re-open them:
 - SAVE-01 — POI section in `World.dat` v2; record v2 `NestId`/`POIRegion` (2026-12-12).
 - AI-02 — nightly convergence v1 (1 + DayCount/3, cap 6), tagged and counted across reloads (2026-12-12).
 - COMBAT-03 — typed damage context, armor table, non-lethal poison, typed call sites (2026-12-12).
+- UI-01a — native combat feedback widget: damage vignette, low-health pulse, death screen (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.

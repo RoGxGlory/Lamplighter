@@ -49,7 +49,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
 | SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done; convergence v1 done; other POI families next |
-| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage done; death pipeline/cues next |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + player death screen done; cross-actor pipeline/cues next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
@@ -58,10 +58,10 @@ next. Update status on the board, not here, so there is one source of truth.
 | LIGHT | Torches, generators, powered lights, power budget | Design only/partial |
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
-| UI | HUD, inventory, crafting, death, accessibility | Partial; parked |
+| UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 52 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 68 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -109,7 +109,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |
 | COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Done** | COMBAT-01 | Gap register §11 |
 | COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
-| COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Next** | COMBAT-03 | Gap register §11 |
+| COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Next** | COMBAT-03 | Player death panel done (UI-01a); cross-actor pipeline remains |
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Next** | — | ADR-0023 follow-up |
 | ITEM-01 | Item registry + stack/component model | ITEM | XL | **Later** | — | Gap register §8 |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Gap register §8 |
@@ -119,7 +119,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Later** | — | `light-and-power.md` |
-| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Later** | COMBAT-05 | `design/ui/ui-direction.md` |
+| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen done 2026-12-12 (UI-01a); HUD restyle remains; `design/ui/ui-direction.md` |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
 | PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **Next** | VOX-01 | VoxelBench |
@@ -212,7 +212,22 @@ next. Update status on the board, not here, so there is one source of truth.
 - Poison/Drowning floor at 1 HP; every other type can kill.
 - Call sites typed: player melee, mob melee, projectile, creeper, eye beam, sunlight.
 - ADR-0028; tests `Lamplighter.Combat.DamageTypeRules`, `Lamplighter.Combat.PlayerDamageContext`.
-- Remaining: COMBAT-04 status effects, COMBAT-05 one death pipeline/screen, COMBAT-06 cues.
+- Remaining: COMBAT-04 status effects, COMBAT-05 cross-actor death pipeline, COMBAT-06 cues.
+
+### UI-01a — Combat damage vignette + death screen (Done 2026-12-12)
+
+- `UCombatFeedbackWidget` is a native `UUserWidget` created by `AGameplayPlayerController`
+  and added at Z-order 10000. The full-screen slot comes from `AddToViewport`; do not call
+  `SetPositionInViewport`/`SetDesiredSizeInViewport` afterwards (they collapse the slot).
+- Vitals binding retries every 0.5 s and self-heals in `NativeTick`, so the widget works
+  whether it is created before or after possession.
+- Damage flash: `clamp(DamageAmount / 6, 0.18, 0.72)`, decayed over 1.2 s; low-health pulse at
+  or below 25%, suppressed while dead.
+- Death panel: `SIGNAL LOST` / `YOU DIED` / `Respawning...` (or `The dark keeps you.` when
+  `bAutoRespawn` is false); hidden again when health becomes positive.
+- No UI-owned gameplay state; the widget tree is C++-only.
+- PIE evidence with screenshots: `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
+- Remaining for UI-01: HUD restyle; COMBAT-05 pipeline and COMBAT-06 cues are separate cards.
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 

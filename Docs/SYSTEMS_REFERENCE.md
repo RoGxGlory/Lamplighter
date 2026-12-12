@@ -712,8 +712,32 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `Lamplighter.AI.ConvergenceStrength`; PIE evidence in
   `production/evidence/ai-02-convergence-2026-12-12.md`.
 - **ADR**: `Docs/architecture/adr-0028-typed-damage.md`.
-- **Not yet implemented**: generic status effects (`COMBAT-04`), one cross-actor death screen
-  (`COMBAT-05`), hit VFX/SFX (`COMBAT-06`), multi-nest convergence (`AI-02b`).
+- **Not yet implemented**: generic status effects (`COMBAT-04`), the cross-actor death pipeline
+  (`COMBAT-05`; the player death panel exists, section 19), hit VFX/SFX (`COMBAT-06`),
+  multi-nest convergence (`AI-02b`).
+
+### 19. Combat feedback UI (`UCombatFeedbackWidget`, `AGameplayPlayerController`)
+
+- **Creation**: `AGameplayPlayerController::BeginPlay` creates the native widget and adds it at
+  Z-order 10000, above the Blueprint HUD, horror overlay, pause and settings widgets. The
+  full-screen slot comes from `AddToViewport`; do not call `SetPositionInViewport` or
+  `SetDesiredSizeInViewport` afterwards, because in UE 5.8 those calls replace the managed slot
+  with an auto-sized one and collapse the overlay into the top-left corner.
+- **Binding**: `BindToVitals` subscribes to `UPlayerVitalSystem::OnHealthChanged` and
+  `OnPlayerDied`. A 0.5 s retry timer plus a `NativeTick` self-heal cover both creation orders
+  (widget before possession, or the reverse).
+- **Damage flash**: full-screen rust border; `DamageFlash = clamp(DamageAmount / 6, 0.18, 0.72)`,
+  decaying over 1.2 s. At or below 25% health the overlay pulses at 0.07–0.12 opacity; the pulse
+  is suppressed while dead.
+- **Death panel**: full-screen 88% void border with `SIGNAL LOST`, `YOU DIED`, and
+  `Respawning...` (or `The dark keeps you.` when `bAutoRespawn` is false). `OnPlayerDied` shows
+  it; a positive health change hides it.
+- **Rules**: the UI owns no gameplay state. It reads vitals and sends no intent back. The widget
+  tree is built in C++, so no widget Blueprint is required.
+- **Tests/evidence**: full suite 68/68; PIE evidence with screenshots in
+  `production/evidence/ui-01-combat-feedback-2026-12-12.md`.
+- **Not yet implemented**: hit VFX/SFX and camera feedback (`COMBAT-06`), cross-actor death
+  pipeline (`COMBAT-05`), HUD restyle and accessibility (`UI-01`/`UI-03`).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

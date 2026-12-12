@@ -20,7 +20,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
 | Automation | **68/68 Success** (2026-12-12) |
-| Working tree | Uncommitted validation pass (SAVE-01, furnace, ENT-03, Angel fixes, docs) |
+| Working tree | UI slice (vignette/death screen) under commit; unrelated content/editor changes excluded |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Angel nests/convergence and POI population (POI-02/SPWN-02) |
@@ -30,7 +30,8 @@ What is already playable:
 - voxel terrain, mining/placement, crack overlay, crafting/smelting (slot-based furnace), quick
   slots, day/night, weather, UI menu/pause/settings/loading;
 - four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
-- GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn;
+- GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn,
+  damage vignette and player death screen (UI-01a);
 - entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
 - one deterministic authored POI (abandoned chapel) with a two-Angel nest, persisted across
   save/load;
@@ -109,10 +110,11 @@ Scope:
    - [ ] Torch/fuel budget, first generator, first powered light.
    - [ ] Darkness still gates Angel movement; powered light is a real resource sink.
 4. **Combat feedback**
-   - [ ] Hit VFX/SFX, damage vignette, death screen, respawn feedback.
+   - [x] Damage vignette, low-health pulse and player death screen (UI-01a, 2026-12-12).
+   - [ ] Hit VFX/SFX, camera feedback and respawn feedback (COMBAT-06).
    - [x] Damage types v1 (melee, projectile, explosion, fire, fall, poison, contact, magic)
      and typed armor/lethality rules (ADR-0028).
-   - [ ] One death pipeline (COMBAT-05).
+   - [ ] One cross-actor death pipeline (COMBAT-05).
 5. **Save/load v2**
    - [x] World, chunks, entity records, player position/vitals, time/weather, quick slots, POIs
      (2026-12-12, ADR-0026/0027).
