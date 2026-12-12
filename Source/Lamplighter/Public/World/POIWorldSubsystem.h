@@ -65,6 +65,16 @@ public:
 		FName& OutContainerId,
 		TArray<FPOIItemStack>& OutLoot);
 
+	/**
+	 * Read a container's authored contents without looting it. False when the voxel is not an
+	 * authored container or the container was already looted.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "POI")
+	bool GetContainerContentsAtVoxel(
+		const FIntVector& Voxel,
+		FName& OutContainerId,
+		TArray<FPOIItemStack>& OutContents);
+
 	/** Run one nest activation/count pass. Called by the timer and by tests. */
 	void UpdateNests(AWorldGenerator* WorldGenerator);
 

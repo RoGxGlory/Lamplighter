@@ -853,20 +853,24 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Authoring**: each chapel barrel has an `FPOIContainerSpec` in the pure layout (id, world
   voxel, `FPOIItemStack` contents): Reliquary (Diamond Ore 1, Diamond Block 2), CandleCache
   (Torch 6), VestryDesk (Iron Ore 1), Journal (evidence, no blocks).
-- **Interaction**: `AWorldGenerator::InteractWithTargetBlock` handles Barrel (20) and calls
-  `UPOIWorldSubsystem::TryLootContainerAtVoxel`. The subsystem rebuilds the deterministic layout,
-  resolves the container, rejects a missing/already-looted id, and grants the contents.
+- **Interaction**: `AWorldGenerator::InteractWithTargetBlock` handles Barrel (20), asks
+  `UPOIWorldSubsystem::GetContainerContentsAtVoxel` for the authored contents and opens the native
+  `UContainerWidget`; **TOUT PRENDRE** calls `AWorldGenerator::LootPOIContainerAtVoxel` (the
+  existing one-time loot + `OnPOIContainerLooted`). Headless paths without a panel still loot
+  immediately.
+- **Panel (ITEM-02d)**: kicker CHAPELLE ABANDONNÉE, title from the container id (RELIQUAIRE,
+  CACHE DE BOUGIES, BUREAU DE LA SACRISTIE, JOURNAL), one row per stack with block icon, registry
+  name and count, BUTIN UNIQUE note, TOUT PRENDRE/FERMER. Evidence containers show PREUVE — 10 XP.
 - **Delivery**: stacks go to the existing quick slots; overflow spawns `ABlockItemPickup` at the
   container. Evidence containers without block contents grant 10 XP.
 - **Persistence**: only `FPOIInstance::LootedContainers` is saved; contents are regenerated from
-  the layout. A second interaction returns false. `World.dat` v2 already carries the ids.
-- **Observability**: `AWorldGenerator::OnPOIContainerLooted(ContainerId, ItemCount)` for a future
-  HUD toast/container panel.
-- **Tests/evidence**: `Lamplighter.POI.ContainerLookup`; PIE evidence in
-  `production/evidence/loot-01-container-2026-12-12.md`; suite 76/76.
+  the layout. A second interaction returns false. `World.dat` v2+ carries the ids.
+- **Tests/evidence**: `Lamplighter.POI.ContainerLookup`; PIE evidence
+  `production/evidence/loot-01-container-2026-12-12.md`; panel screenshot
+  `production/evidence/container-panel.png`; suite **98/98**.
 - **ADR**: `Docs/architecture/adr-0032-poi-container-loot.md`.
-- **Not yet implemented**: container UI, per-stack take/leave, item registry (ingots/tools),
-  readable notes, opened-container visual.
+- **Not yet implemented**: per-stack take/leave and remaining-contents persistence, containers
+  beyond the chapel, item view model/drag-drop, readable notes, opened-container visual.
 
 ### 25. Inventory and threat UI (UI-02a)
 

@@ -125,7 +125,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-02a | Generic item pickups + non-block drops | ITEM | M | **Done** | ITEM-01a | 97/97; ItemID identity, icon-proxy mesh, merge by item id; authored visuals/containers remain |
 | ITEM-02b | Native item furnace service | ITEM | S | **Done** | ITEM-01b | 98/98; interaction loads ore/fuel and collects ingots; legacy BP panel still opens |
 | ITEM-02c | Native item furnace panel | ITEM | M | **Done** | ITEM-01b | 98/98; FOURNAGE panel (ore/fuel/output, progress, collect/close) opened on interaction; screenshot |
-| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02d) | ITEM-01 | Container records/UI, view model, drag/drop, legacy HUD restyle |
+| ITEM-02d | Native POI container panel | ITEM | M | **Done** | POI/ITEM-01a | 98/98; contents query + RELIQUAIRE panel with row icons/names/counts, take-all/close; screenshot |
+| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02e) | ITEM-01 | Per-stack take/leave + persistence, view model/drag-drop, legacy HUD restyle |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |

@@ -105,7 +105,7 @@ Scope:
 2. **First POI**
    - [x] Authoring brief for one POI type (`design/levels/poi-01-abandoned-chapel.md`).
    - [x] Section-local POI index and deterministic placement for one authored POI type.
-   - [x] Loot/evidence props, a functional Angel nest and one-time chapel container loot (LOOT-02, 2026-12-12; container UI pending).
+   - [x] Loot/evidence props, a functional Angel nest and one-time chapel container loot (LOOT-02, 2026-12-12; native container panel ITEM-02d, 2026-12-12).
    - [x] POI persisted and restored across save/load.
 3. **Light and power v1**
    - [x] Generator, coal fuel budget and first powered lamp (LIGHT-01, ADR-0031, 2026-12-12). Torches stay infinite.

@@ -25,6 +25,7 @@
 #include "MobCharacter.h"
 #include "MobSpawnerSystem.h"
 #include "QuickSlotsInventorySystem.h"
+#include "UI/ContainerWidget.h"
 #include "UI/GameplayPlayerController.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
@@ -146,6 +147,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchPowerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerTest"));
 	bBenchPurgePower = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgePower"));
 	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
+	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -464,6 +466,33 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+		if (bBenchContainerTest)
+		{
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UContainerWidget* Container = GameplayPC->GetContainerWidget())
+				{
+					TArray<FPOIItemStack> Contents;
+					FPOIItemStack Diamonds;
+					Diamonds.BlockID = static_cast<uint8>(EBlockType::Diamond_Ore);
+					Diamonds.Count = 1;
+					Contents.Add(Diamonds);
+					FPOIItemStack Blocks;
+					Blocks.BlockID = static_cast<uint8>(EBlockType::Diamond_Block);
+					Blocks.Count = 2;
+					Contents.Add(Blocks);
+					FPOIItemStack Torches;
+					Torches.BlockID = static_cast<uint8>(EBlockType::Torch);
+					Torches.Count = 6;
+					Contents.Add(Torches);
+					Container->ShowContainer(
+						ResolveGenerator(),
+						FIntVector::ZeroValue,
+						FName(TEXT("Reliquary")),
+						Contents);
+				}
+			}
+		}
 	}
 
 	if (bBenchPowerTest)
@@ -490,6 +519,10 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	{
 		// Include Slate/UMG so the native furnace panel is in the capture.
 		FScreenshotRequest::RequestScreenshot(TEXT("furnace-panel"), true, false);
+	}
+	if (bBenchContainerTest && Rows.Num() == 200)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("container-panel"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

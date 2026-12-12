@@ -128,6 +128,9 @@ private:
 	/** Load the item furnace and open its native panel for a screenshot. */
 	bool bBenchFurnaceTest = false;
 
+	/** Open the native container panel with sample contents for a screenshot. */
+	bool bBenchContainerTest = false;
+
 	bool bBenchSetupApplied = false;
 
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */

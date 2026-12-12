@@ -29,6 +29,7 @@
 #include "InputAction.h"
 #include "PlayerVitalSystem.h"
 #include "UI/LoadingScreenManager.h"
+#include "UI/ContainerWidget.h"
 #include "UI/FurnaceWidget.h"
 #include "UI/GameplayPlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -5382,6 +5383,25 @@ bool AWorldGenerator::ServiceFurnaceFromInventory(AActor* Player, const int32 Ma
 	return bChanged;
 }
 
+bool AWorldGenerator::LootPOIContainerAtVoxel(const FIntVector& Voxel, AActor* Player)
+{
+	UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr;
+	FName ContainerId = NAME_None;
+	TArray<FPOIItemStack> Loot;
+	if (!POI || !POI->TryLootContainerAtVoxel(Voxel, Player, ContainerId, Loot))
+	{
+		return false;
+	}
+
+	int32 TotalItems = 0;
+	for (const FPOIItemStack& Stack : Loot)
+	{
+		TotalItems += Stack.Count;
+	}
+	OnPOIContainerLooted.Broadcast(ContainerId, TotalItems);
+	return true;
+}
+
 bool AWorldGenerator::InteractWithTargetBlock()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -5447,22 +5467,29 @@ bool AWorldGenerator::InteractWithTargetBlock()
 				}
 				else if (BlockID == static_cast<uint8>(EBlockType::Barrel) || BlockID == 20)
 				{
+					const FIntVector ContainerVoxel(BX, BY, BZ);
 					UPOIWorldSubsystem* POI = GetWorld()->GetSubsystem<UPOIWorldSubsystem>();
 					FName ContainerId = NAME_None;
-					TArray<FPOIItemStack> Loot;
-					if (POI && POI->TryLootContainerAtVoxel(
-						FIntVector(BX, BY, BZ), PC->GetPawn(), ContainerId, Loot))
+					TArray<FPOIItemStack> Contents;
+					if (POI && POI->GetContainerContentsAtVoxel(ContainerVoxel, ContainerId, Contents))
 					{
-						int32 TotalItems = 0;
-						for (const FPOIItemStack& Stack : Loot)
+						if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
 						{
-							TotalItems += Stack.Count;
+							if (UContainerWidget* Container = GameplayPC->GetContainerWidget())
+							{
+								Container->ShowContainer(this, ContainerVoxel, ContainerId, Contents);
+								return true;
+							}
 						}
-						OnPOIContainerLooted.Broadcast(ContainerId, TotalItems);
-						UE_LOG(LogTemp, Log,
-							TEXT("WorldGenerator: looted POI container %s (%d item(s)) at (%d, %d, %d)"),
-							*ContainerId.ToString(), TotalItems, BX, BY, BZ);
-						return true;
+
+						// Headless/fallback: no panel, loot immediately.
+						if (LootPOIContainerAtVoxel(ContainerVoxel, PC->GetPawn()))
+						{
+							UE_LOG(LogTemp, Log,
+								TEXT("WorldGenerator: looted POI container %s at (%d, %d, %d) without a panel"),
+								*ContainerId.ToString(), BX, BY, BZ);
+							return true;
+						}
 					}
 
 					UE_LOG(LogTemp, Log,

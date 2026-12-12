@@ -125,6 +125,57 @@ void UPOIWorldSubsystem::RegisterLayout(const FPOILayout& Layout, AWorldGenerato
 	IndexInstance(Instance, WorldGenerator);
 }
 
+bool UPOIWorldSubsystem::GetContainerContentsAtVoxel(
+	const FIntVector& Voxel,
+	FName& OutContainerId,
+	TArray<FPOIItemStack>& OutContents)
+{
+	OutContainerId = NAME_None;
+	OutContents.Reset();
+
+	AWorldGenerator* WorldGenerator = ResolveWorldGenerator();
+	if (!WorldGenerator)
+	{
+		return false;
+	}
+
+	const float BlockScale = ResolveBlockScale(WorldGenerator);
+	const FVector Center(
+		(static_cast<float>(Voxel.X) + 0.5f) * BlockScale,
+		(static_cast<float>(Voxel.Y) + 0.5f) * BlockScale,
+		(static_cast<float>(Voxel.Z) + 0.5f) * BlockScale);
+
+	const FPOIInstance* Instance = FindInstanceAtLocation(Center);
+	if (!Instance || Instance->Type != EPOIType::Chapel)
+	{
+		return false;
+	}
+
+	const FPOILayout Layout = LamplighterPOI::BuildLayout(
+		Instance->RegionCoord,
+		WorldGenerator->WorldSeed,
+		WorldGenerator->ChunkHeight,
+		[WorldGenerator](const int32 X, const int32 Y)
+		{
+			return WorldGenerator->GetPredictedTerrainHeight(X, Y);
+		},
+		[WorldGenerator](const int32 X, const int32 Y)
+		{
+			return WorldGenerator->SampleBiomeAt(X, Y);
+		},
+		WorldGenerator->bForceChapelPOI);
+
+	const FPOIContainerSpec* Spec = LamplighterPOI::FindContainerAtVoxel(Layout, Voxel);
+	if (!Spec || Instance->LootedContainers.Contains(Spec->Id))
+	{
+		return false;
+	}
+
+	OutContainerId = Spec->Id;
+	OutContents = Spec->DefaultContents;
+	return true;
+}
+
 bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
 	const FIntVector& Voxel,
 	AActor* Player,

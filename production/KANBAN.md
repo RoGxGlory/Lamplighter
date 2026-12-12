@@ -419,6 +419,7 @@ M0 and the current sprint, so the board does not re-open them:
 - ITEM-02a - generic item pickups: ItemID authoritative, icon-proxy mini-cube, merge by item id, non-block drops; 97/97 (2026-12-12).
 - ITEM-02b - native item furnace: separate item-mode state, interaction loads ore/fuel and collects ingots, legacy BP panel intact; 98/98 (2026-12-12).
 - ITEM-02c - native furnace panel: FOURNAGE UI (ore/fuel/output, progress, collect/close), opened on interaction; screenshot in `production/evidence/furnace-panel.png`; 98/98 (2026-12-12).
+- ITEM-02d - native POI container panel: contents query, RELIQUAIRE/rows/take-all/close, barrel interaction opens it; screenshot `production/evidence/container-panel.png`; 98/98 (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

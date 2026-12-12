@@ -840,6 +840,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Power")
 	bool IsBatteryPoweringLamp(const FIntVector& LampVoxel) const;
 
+	/** Loot one authored POI container and broadcast OnPOIContainerLooted. */
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	bool LootPOIContainerAtVoxel(const FIntVector& Voxel, AActor* Player);
+
 	/** Debug: build a generator -> cables -> lamp + battery network next to the player. */
 	void DebugBuildPowerNetwork();
 
