@@ -24,6 +24,7 @@
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "Stats/Stats.h"
+#include "UI/GameSettingsSubsystem.h"
 #include "XPOrbPickup.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVoxelBench, Log, All);
@@ -336,13 +337,21 @@ void UVoxelBenchSubsystem::AppendRow(const AWorldGenerator& Generator, float Del
 	const int32 DrawCalls = GNumDrawCallsRHI[0];
 	const int32 Primitives = GNumPrimitivesDrawnRHI[0];
 
+	float PresentedFpsValue = 0.0f;
+	int32 FramesPresented = 0;
+	UGameSettingsSubsystem::GetFrameGenerationTiming(PresentedFpsValue, FramesPresented);
+	if (PresentedFpsValue > 0.0f)
+	{
+		PresentedFps.Add(PresentedFpsValue);
+	}
+
 	FrameTimesMs.Add(DeltaMs);
 	GameThreadTimesMs.Add(GameThreadMs);
 	RenderThreadTimesMs.Add(RenderThreadMs);
 	GpuTimesMs.Add(GpuMs);
 
 	Rows.Add(FString::Printf(
-		TEXT("%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%d,%d,%s"),
+		TEXT("%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%.1f,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%d,%d,%s"),
 		Rows.Num() + 1,
 		FPlatformTime::Seconds() - StartSeconds,
 		DeltaMs,
@@ -352,6 +361,8 @@ void UVoxelBenchSubsystem::AppendRow(const AWorldGenerator& Generator, float Del
 		RhiThreadMs,
 		DrawCalls,
 		Primitives,
+		PresentedFpsValue,
+		FramesPresented,
 		Generator.GetActiveChunkCount(),
 		Generator.GetPendingGenerationCount(),
 		Generator.GetPendingRemeshCount(),
@@ -383,6 +394,7 @@ bool UVoxelBenchSubsystem::StartRecording(const FString& Label)
 	GameThreadTimesMs.Reset();
 	RenderThreadTimesMs.Reset();
 	GpuTimesMs.Reset();
+	PresentedFps.Reset();
 	StartSeconds = FPlatformTime::Seconds();
 	LastOutputPath = MakeDefaultOutputPath(Label);
 	bRecording = true;
@@ -427,6 +439,7 @@ void UVoxelBenchSubsystem::FlushToDisk()
 
 	const FString Header = TEXT(
 		"Sample,TimeSec,FrameMs,GameThreadMs,RenderThreadMs,GpuMs,RhiThreadMs,DrawCalls,Primitives,"
+		"PresentedFPS,FramesPresented,"
 		"ActiveChunks,PendingGen,PendingRemesh,"
 		"ChunksGenerated,ChunksRemeshed,StreamingMs,GenerationMs,MeshMs,RemeshMs,"
 		"PlayerX,PlayerY,PlayerZ,RenderDistance,FastLeaves,Marker\n");
@@ -509,11 +522,20 @@ void UVoxelBenchSubsystem::FlushToDisk()
 		PercentileOf(GpuTimesMs, 0.50f),
 		PercentileOf(GpuTimesMs, 0.95f));
 
+	if (PresentedFps.Num() > 0)
+	{
+		UE_LOG(LogVoxelBench, Display,
+			TEXT("Voxel benchmark presented FPS (frame generation included): p50 %.1f p95 %.1f"),
+			PercentileOf(PresentedFps, 0.50f),
+			PercentileOf(PresentedFps, 0.95f));
+	}
+
 	Rows.Reset();
 	FrameTimesMs.Reset();
 	GameThreadTimesMs.Reset();
 	RenderThreadTimesMs.Reset();
 	GpuTimesMs.Reset();
+	PresentedFps.Reset();
 }
 
 FString UVoxelBenchSubsystem::MakeDefaultOutputPath(const FString& Label)

@@ -101,6 +101,7 @@ private:
 	TArray<float> GameThreadTimesMs;
 	TArray<float> RenderThreadTimesMs;
 	TArray<float> GpuTimesMs;
+	TArray<float> PresentedFps;
 	double StartSeconds = 0.0;
 	FString LastOutputPath;
 

@@ -397,6 +397,26 @@ void USettingsWidget::BuildGraphicsPage(UVerticalBox* Container)
 	}
 	UpdateUpscalerNote(S->GetUpscaler());
 
+	if (UGameSettingsSubsystem::IsFrameGenerationAvailable())
+	{
+		FrameGenerationToggle = MakeToggle(
+			Container,
+			LOCTEXT("FrameGeneration", "GÉNÉRATION D'IMAGES (DLSS 3)"),
+			S->GetFrameGeneration());
+		FrameGenerationToggle->OnCheckStateChanged.AddDynamic(this, &USettingsWidget::OnFrameGenerationChanged);
+
+		UTextBlock* FrameGenerationNote = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		FrameGenerationNote->SetText(LOCTEXT("FrameGenerationNote",
+			"Environ 2× FPS affichés sur RTX 40, latence légèrement augmentée (Reflex activé). Force DLSS."));
+		FrameGenerationNote->SetFont(UIFont(12));
+		FrameGenerationNote->SetColorAndOpacity(FSlateColor(Ash()));
+		FrameGenerationNote->SetAutoWrapText(true);
+		if (UVerticalBoxSlot* NoteSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(FrameGenerationNote)))
+		{
+			NoteSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+		}
+	}
+
 	USlider* RD = MakeSlider(Container, LOCTEXT("RenderDistance", "DISTANCE DE RENDU"), 2.f, 64.f, (float)S->GetRenderDistance());
 	RD->OnValueChanged.AddDynamic(this, &USettingsWidget::OnRenderDistanceChanged);
 
@@ -601,6 +621,13 @@ void USettingsWidget::OnUpscalerChanged(FString Item, ESelectInfo::Type Type)
 	S->SetUpscaler(Requested);
 	UpdateUpscalerNote(S->GetUpscaler());
 
+	if (FrameGenerationToggle)
+	{
+		bUpdatingGraphicsControls = true;
+		FrameGenerationToggle->SetIsChecked(S->GetFrameGeneration());
+		bUpdatingGraphicsControls = false;
+	}
+
 	// The subsystem refuses an unavailable upscaler; resync the dropdown if that happened.
 	if (S->GetUpscaler() != Requested)
 	{
@@ -608,6 +635,34 @@ void USettingsWidget::OnUpscalerChanged(FString Item, ESelectInfo::Type Type)
 		UpscalerCombo->SetSelectedIndex(UpscalerIds.IndexOfByKey(S->GetUpscaler()));
 		bUpdatingGraphicsControls = false;
 	}
+}
+
+void USettingsWidget::OnFrameGenerationChanged(bool V)
+{
+	if (bUpdatingGraphicsControls)
+	{
+		return;
+	}
+
+	UGameSettingsSubsystem* S = GetSettings();
+	if (!S)
+	{
+		return;
+	}
+
+	S->SetFrameGeneration(V);
+
+	bUpdatingGraphicsControls = true;
+	if (S->GetFrameGeneration() && UpscalerCombo)
+	{
+		UpscalerCombo->SetSelectedIndex(UpscalerIds.IndexOfByKey(1));
+	}
+	if (FrameGenerationToggle)
+	{
+		FrameGenerationToggle->SetIsChecked(S->GetFrameGeneration());
+	}
+	bUpdatingGraphicsControls = false;
+	UpdateUpscalerNote(S->GetUpscaler());
 }
 
 void USettingsWidget::UpdateUpscalerNote(const int32 UpscalerId)

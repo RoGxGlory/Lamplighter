@@ -1,5 +1,5 @@
 diff --git a/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp b/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
-index 4ebd6f4..a0a6e39 100644
+index 4ebd6f4..a2a56f4 100644
 --- a/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
 +++ b/Source/FFXD3D12Backend/Private/FFXD3D12Backend.cpp
 @@ -995,7 +995,15 @@ public:
@@ -19,3 +19,46 @@ index 4ebd6f4..a0a6e39 100644
  			if (ensure(Adapter))
  			{
  #if UE_VERSION_AT_LEAST(5, 8, 0)
+@@ -1031,6 +1039,17 @@ class FFXD3D12BackendDXGIFactory2Wrapper : public IDXGIFactory2,
+ 	IDXGIFactory2* Inner2;
+ 	IFFXFrameInterpolation* FFXFrameInterpolation;
+ 	FFXD3D12Backend& Backend;
++	bool bSwapchainProviderRegistered = false;
++
++	static bool ShouldRegisterSwapchainProvider()
++	{
++		// Frame Generation is disabled in this project (DLSS-G owns the swapchain). Registering
++		// the FSR DXGI provider still happens otherwise and makes the RHI pick it over Streamline,
++		// which prevents DLSS-G from presenting generated frames.
++		const IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.FidelityFX.FI.OverrideSwapChainDX12"));
++		return CVar == nullptr || CVar->GetInt() != 0;
++	}
++
+ public:
+ 	FFXD3D12BackendDXGIFactory2Wrapper(IFFXFrameInterpolation* InFFXFrameInterpolation)
+ 	: Inner(nullptr)
+@@ -1039,7 +1058,11 @@ public:
+ 	, Backend(FFXD3D12Backend::sFFXD3D12Backend)
+ 	{
+ #if FFX_UE_SUPPORTS_SWAPCHAIN_PROVIDER_V1
+-		IModularFeatures::Get().RegisterModularFeature("DXGISwapchainProvider", this);
++		if (ShouldRegisterSwapchainProvider())
++		{
++			IModularFeatures::Get().RegisterModularFeature("DXGISwapchainProvider", this);
++			bSwapchainProviderRegistered = true;
++		}
+ #endif
+ 	}
+ 
+@@ -1054,7 +1077,10 @@ public:
+ 	virtual ~FFXD3D12BackendDXGIFactory2Wrapper()
+ 	{
+ #if FFX_UE_SUPPORTS_SWAPCHAIN_PROVIDER_V1
+-		IModularFeatures::Get().UnregisterModularFeature("DXGISwapchainProvider", this);
++		if (bSwapchainProviderRegistered)
++		{
++			IModularFeatures::Get().UnregisterModularFeature("DXGISwapchainProvider", this);
++		}
+ #endif
+ 		if (Inner)
+ 		{

@@ -72,6 +72,7 @@ private:
 
 	// --- graphics preset handlers ---
 	UFUNCTION() void OnResolutionScaleChanged(float V);
+	UFUNCTION() void OnFrameGenerationChanged(bool V);
 
 	/** Refresh the note under the upscaler dropdown. */
 	void UpdateUpscalerNote(int32 UpscalerId);
@@ -94,6 +95,7 @@ private:
 	UPROPERTY() TObjectPtr<USlider> ResolutionScaleSlider;
 	UPROPERTY() TObjectPtr<UComboBoxString> UpscalerCombo;
 	UPROPERTY() TObjectPtr<UTextBlock> UpscalerNoteText;
+	UPROPERTY() TObjectPtr<UCheckBox> FrameGenerationToggle;
 	UPROPERTY() int32 CurrentPage = 0;
 
 	/** Maps the visible upscaler dropdown entries to 0 = TSR, 1 = DLSS, 2 = FSR. */

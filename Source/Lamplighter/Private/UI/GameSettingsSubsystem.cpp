@@ -6,6 +6,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "TimerManager.h"
 #include "UObject/Class.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -99,6 +100,91 @@ namespace
 			CVar->Set(bEnabled ? 1 : 0, ECVF_SetByGameSetting);
 		}
 	}
+
+	UClass* FindScriptClass(const TCHAR* Path)
+	{
+		UClass* Class = FindObject<UClass>(nullptr, Path);
+		if (!Class)
+		{
+			Class = LoadObject<UClass>(nullptr, Path, nullptr, LOAD_Quiet | LOAD_NoWarn);
+		}
+		return Class;
+	}
+
+	UClass* FindStreamlineDLSSGClass()
+	{
+		static TWeakObjectPtr<UClass> Cached;
+		if (!Cached.IsValid())
+		{
+			Cached = FindScriptClass(TEXT("/Script/StreamlineDLSSGBlueprint.StreamlineLibraryDLSSG"));
+		}
+		return Cached.Get();
+	}
+
+	UClass* FindStreamlineReflexClass()
+	{
+		static TWeakObjectPtr<UClass> Cached;
+		if (!Cached.IsValid())
+		{
+			Cached = FindScriptClass(TEXT("/Script/StreamlineReflexBlueprint.StreamlineLibraryReflex"));
+		}
+		return Cached.Get();
+	}
+
+	bool QueryDLSSGSupported()
+	{
+		UClass* Class = FindStreamlineDLSSGClass();
+		UFunction* Function = Class ? Class->FindFunctionByName(TEXT("IsDLSSGSupported")) : nullptr;
+		if (!Function)
+		{
+			return false;
+		}
+
+		struct FParameters
+		{
+			bool ReturnValue = false;
+		} Parameters;
+		Class->GetDefaultObject()->ProcessEvent(Function, &Parameters);
+		return Parameters.ReturnValue;
+	}
+
+	bool SetStreamlineMode(const TCHAR* ClassPath, const TCHAR* FunctionName, const uint8 Mode)
+	{
+		UClass* Class = FindScriptClass(ClassPath);
+		UFunction* Function = Class ? Class->FindFunctionByName(FunctionName) : nullptr;
+		if (!Function)
+		{
+			return false;
+		}
+
+		struct FParameters
+		{
+			uint8 Mode = 0;
+		} Parameters;
+		Parameters.Mode = Mode;
+		Class->GetDefaultObject()->ProcessEvent(Function, &Parameters);
+		return true;
+	}
+
+	bool GetDLSSGTiming(float& OutFramesPerSecond, int32& OutFramesPresented)
+	{
+		UClass* Class = FindStreamlineDLSSGClass();
+		UFunction* Function = Class ? Class->FindFunctionByName(TEXT("GetDLSSGFrameTiming")) : nullptr;
+		if (!Function)
+		{
+			return false;
+		}
+
+		struct FParameters
+		{
+			float FrameRateInHertz = 0.0f;
+			int32 FramesPresented = 0;
+		} Parameters;
+		Class->GetDefaultObject()->ProcessEvent(Function, &Parameters);
+		OutFramesPerSecond = Parameters.FrameRateInHertz;
+		OutFramesPresented = Parameters.FramesPresented;
+		return true;
+	}
 }
 
 UGameSettingsSubsystem* UGameSettingsSubsystem::Get(const UObject* WorldContextObject)
@@ -114,12 +200,60 @@ void UGameSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Load();
+
+	// Streamline's DLSS-G support state can be unavailable during GameInstance initialization.
+	// Retry after the RHI/swapchain and the plugin library are fully up.
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		GameInstance->GetTimerManager().SetTimer(
+			FrameGenerationRetryTimer,
+			FTimerDelegate::CreateUObject(this, &UGameSettingsSubsystem::RetryFrameGeneration),
+			2.0f,
+			true);
+	}
 }
 
 void UGameSettingsSubsystem::Deinitialize()
 {
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		GameInstance->GetTimerManager().ClearTimer(FrameGenerationRetryTimer);
+	}
 	Save();
 	Super::Deinitialize();
+}
+
+void UGameSettingsSubsystem::RetryFrameGeneration()
+{
+	bool bSaved = false;
+	GConfig->GetBool(Section, TEXT("FrameGeneration"), bSaved, IniFile);
+	const bool bAvailable = IsFrameGenerationAvailable();
+
+	UE_LOG(LogGameSettings, Log,
+		TEXT("FrameGeneration retry %d: saved=%d available=%d"),
+		FrameGenerationRetryCount + 1,
+		bSaved ? 1 : 0,
+		bAvailable ? 1 : 0);
+
+	if (bSaved && bAvailable)
+	{
+		Settings.bFrameGeneration = true;
+		Settings.Upscaler = 1;
+		ApplyGraphicsSettings();
+		if (UGameInstance* GameInstance = GetGameInstance())
+		{
+			GameInstance->GetTimerManager().ClearTimer(FrameGenerationRetryTimer);
+		}
+		return;
+	}
+
+	if (++FrameGenerationRetryCount >= 5)
+	{
+		if (UGameInstance* GameInstance = GetGameInstance())
+		{
+			GameInstance->GetTimerManager().ClearTimer(FrameGenerationRetryTimer);
+		}
+	}
 }
 
 void UGameSettingsSubsystem::Load()
@@ -158,6 +292,7 @@ void UGameSettingsSubsystem::Load()
 	}
 	if (GConfig->GetInt(Section, TEXT("ResolutionScale"), IntVal, IniFile)) { Settings.ResolutionScale = IntVal; }
 	if (GConfig->GetInt(Section, TEXT("Upscaler"), IntVal, IniFile)) { Settings.Upscaler = IntVal; }
+	if (GConfig->GetBool(Section, TEXT("FrameGeneration"), BoolVal, IniFile)) { Settings.bFrameGeneration = BoolVal; }
 
 	if (GConfig->GetFloat(Section, TEXT("MouseSensitivity"), FloatVal, IniFile)) { Settings.MouseSensitivity = FloatVal; }
 	if (GConfig->GetBool(Section, TEXT("Subtitles"), BoolVal, IniFile)) { Settings.bSubtitles = BoolVal; }
@@ -189,6 +324,7 @@ void UGameSettingsSubsystem::Save()
 	GConfig->SetInt(Section, TEXT("GraphicsPreset"), static_cast<int32>(Settings.GraphicsPreset), IniFile);
 	GConfig->SetInt(Section, TEXT("ResolutionScale"), Settings.ResolutionScale, IniFile);
 	GConfig->SetInt(Section, TEXT("Upscaler"), Settings.Upscaler, IniFile);
+	GConfig->SetBool(Section, TEXT("FrameGeneration"), Settings.bFrameGeneration, IniFile);
 
 	GConfig->SetFloat(Section, TEXT("MouseSensitivity"), Settings.MouseSensitivity, IniFile);
 	GConfig->SetBool(Section, TEXT("Subtitles"), Settings.bSubtitles, IniFile);
@@ -227,6 +363,13 @@ void UGameSettingsSubsystem::ApplyClamps()
 		UE_LOG(LogGameSettings, Warning,
 			TEXT("Saved upscaler %d is not available; falling back to TSR."), Settings.Upscaler);
 		Settings.Upscaler = 0;
+	}
+
+	Settings.bFrameGeneration = Settings.bFrameGeneration && IsFrameGenerationAvailable();
+	if (Settings.bFrameGeneration)
+	{
+		// Frame Generation requires DLSS Super Resolution.
+		Settings.Upscaler = 1;
 	}
 
 	if (Settings.GraphicsPreset == ELamplighterGraphicsPreset::Quality)
@@ -345,8 +488,76 @@ void UGameSettingsSubsystem::SetUpscaler(const int32 Value)
 	{
 		Settings.Upscaler = Requested;
 	}
+
+	if (Settings.Upscaler != 1 && Settings.bFrameGeneration)
+	{
+		UE_LOG(LogGameSettings, Log,
+			TEXT("Frame Generation requires DLSS SR; disabling Frame Generation."));
+		Settings.bFrameGeneration = false;
+	}
+
 	Save();
 	ApplyGraphicsSettings();
+}
+
+void UGameSettingsSubsystem::SetFrameGeneration(const bool Value)
+{
+	const bool bEnable = Value && IsFrameGenerationAvailable();
+	if (Value && !bEnable)
+	{
+		UE_LOG(LogGameSettings, Warning,
+			TEXT("DLSS Frame Generation is not available on this machine."));
+	}
+
+	Settings.bFrameGeneration = bEnable;
+	if (bEnable)
+	{
+		Settings.Upscaler = 1;
+	}
+	Save();
+	ApplyGraphicsSettings();
+}
+
+bool UGameSettingsSubsystem::IsFrameGenerationAvailable()
+{
+	return QueryDLSSGSupported() && QueryDLSSSupported();
+}
+
+bool UGameSettingsSubsystem::GetFrameGenerationTiming(float& OutFramesPerSecond, int32& OutFramesPresented)
+{
+	return GetDLSSGTiming(OutFramesPerSecond, OutFramesPresented);
+}
+
+void UGameSettingsSubsystem::ApplyFrameGeneration()
+{
+	const bool bEnable =
+		Settings.bFrameGeneration
+		&& IsFrameGenerationAvailable()
+		&& Settings.Upscaler == 1;
+
+	UE_LOG(LogGameSettings, Log,
+		TEXT("FrameGeneration: setting=%d available=%d upscaler=%d -> %d"),
+		Settings.bFrameGeneration ? 1 : 0,
+		IsFrameGenerationAvailable() ? 1 : 0,
+		Settings.Upscaler,
+		bEnable ? 1 : 0);
+
+	// Reflex first so the latency marker is registered before DLSS-G starts presenting.
+	SetStreamlineMode(
+		TEXT("/Script/StreamlineReflexBlueprint.StreamlineLibraryReflex"),
+		TEXT("SetReflexMode"),
+		bEnable ? 1 : 0);
+
+	// On2X = 17 in EStreamlineDLSSGMode; Off = 0. RTX 40 supports 2X, RTX 50 can go higher.
+	SetStreamlineMode(
+		TEXT("/Script/StreamlineDLSSGBlueprint.StreamlineLibraryDLSSG"),
+		TEXT("SetDLSSGMode"),
+		bEnable ? 17 : 0);
+
+	// Direct fallback: these two CVars are what the library writes, and the Streamline plugin
+	// reads them on the present path. Setting them here also covers a library init race.
+	SetIntCVar(TEXT("r.Streamline.DLSSG.Enable"), bEnable ? 1 : 0);
+	SetIntCVar(TEXT("r.Streamline.DLSSG.FramesToGenerate"), bEnable ? 1 : 0);
 }
 
 bool UGameSettingsSubsystem::IsUpscalerAvailable(const int32 InUpscaler)
@@ -433,6 +644,8 @@ void UGameSettingsSubsystem::ApplyGraphicsSettings()
 		SetIntCVar(TEXT("r.ScreenPercentage"), Scale);
 		break;
 	}
+
+	ApplyFrameGeneration();
 }
 
 void UGameSettingsSubsystem::SetMouseSensitivity(float Value)

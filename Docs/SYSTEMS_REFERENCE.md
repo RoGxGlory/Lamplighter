@@ -998,6 +998,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Upscalers**: TSR (built in), DLSS 4.5 (optional NVIDIA plugin), FSR 4.1.2 (optional project
   plugin) and TAA (native, cheaper AA). `Upscaler` is persisted; only available entries are listed;
   applying one disables the others. Defaults stay TSR/Quality below 1440p, TSR/Performance at 1440p.
+- **Frame Generation (experimental)**: DLSS-G 2X via Streamline, off by default. The plugin is
+  disabled in the uproject because it adds ~2.8 ms when loaded; the 143 Hz display caps presented
+  FPS at ~140–148 and the base frame is paced to half the refresh. Enable `StreamlineDLSSG` in the
+  editor for a 240 Hz+ display. See ADR-0036.
 - **Renderer mapping**: `r.AntiAliasingMethod=4` + `r.TemporalAA.Upsampling=1`; TSR uses
   `r.ScreenPercentage`, DLSS `r.NGX.DLSS.Enable` + screen percentage, FSR
   `r.FidelityFX.FSR.Enabled` + `QualityMode` (100/67/59/50 → Native/Quality/Balanced/Performance),

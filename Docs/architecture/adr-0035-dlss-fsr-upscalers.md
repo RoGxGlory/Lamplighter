@@ -32,8 +32,10 @@ Available packages:
    chosen. The stock plugin dereferences a null `ChosenAdapter` and asserts in
    `FFXD3D12Backend::GetAvailableVRAM()`. The patch returns `MAX_uint64` when
    `FD3D12DynamicRHI::HasAdapter()` is false: no assert, and the upscaler does not tear down its
-   context every frame. FSR Frame Generation and its D3D12 swapchain override are disabled in
-   `Config/DefaultEngine.ini` (`[FSR]` + `[ConsoleVariables]`); only upscaling is used.
+   context every frame. It also skips registering the FSR DXGI swapchain provider when
+   `r.FidelityFX.FI.OverrideSwapChainDX12=0`, so Streamline can own the swapchain when DLSS-G is
+   enabled. FSR Frame Generation and its swapchain override are disabled; only upscaling is used.
+   Frame Generation is evaluated separately in ADR-0036.
 4. **Settings model**: `Upscaler` = 0 TSR, 1 DLSS, 2 FSR, persisted in
    `[Lamplighter.GameSettings]`. The Graphics tab lists TSR always and DLSS/FSR only when
    `UGameSettingsSubsystem::IsUpscalerAvailable()` confirms the plugin plus hardware support.

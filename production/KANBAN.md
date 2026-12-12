@@ -193,6 +193,7 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 | | | | | **PERF-07** - DLSS 4.5 + FSR 4.1.2 upscalers, optional plugins, FSR 5.8.2 patch - Done 2026-12-12 (clean 1440p: 88/125/142 FPS) |
 | | | | | **PERF-08** - 1440p native pass budget + resolution-aware default (Performance ≥1440p) - Done 2026-12-12 |
 | | | | | **PERF-09** - Native TAA upscaler option (9.85 vs 11.33 ms at 1440p) - Done 2026-12-12 |
+| | | | | **PERF-10** - DLSS Frame Generation implemented/tested, off by default (143 Hz cap) - Done 2026-12-12 |
 | | | | | **POI-02** - region-grid chapel, deterministic layout, chunk index - Done 2026-12-12 |
 | | | | | **SPWN-02** - chapel nest tickets, persistent `NestId`, save/load - Done 2026-12-12 |
 | | | | | **SAVE-01** - POI section added; full v2 world/chunks/records/player/POI - Done 2026-12-12 |

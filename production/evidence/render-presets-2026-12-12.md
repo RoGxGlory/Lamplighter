@@ -72,6 +72,21 @@ Applying one disables the other; TSR remains the default.
 11.33 / 10.62 (−13 %), with more aliasing/ghosting. It is an option, not the default. The pattern
 is the same at 1600×900; TSR remains the authored AA and the default.
 
+## Frame Generation (DLSS-G, experimental, off by default)
+
+| Configuration (1440p) | Base frame p50 | Presented FPS p50 | GPU p50 |
+|---|---:|---:|---:|
+| DLSS 67 % without FG | 7.64 ms | 125 | 6.78 ms |
+| DLSS 67 % + FG 2X | 14.33 ms | 139.7 | 10.68 ms |
+| DLSS 50 % + FG 2X | 13.54 ms | 148.3 | 9.87 ms |
+
+DLSS-G was implemented and verified (`FStreamlineD3D12DXGISwapchainProvider` active, 2X mode),
+but the display is **143 Hz**, so presented FPS saturates around 140–148 while the base frame is
+paced to half the refresh (latency doubles). The 4070 Ti has no 1440p Lumen headroom for FG's
+~3.4 ms GPU cost. The StreamlineDLSSG plugin is therefore **disabled by default** (it also adds
+~2.8 ms when loaded with FG off); enabling it in the editor exposes the experimental toggle.
+On a 240 Hz+ display the 2X path can present up to ~240 from a ~120 base. See ADR-0036.
+
 - All three upscalers are **within 0.2 ms at 1600×900 and 0.6 ms at 1440p**. FSR is marginally ahead
   in this run, then DLSS, then TSR; the gap is inside run-to-run variance, not a product ranking.
 - **FSR plugin patch**: the stock UE 5.8 build asserts in

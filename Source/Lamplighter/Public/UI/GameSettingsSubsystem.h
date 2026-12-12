@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/EngineTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameSettingsSubsystem.generated.h"
 
@@ -59,6 +60,10 @@ struct FGameSettings
 	/** 0 = TSR (built in), 1 = NVIDIA DLSS, 2 = AMD FSR, 3 = TAA (native, cheaper AA). */
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
 	int32 Upscaler = 0;
+
+	/** DLSS Frame Generation. Requires DLSS Super Resolution; doubles presented frames on RTX 40. */
+	UPROPERTY(BlueprintReadWrite, Category = "Graphics")
+	bool bFrameGeneration = false;
 
 	// --- Gameplay ---
 	UPROPERTY(BlueprintReadWrite, Category = "Gameplay")
@@ -164,6 +169,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
 	void SetUpscaler(int32 Value);
 
+	UFUNCTION(BlueprintPure, Category = "Settings|Graphics")
+	bool GetFrameGeneration() const { return Settings.bFrameGeneration; }
+	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
+	void SetFrameGeneration(bool Value);
+
+	/** DLSS Frame Generation requires an RTX 40/50 GPU, the Streamline plugin and DLSS SR. */
+	static bool IsFrameGenerationAvailable();
+
+	/** Presented FPS and frames presented, including generated frames; false when unavailable. */
+	static bool GetFrameGenerationTiming(float& OutFramesPerSecond, int32& OutFramesPresented);
+
 	/** Push the graphics fields to the renderer (TSR/DLSS/FSR + screen percentage). */
 	UFUNCTION(BlueprintCallable, Category = "Settings|Graphics")
 	void ApplyGraphicsSettings();
@@ -238,4 +254,13 @@ private:
 	FGameSettings Settings;
 
 	void ApplyClamps();
+
+	/** Enable/disable Reflex and DLSS Frame Generation to match the current settings. */
+	void ApplyFrameGeneration();
+
+	/** Retry after the Streamline RHI/library has finished initializing (first frames). */
+	void RetryFrameGeneration();
+
+	FTimerHandle FrameGenerationRetryTimer;
+	int32 FrameGenerationRetryCount = 0;
 };

@@ -65,6 +65,11 @@
 			"Name": "FSR",
 			"Enabled": true,
 			"Optional": true
+		},
+		{
+			"Name": "StreamlineDLSSG",
+			"Enabled": false,
+			"Optional": true
 		}
 	]
 }
