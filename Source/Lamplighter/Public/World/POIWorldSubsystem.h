@@ -51,6 +51,20 @@ public:
 
 	void GetInstancesInChunk(const FChunkCoord& Coord, TArray<FPOIInstance>& OutInstances) const;
 
+	/**
+	 * Take the one-time loot from a chapel container at a world voxel.
+	 *
+	 * Items go to the player's quick slots; overflow spawns pickups. An evidence container
+	 * with no authored block contents grants XP instead. The container id is added to the POI
+	 * record's LootedContainers, so it cannot be taken twice and survives save/load.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "POI")
+	bool TryLootContainerAtVoxel(
+		const FIntVector& Voxel,
+		AActor* Player,
+		FName& OutContainerId,
+		TArray<FPOIItemStack>& OutLoot);
+
 	/** Run one nest activation/count pass. Called by the timer and by tests. */
 	void UpdateNests(AWorldGenerator* WorldGenerator);
 

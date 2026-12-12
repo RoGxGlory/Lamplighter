@@ -1,6 +1,7 @@
 #include "World/POIWorldSubsystem.h"
 
 #include "AI/ConvergenceRules.h"
+#include "BlockItemPickup.h"
 #include "DayNightCycleSystem.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -8,6 +9,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "MobCharacter.h"
 #include "MobSpawnerSystem.h"
+#include "PlayerVitalSystem.h"
+#include "QuickSlotsInventorySystem.h"
 #include "TimerManager.h"
 #include "World/EntityRecordSubsystem.h"
 #include "World/POILayout.h"
@@ -120,6 +123,101 @@ void UPOIWorldSubsystem::RegisterLayout(const FPOILayout& Layout, AWorldGenerato
 	}
 
 	IndexInstance(Instance, WorldGenerator);
+}
+
+bool UPOIWorldSubsystem::TryLootContainerAtVoxel(
+	const FIntVector& Voxel,
+	AActor* Player,
+	FName& OutContainerId,
+	TArray<FPOIItemStack>& OutLoot)
+{
+	OutContainerId = NAME_None;
+	OutLoot.Reset();
+
+	AWorldGenerator* WorldGenerator = ResolveWorldGenerator();
+	if (!WorldGenerator || !Player)
+	{
+		return false;
+	}
+
+	const float BlockScale = ResolveBlockScale(WorldGenerator);
+	const FVector Center(
+		(static_cast<float>(Voxel.X) + 0.5f) * BlockScale,
+		(static_cast<float>(Voxel.Y) + 0.5f) * BlockScale,
+		(static_cast<float>(Voxel.Z) + 0.5f) * BlockScale);
+
+	FPOIInstance* Instance = FindInstanceAtLocation(Center);
+	if (!Instance || Instance->Type != EPOIType::Chapel)
+	{
+		return false;
+	}
+
+	const FPOILayout Layout = LamplighterPOI::BuildLayout(
+		Instance->RegionCoord,
+		WorldGenerator->WorldSeed,
+		WorldGenerator->ChunkHeight,
+		[WorldGenerator](const int32 X, const int32 Y)
+		{
+			return WorldGenerator->GetPredictedTerrainHeight(X, Y);
+		},
+		[WorldGenerator](const int32 X, const int32 Y)
+		{
+			return WorldGenerator->SampleBiomeAt(X, Y);
+		},
+		WorldGenerator->bForceChapelPOI);
+
+	const FPOIContainerSpec* Spec = LamplighterPOI::FindContainerAtVoxel(Layout, Voxel);
+	if (!Spec || Instance->LootedContainers.Contains(Spec->Id))
+	{
+		return false;
+	}
+
+	OutContainerId = Spec->Id;
+	OutLoot = Spec->DefaultContents;
+
+	int32 TotalItems = 0;
+	for (const FPOIItemStack& Stack : Spec->DefaultContents)
+	{
+		if (Stack.BlockID == 0 || Stack.Count <= 0)
+		{
+			continue;
+		}
+
+		int32 Remaining = 0;
+		UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(
+			Player, Stack.BlockID, Stack.Count, Remaining);
+		TotalItems += Stack.Count;
+
+		if (Remaining > 0 && WorldGenerator->GetWorld())
+		{
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (ABlockItemPickup* Pickup = WorldGenerator->GetWorld()->SpawnActor<ABlockItemPickup>(
+				ABlockItemPickup::StaticClass(),
+				Center + FVector(0.0f, 0.0f, BlockScale * 0.5f),
+				FRotator::ZeroRotator,
+				SpawnParams))
+			{
+				Pickup->InitializePickup(Stack.BlockID, Remaining, WorldGenerator->TerrainMaterial);
+			}
+		}
+	}
+
+	// Evidence containers (journal pages, notes) have no block contents: grant XP instead.
+	if (Spec->DefaultContents.Num() == 0)
+	{
+		if (UPlayerVitalSystem* Vitals = Player->FindComponentByClass<UPlayerVitalSystem>())
+		{
+			Vitals->AddXP(10);
+		}
+	}
+
+	Instance->LootedContainers.Add(Spec->Id);
+	UE_LOG(LogTemp, Log,
+		TEXT("POI: looted container %s (%d item(s))."),
+		*Spec->Id.ToString(),
+		TotalItems);
+	return true;
 }
 
 void UPOIWorldSubsystem::SetInstances(

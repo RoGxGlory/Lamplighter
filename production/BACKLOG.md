@@ -52,7 +52,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + death pipeline + death screen + cue layer done; final assets/polish next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
-| LOOT | Loot tables, XP, context | Partial/hardcoded |
+| LOOT | Loot tables, XP, context | Chapel container one-time loot done 2026-12-12; full tables/ITEM-01 pending |
 | SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks + POI state; async pending SAVE-02 |
 | POI | POI index, placement, structures, nests | Chapel v1 done 2026-12-12 (region grid, deterministic layout, chunk index, two-Angel nest); other families next |
 | LIGHT | Torches, generators, powered lights, power budget | Generator + powered lamp v1 done 2026-12-12; cables/battery/grid pending |
@@ -61,7 +61,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Partial; damage vignette/death screen done 2026-12-12; HUD restyle/inventory next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 75 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 76 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -116,6 +116,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
+| LOOT-02 | Chapel container interaction + persisted looted state | LOOT | M | **Done** | POI-02 | ADR-0032; Reliquary PIE 2026-12-12 |
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
@@ -276,6 +277,20 @@ next. Update status on the board, not here, so there is one source of truth.
 - ADR: `Docs/architecture/adr-0031-light-power-v1.md`.
 - Remaining: cables, battery, EU accounting, multiple circuits/shedding, crafting acquisition,
   authored art/data rows.
+
+### LOOT-02 — Chapel container loot (Done 2026-12-12)
+
+- Authored `FPOIContainerSpec` contents: Reliquary (Diamond Ore 1, Diamond Block 2), CandleCache
+  (Torch 6), VestryDesk (Iron Ore 1), Journal (evidence → 10 XP).
+- `InteractWithTargetBlock` handles Barrel (20) and calls
+  `UPOIWorldSubsystem::TryLootContainerAtVoxel`; stacks go to quick slots, overflow becomes
+  pickups, and `FPOIInstance::LootedContainers` makes the loot one-time.
+- `OnPOIContainerLooted(ContainerId, ItemCount)` is the future HUD/container-panel hook.
+- Tests: `Lamplighter.POI.ContainerLookup`; PIE evidence
+  `production/evidence/loot-01-container-2026-12-12.md`; suite 76/76.
+- ADR: `Docs/architecture/adr-0032-poi-container-loot.md`.
+- Remaining: container UI, per-stack take/leave, ITEM-01 item registry/ingots/tools, readable
+  notes, opened-container visual.
 
 ### VOX-01 / VOX-02 - Paletted storage + heightmaps
 

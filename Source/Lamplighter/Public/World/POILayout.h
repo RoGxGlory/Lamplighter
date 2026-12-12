@@ -36,6 +36,11 @@ namespace LamplighterPOI
 		int32& OutWorldX,
 		int32& OutWorldY);
 
+	/** Authored container at a world voxel, or null. */
+	LAMPLIGHTER_API const FPOIContainerSpec* FindContainerAtVoxel(
+		const FPOILayout& Layout,
+		const FIntVector& Voxel);
+
 	/** Stable POI/nest id for a region. */
 	LAMPLIGHTER_API FName MakeNestId(const FIntPoint& RegionCoord);
 }

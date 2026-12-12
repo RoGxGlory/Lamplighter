@@ -826,6 +826,26 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: persisted heightmaps (rebuilt from blocks on load), the legacy
   `FChunkData::RebuildHeightMap` alignment, and the 192-height migration (`VOX-06`).
 
+### 24. POI container loot (LOOT-02)
+
+- **Authoring**: each chapel barrel has an `FPOIContainerSpec` in the pure layout (id, world
+  voxel, `FPOIItemStack` contents): Reliquary (Diamond Ore 1, Diamond Block 2), CandleCache
+  (Torch 6), VestryDesk (Iron Ore 1), Journal (evidence, no blocks).
+- **Interaction**: `AWorldGenerator::InteractWithTargetBlock` handles Barrel (20) and calls
+  `UPOIWorldSubsystem::TryLootContainerAtVoxel`. The subsystem rebuilds the deterministic layout,
+  resolves the container, rejects a missing/already-looted id, and grants the contents.
+- **Delivery**: stacks go to the existing quick slots; overflow spawns `ABlockItemPickup` at the
+  container. Evidence containers without block contents grant 10 XP.
+- **Persistence**: only `FPOIInstance::LootedContainers` is saved; contents are regenerated from
+  the layout. A second interaction returns false. `World.dat` v2 already carries the ids.
+- **Observability**: `AWorldGenerator::OnPOIContainerLooted(ContainerId, ItemCount)` for a future
+  HUD toast/container panel.
+- **Tests/evidence**: `Lamplighter.POI.ContainerLookup`; PIE evidence in
+  `production/evidence/loot-01-container-2026-12-12.md`; suite 76/76.
+- **ADR**: `Docs/architecture/adr-0032-poi-container-loot.md`.
+- **Not yet implemented**: container UI, per-stack take/leave, item registry (ingots/tools),
+  readable notes, opened-container visual.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

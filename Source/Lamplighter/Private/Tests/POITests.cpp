@@ -54,6 +54,42 @@ bool FPOILayoutDeterminismTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPOIContainerLookupTest,
+	"Lamplighter.POI.ContainerLookup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPOIContainerLookupTest::RunTest(const FString& Parameters)
+{
+	const FPOILayout Layout = BuildFlatChapel();
+	TestEqual(TEXT("four containers authored"), Layout.Containers.Num(), 4);
+
+	const FPOIContainerSpec* Reliquary = LamplighterPOI::FindContainerAtVoxel(
+		Layout, Layout.PadOrigin + FIntVector(10, 10, -5));
+	TestNotNull(TEXT("reliquary is found at its voxel"), Reliquary);
+	if (Reliquary)
+	{
+		TestEqual(TEXT("reliquary id"), Reliquary->Id, FName(TEXT("Reliquary")));
+		TestEqual(TEXT("reliquary has two stacks"), Reliquary->DefaultContents.Num(), 2);
+		TestEqual(TEXT("reliquary diamond ore"), Reliquary->DefaultContents[0].BlockID, 11);
+		TestEqual(TEXT("reliquary diamond ore count"), Reliquary->DefaultContents[0].Count, 1);
+		TestEqual(TEXT("reliquary diamond block"), Reliquary->DefaultContents[1].BlockID, 12);
+		TestEqual(TEXT("reliquary diamond block count"), Reliquary->DefaultContents[1].Count, 2);
+	}
+
+	const FPOIContainerSpec* Journal = LamplighterPOI::FindContainerAtVoxel(
+		Layout, Layout.PadOrigin + FIntVector(14, 28, 2));
+	TestNotNull(TEXT("journal is found at its voxel"), Journal);
+	if (Journal)
+	{
+		TestEqual(TEXT("journal is evidence with no blocks"), Journal->DefaultContents.Num(), 0);
+	}
+
+	TestNull(TEXT("unknown voxel has no container"), LamplighterPOI::FindContainerAtVoxel(
+		Layout, Layout.PadOrigin + FIntVector(1, 1, 1)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FPOIPlacementConstraintTest,
 	"Lamplighter.POI.RejectsSteepTerrain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

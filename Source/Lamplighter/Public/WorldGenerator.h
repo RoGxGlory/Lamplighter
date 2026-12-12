@@ -49,6 +49,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnBlockPlaced, FIntVector, Voxel
  */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnNoiseEmitted, FVector, WorldLocation, float, Loudness);
 
+/** Fired after a chapel container's one-time loot has been granted. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPOIContainerLooted, FName, ContainerId, int32, ItemCount);
+
 /**
  * Streaming work measured during one tick of AWorldGenerator, in milliseconds.
  *
@@ -384,6 +387,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	int32 GetPredictedTerrainHeight(int32 WorldX, int32 WorldY) const;
 
+	/** Public biome query for POI/UI consumers. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Biome")
+	EBiomeType SampleBiomeAt(int32 WorldX, int32 WorldY) const { return GetBiomeAt(WorldX, WorldY); }
+
 	/** Query voxel at global block coordinates */
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	bool GetVoxelAt(int32 WorldBlockX, int32 WorldBlockY, int32 WorldBlockZ, uint8& OutBlockID) const;
@@ -701,6 +708,10 @@ public:
 	/** Fired when the player makes a noise the world can hear (placement is the first producer). */
 	UPROPERTY(BlueprintAssignable, Category = "World Generation|Events")
 	FOnNoiseEmitted OnNoiseEmitted;
+
+	/** Fired after a chapel container grants its one-time loot. */
+	UPROPERTY(BlueprintAssignable, Category = "World Generation|Events")
+	FOnPOIContainerLooted OnPOIContainerLooted;
 
 	// ==================== CRAFTING & SMELTING FACADE ====================
 

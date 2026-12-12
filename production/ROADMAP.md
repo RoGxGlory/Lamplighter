@@ -19,9 +19,9 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **75/75 Success** (2026-12-12) |
-| Working tree | VOX-02 slice (heightmaps) under commit; unrelated content/editor changes excluded |
-| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1) |
+| Automation | **76/76 Success** (2026-12-12) |
+| Working tree | LOOT-02 slice (container loot) under commit; unrelated content/editor changes excluded |
+| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1), ADR-0032 (container loot) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Item registry/inventory depth (ITEM-01) and multi-nest convergence ecology (AI-02b) |
 
@@ -38,7 +38,7 @@ What is already playable:
   save/load;
 - world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
   with Continue and corruption fallback;
-- 75 automation tests and a deterministic simulation foundation in shadow mode.
+- 76 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
@@ -84,7 +84,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 75 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
+- [x] 76 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
@@ -105,7 +105,7 @@ Scope:
 2. **First POI**
    - [x] Authoring brief for one POI type (`design/levels/poi-01-abandoned-chapel.md`).
    - [x] Section-local POI index and deterministic placement for one authored POI type.
-   - [x] Loot/evidence props and a functional Angel nest (props authored; looting UI pending).
+   - [x] Loot/evidence props, a functional Angel nest and one-time chapel container loot (LOOT-02, 2026-12-12; container UI pending).
    - [x] POI persisted and restored across save/load.
 3. **Light and power v1**
    - [x] Generator, coal fuel budget and first powered lamp (LIGHT-01, ADR-0031, 2026-12-12). Torches stay infinite.

@@ -27,9 +27,15 @@ struct LAMPLIGHTER_API FPOIAngelAnchor
 	FIntVector Voxel = FIntVector::ZeroValue;
 };
 
+USTRUCT(BlueprintType)
 struct LAMPLIGHTER_API FPOIItemStack
 {
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "POI")
 	uint8 BlockID = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "POI")
 	int32 Count = 0;
 };
 

@@ -4058,6 +4058,31 @@ bool AWorldGenerator::InteractWithTargetBlock()
 					OnFurnaceOpened.Broadcast();
 					return true;
 				}
+				else if (BlockID == static_cast<uint8>(EBlockType::Barrel) || BlockID == 20)
+				{
+					UPOIWorldSubsystem* POI = GetWorld()->GetSubsystem<UPOIWorldSubsystem>();
+					FName ContainerId = NAME_None;
+					TArray<FPOIItemStack> Loot;
+					if (POI && POI->TryLootContainerAtVoxel(
+						FIntVector(BX, BY, BZ), PC->GetPawn(), ContainerId, Loot))
+					{
+						int32 TotalItems = 0;
+						for (const FPOIItemStack& Stack : Loot)
+						{
+							TotalItems += Stack.Count;
+						}
+						OnPOIContainerLooted.Broadcast(ContainerId, TotalItems);
+						UE_LOG(LogTemp, Log,
+							TEXT("WorldGenerator: looted POI container %s (%d item(s)) at (%d, %d, %d)"),
+							*ContainerId.ToString(), TotalItems, BX, BY, BZ);
+						return true;
+					}
+
+					UE_LOG(LogTemp, Log,
+						TEXT("WorldGenerator: barrel at (%d, %d, %d) is not a POI container or is already looted"),
+						BX, BY, BZ);
+					return false;
+				}
 			}
 		}
 	}

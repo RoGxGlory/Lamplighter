@@ -287,6 +287,17 @@ FIntPoint LamplighterPOI::RegionForWorldColumn(const int32 WorldX, const int32 W
 		FMath::FloorToInt(static_cast<double>(WorldY) / static_cast<double>(RegionSize)));
 }
 
+const FPOIContainerSpec* LamplighterPOI::FindContainerAtVoxel(
+	const FPOILayout& Layout,
+	const FIntVector& Voxel)
+{
+	return Layout.Containers.FindByPredicate(
+		[&Voxel](const FPOIContainerSpec& Container)
+		{
+			return Container.Voxel == Voxel;
+		});
+}
+
 FName LamplighterPOI::MakeNestId(const FIntPoint& RegionCoord)
 {
 	return FName(*FString::Printf(TEXT("POI_%d_%d"), RegionCoord.X, RegionCoord.Y));
