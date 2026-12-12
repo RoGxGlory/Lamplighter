@@ -6,6 +6,11 @@ Win64 Development, PIE, editor window forced to the foreground and verified by w
 **Method:** CsvProfiler captures (steady state with and without stat overlays), fixed-route
 VoxelBench, log analysis, and source review. Raw files are listed in Appendix A.
 
+**Status (2026-12-12):** Phase A landed in `d5ed132` — D1 (StateTree), D2 (PIE release gate),
+D3 (mesh publication), D5 (mob placement/controllers) and D6 (degenerate triangles) are fixed and
+validated; see `production/evidence/phase-a-correctness-2026-12-12.md`. D4 (bounded async collision
+cook) remains parked. D7–D13 are the Phase B/C performance targets below.
+
 > The editor must be focused during every capture. An unfocused PIE throttles to ~30 FPS and
 > invalidates the numbers. The focus routine used here is `ShowWindow(SW_MAXIMIZE)` +
 > `SetForegroundWindow(MainWindowHandle)`, verified with `GetForegroundWindow`; `WScript.Shell
