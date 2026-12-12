@@ -96,8 +96,9 @@ void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		}
 	}
 
-	if (!bSpawningEnabled || !WorldGenerator.IsValid())
+	if (!bSpawningEnabled || !WorldGenerator.IsValid() || !WorldGenerator->IsWorldLoadComplete())
 	{
+		// Never spawn while the world is still generating or meshing around the player.
 		return;
 	}
 
@@ -280,6 +281,29 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobWithYaw(
 				FVector(0.0f, 0.0f, DeltaZ), false, nullptr, ETeleportType::TeleportPhysics);
 		}
 
+		// Last-resort grounding check: a mob that does not have real collision below it is
+		// destroyed instead of falling through the world.
+		if (World)
+		{
+			FCollisionQueryParams GroundParams(FName(TEXT("MobSpawnGroundCheck")), false, Mob);
+			const FVector Feet = Mob->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
+			FHitResult GroundHit;
+			const bool bGrounded = World->LineTraceSingleByChannel(
+				GroundHit,
+				Feet + FVector(0.0f, 0.0f, 20.0f),
+				Feet - FVector(0.0f, 0.0f, 240.0f),
+				ECC_WorldStatic,
+				GroundParams);
+			if (!bGrounded)
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("MobSpawner: no floor under %s at %s; aborting the spawn."),
+					*Mob->GetName(), *Location.ToString());
+				Mob->Destroy();
+				return nullptr;
+			}
+		}
+
 		// AutoPossessAI=PlacedInWorld does not cover runtime spawns. Give normal mobs an AI
 		// controller so perception, wandering and chase work; the Angel and the Eye drive
 		// themselves from their native components.
@@ -349,6 +373,18 @@ void UMobSpawnerSystem::ProcessDespawn(const FVector& PlayerLocation)
 	{
 		if (!ActiveMobs[i].IsValid())
 		{
+			ActiveMobs.RemoveAt(i);
+			continue;
+		}
+
+		if (ActiveMobs[i]->GetActorLocation().Z < -100.0f)
+		{
+			// Safety net: a mob below the bedrock plane escaped collision. Remove it instead
+			// of letting it fall forever.
+			UE_LOG(LogTemp, Warning,
+				TEXT("MobSpawner: %s fell below the world; removing it."),
+				*ActiveMobs[i]->GetName());
+			ActiveMobs[i]->Destroy();
 			ActiveMobs.RemoveAt(i);
 			continue;
 		}

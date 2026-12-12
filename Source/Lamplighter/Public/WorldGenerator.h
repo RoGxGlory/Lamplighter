@@ -16,6 +16,7 @@
 #include "World/WorldSaveSystem.h"
 #include "World/POILayout.h"
 #include "World/VoxelChunkSnapshot.h"
+#include "World/VoxelTerrainGenerator.h"
 #include "WorldGenerator.generated.h"
 
 class AChunkActor;
@@ -627,6 +628,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Voxel")
 	int32 GetHeightAtVoxel(int32 WorldBlockX, int32 WorldBlockY) const;
 
+	/**
+	 * True once the spawn area is generated and meshed and the player has been placed on solid
+	 * ground. The loading screen stays visible until this flips true.
+	 */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Streaming")
+	bool IsWorldSpawnReady() const { return bWorldSpawnReady; }
+
+	/** True once the whole render-distance ring is generated, meshed and collision-ready. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Streaming")
+	bool IsWorldLoadComplete() const;
+
+	/**
+	 * Generate the target column if needed, then place the local player on solid ground.
+	 * Used by respawn so a death in an unloaded column cannot drop the pawn through the world.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "World Generation|Streaming")
+	bool PlacePlayerAtSafeLocation(const FVector& DesiredLocation);
+
 	/** Cached texture/transparency/isotropy tables used by FVoxelChunkSnapshot meshing. */
 	void GetMeshLookupTables(
 		TArray<int32>& OutFaceTextures,
@@ -913,6 +932,16 @@ private:
 	};
 	TArray<FPendingAsyncChunkGen> PendingAsyncGens;
 
+	/** Plain terrain result computed on a worker, awaiting Game Thread publication. */
+	struct FPendingTerrainGen
+	{
+		FChunkCoord Coord;
+		TWeakObjectPtr<AChunkActor> Chunk;
+		TSharedPtr<FVoxelTerrainResult> Result;
+		TFuture<void> Future;
+	};
+	TArray<FPendingTerrainGen> PendingTerrainGens;
+
 	/** A chunk meshing pass launched on a background thread, awaiting completion on the game thread. */
 	struct FPendingAsyncChunkMesh
 	{
@@ -930,12 +959,18 @@ private:
 		TSharedPtr<FVoxelChunkSnapshot> Snapshot;
 		TSharedPtr<FVoxelMeshResult> Result;
 		TFuture<void> Future;
-		bool bAsyncCook = false;
 	};
 	TArray<FPendingSnapshotMesh> PendingSnapshotMeshes;
 
 	FChunkCoord CurrentPlayerChunkCoord;
 	bool bHasPlayerCoord = false;
+
+	/** Spawn gate: false until the player is standing on collision-ready terrain. */
+	bool bWorldSpawnReady = false;
+	bool bPlayerReleased = false;
+	double WorldSpawnGateStartSeconds = 0.0;
+	double LastPlayerRescueSeconds = -10.0;
+	double NextChunkAuditSeconds = 0.0;
 
 	/** Ticket-derived chunk domains. Player tickets are rebuilt whenever streaming updates. */
 	FChunkTicketManager ChunkTickets;
@@ -1059,9 +1094,58 @@ private:
 	void ProcessCompletedAsyncMeshes();
 
 	AChunkActor* SpawnChunk(const FChunkCoord& Coord);
-	void GenerateChunkData(AChunkActor* Chunk);
+	void GenerateChunkData(AChunkActor* Chunk, bool bImmediateMesh = false);
+
+	/** Freeze the pawn (no input, no gravity) while spawn terrain is being prepared. */
+	void FreezePlayerForSpawn(APawn* Pawn, APlayerController* PC);
+
+	/** Generate and mesh the 5x5 area around a chunk before the player is placed. */
+	void EnsureSpawnChunksAround(const FChunkCoord& Coord);
+
+	/** Place the pawn on solid, collision-ready ground, stepping up until the capsule is free. */
+	bool PlacePawnAtSafeSpawn(APawn* Pawn, const FVector& DesiredLocation);
+
+	/** Try to finish the spawn gate; safe to call every tick until it succeeds. */
+	void TryCompleteWorldSpawn();
+
+	/** Release movement/look and the loading screen once the full ring is ready. */
+	void ReleasePlayerAfterLoad();
+
+	/** Last-resort recovery for a pawn that fell below the world. */
+	void RescueFallenPlayer();
+
+	/** Detect and repair active chunks with missing data or missing meshes. */
+	void AuditActiveChunks();
+
+	/** Unfreeze the pawn, restore its state and release the loading screen. */
+	void CompleteWorldSpawn(APawn* Pawn, APlayerController* PC);
+
+	void NotifyLoadingScreenWorldReady();
+
+	/** True while the full-screen loading widget is visible (menu-to-game travel). */
+	bool IsLoadingScreenActive() const;
+
+	/** Snapshot the generator's terrain parameters into plain worker-safe inputs. */
+	FVoxelTerrainSettings BuildTerrainSettings() const;
+
+	/**
+	 * Publish a computed terrain result: stage blocks, add trees/village/POI/saved deltas,
+	 * copy pending data to the chunk and launch its mesh. Game Thread only.
+	 * bImmediateMesh is reserved for the spawn pre-generation, where collision must exist on
+	 * the same frame; streamed chunks use the regular snapshot mesh path.
+	 */
+	void PublishGeneratedChunk(
+		AChunkActor* Chunk,
+		const FVoxelTerrainResult& Result,
+		bool bImmediateMesh = false);
+
+	/** Launch the worker terrain pass for a freshly spawned chunk. */
+	void LaunchAsyncTerrainGeneration(AChunkActor* Chunk);
+
+	/** Drain completed worker terrain passes under the generation budget. */
+	void ProcessCompletedTerrainGens();
 	void StampPOIInChunk(AChunkActor* Chunk);
-	void UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord);
+	void UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord, bool bQueueOnly = false);
 
 	EBiomeType GetBiomeAt(int32 WorldX, int32 WorldY) const;
 

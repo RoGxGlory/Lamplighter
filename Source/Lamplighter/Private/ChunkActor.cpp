@@ -71,6 +71,7 @@ void AChunkActor::InitializeChunk(const FChunkCoord& InCoord, int32 InHeight, fl
 	BlockData.SetNumZeroed(CHUNK_SIZE_X * CHUNK_SIZE_Y * ChunkHeight);
 	PendingBlockData.Reset();
 	bHasPendingData = false;
+	bHasGeneratedData = false;
 	HeightMap.SetNumZeroed(CHUNK_SIZE_X * CHUNK_SIZE_Y);
 	bLightSourcesDirty = true;
 	// The cave mask is allocated lazily by SetCaveTag(); a recycled chunk must not keep the tags
@@ -278,14 +279,13 @@ FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
 bool AChunkActor::ApplyMeshResult(
 	const FChunkMeshData& InSolidMeshData,
 	const FChunkMeshData& InNonSolidMeshData,
-	const int32 InRevision,
-	const bool bAsyncCook)
+	const int32 InRevision)
 {
 	if (InRevision != DataRevision)
 	{
 		return false;
 	}
-	ApplyMeshData(InSolidMeshData, InNonSolidMeshData, bAsyncCook);
+	ApplyMeshData(InSolidMeshData, InNonSolidMeshData);
 	return true;
 }
 
@@ -350,6 +350,32 @@ void AChunkActor::SetBlockGenerated(int32 X, int32 Y, int32 Z, uint8 BlockID)
 		PendingBlockData[GetBlockIndex(X, Y, Z)] = BlockID;
 		bHasPendingData = true;
 	}
+}
+
+void AChunkActor::SetGeneratedBlocks(const TArray<uint8>& InBlocks)
+{
+	const int32 TotalSize = CHUNK_SIZE_X * CHUNK_SIZE_Y * ChunkHeight;
+	if (InBlocks.Num() != TotalSize)
+	{
+		return;
+	}
+	PendingBlockData = InBlocks;
+	bHasPendingData = true;
+	bHasGeneratedData = true;
+}
+
+int32 AChunkActor::GetMeshSectionCount() const
+{
+	int32 Count = 0;
+	if (ProceduralMesh)
+	{
+		Count += ProceduralMesh->GetNumSections();
+	}
+	if (NonSolidMesh)
+	{
+		Count += NonSolidMesh->GetNumSections();
+	}
+	return Count;
 }
 
 bool AChunkActor::ShouldRenderFace(uint8 CurrentBlockID, int32 NeighborX, int32 NeighborY, int32 NeighborZ) const
@@ -1248,17 +1274,9 @@ void AChunkActor::ClearTorchLights()
 
 void AChunkActor::ApplyMeshData(
 	const FChunkMeshData& InSolidMeshData,
-	const FChunkMeshData& InNonSolidMeshData,
-	const bool bAsyncCook)
+	const FChunkMeshData& InNonSolidMeshData)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AChunkActor_ApplyMeshData);
-
-	// Streaming chunks may cook collision on a worker; player edits keep the synchronous cook so
-	// the collider is ready on the same frame as the block change.
-	if (ProceduralMesh)
-	{
-		ProceduralMesh->bUseAsyncCooking = bAsyncCook;
-	}
 
 	// Section 0 on ProceduralMesh: Solid blocks — full physics collision (QueryAndPhysics)
 	if (InSolidMeshData.IsEmpty())
@@ -1422,6 +1440,7 @@ void AChunkActor::ApplyPendingData()
 	FMemory::Memcpy(BlockData.GetData(), PendingBlockData.GetData(), TotalSize * sizeof(uint8));
 	PendingBlockData.Reset();
 	bHasPendingData = false;
+	bHasGeneratedData = true;
 	bLightSourcesDirty = true;
 	++DataRevision;
 
@@ -1454,7 +1473,7 @@ void AChunkActor::ApplyPendingMesh()
 		return;
 	}
 
-	ApplyMeshData(PendingSolidMeshData, PendingNonSolidMeshData, false);
+	ApplyMeshData(PendingSolidMeshData, PendingNonSolidMeshData);
 
 	PendingSolidMeshData.Reset();
 	PendingNonSolidMeshData.Reset();
@@ -1479,7 +1498,7 @@ void AChunkActor::UpdateMesh()
 	{
 		GenerateMeshData(SolidMeshData, NonSolidMeshData);
 	}
-	ApplyMeshData(SolidMeshData, NonSolidMeshData, false);
+	ApplyMeshData(SolidMeshData, NonSolidMeshData);
 }
 
 void AChunkActor::SetMaterial(UMaterialInterface* Material)

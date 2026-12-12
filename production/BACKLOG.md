@@ -107,6 +107,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
 | POI-02 | Section-local POI index | POI | L | **Done** | POI-01 | Gap register §13 |
 | SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Done** | POI-02, ENT-03 | Gap register §7 |
+| SPWN-03 | Spawn gate, loading screen, chunk audit and fall rescue | SPWN | L | **Done** | SPWN-02 | PIE 2026-12-12; player/mob fall-through, holes and respawn fixed |
 | AI-02 | Angel nests + convergence | AI | XL | **Done (v1: chapel nest + nightly convergence)** | POI-02, SPWN-02 | `weeping-angels.md` |
 | AI-03 | Brain activities + typed sensors | AI | XL | **Later** | AI-02 | Gap register §5 |
 | NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |

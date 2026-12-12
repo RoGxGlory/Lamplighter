@@ -28,6 +28,8 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "PlayerVitalSystem.h"
+#include "UI/LoadingScreenManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Power/PowerRules.h"
 #include "UObject/ConstructorHelpers.h"
@@ -64,7 +66,13 @@ namespace
 	TAutoConsoleVariable<int32> CVarAsyncSnapshotMesh(
 		TEXT("mdw.Voxel.AsyncSnapshotMesh"),
 		1,
-		TEXT("Build chunk meshes on a worker from immutable snapshots (0 = synchronous legacy fallback)."),
+		TEXT("Build chunk meshes on a worker from immutable snapshots (0 = synchronous fallback)."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarAsyncGeneration(
+		TEXT("mdw.Voxel.AsyncGeneration"),
+		0,
+		TEXT("Compute terrain/caves/ores on a worker; trees, POIs and saved deltas publish on the Game Thread (0 = synchronous generation)."),
 		ECVF_Default);
 
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
@@ -252,38 +260,24 @@ void AWorldGenerator::BeginPlay()
 	// Initialize torch light pool before any chunk generation that may need it
 	InitializeTorchLightPool();
 
-	// Pre-generate immediate 5x5 chunk spawn area so player spawns on solid terrain
-	for (int32 Dx = -2; Dx <= 2; ++Dx)
+	// Spawn gate: freeze the pawn before physics can pull it through unmeshed terrain, generate
+	// and mesh the immediate 5x5 area, then place it on collision-ready ground. Input stays
+	// locked until the whole render-distance ring is loaded.
+	bWorldSpawnReady = false;
+	bPlayerReleased = false;
+	WorldSpawnGateStartSeconds = FPlatformTime::Seconds();
+	if (PC)
 	{
-		for (int32 Dy = -2; Dy <= 2; ++Dy)
-		{
-			FChunkCoord Coord(CurrentPlayerChunkCoord.X + Dx, CurrentPlayerChunkCoord.Y + Dy);
-			if (!ActiveChunks.Contains(Coord))
-			{
-				AChunkActor* Chunk = SpawnChunk(Coord);
-				if (Chunk)
-				{
-					ActiveChunks.Add(Coord, Chunk);
-					GenerateChunkData(Chunk);
-					Chunk->ApplyPendingData();
-					Chunk->UpdateMesh();
-				}
-			}
-		}
+		PC->SetIgnoreMoveInput(true);
+		PC->SetIgnoreLookInput(true);
+	}
+	if (PC && PC->GetPawn())
+	{
+		FreezePlayerForSpawn(PC->GetPawn(), PC);
 	}
 
-	// Teleport player on top of generated terrain so they don't spawn underground.
-	// A resumed world keeps its saved position: the player may have built a base anywhere.
-	if (!bPendingPlayerRestore && PC && PC->GetPawn())
-	{
-		FVector PawnLoc = PC->GetPawn()->GetActorLocation();
-		int32 SpawnVoxelX = FMath::FloorToInt(PawnLoc.X / BlockScale);
-		int32 SpawnVoxelY = FMath::FloorToInt(PawnLoc.Y / BlockScale);
-		int32 SpawnHeight = GetPredictedTerrainHeight(SpawnVoxelX, SpawnVoxelY);
-		float SpawnZ = (static_cast<float>(SpawnHeight) + 2.0f) * BlockScale;
-		PC->GetPawn()->SetActorLocation(FVector(PawnLoc.X, PawnLoc.Y, SpawnZ));
-		UE_LOG(LogTemp, Log, TEXT("WorldGenerator: Teleported player to terrain surface Z=%d (%.0f UU)"), SpawnHeight, SpawnZ);
-	}
+	EnsureSpawnChunksAround(CurrentPlayerChunkCoord);
+	TryCompleteWorldSpawn();
 
 	UpdateChunkStreaming();
 }
@@ -299,7 +293,12 @@ void AWorldGenerator::Tick(float DeltaTime)
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator::Tick);
 	Super::Tick(DeltaTime);
 
-	if (bPendingPlayerRestore)
+	if (!bWorldSpawnReady)
+	{
+		TryCompleteWorldSpawn();
+	}
+
+	if (bPendingPlayerRestore && bWorldSpawnReady)
 	{
 		ApplyLoadedPlayerState();
 	}
@@ -324,6 +323,8 @@ void AWorldGenerator::Tick(float DeltaTime)
 			UpdateChunkStreaming();
 		}
 	}
+
+	RescueFallenPlayer();
 
 	ProcessGenerationQueue();
 	ProcessCompletedAsyncMeshes();
@@ -363,6 +364,28 @@ void AWorldGenerator::Tick(float DeltaTime)
 	}
 
 	TickPower(DeltaTime);
+
+	if (bPlayerReleased)
+	{
+		const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		if (NowSeconds >= NextChunkAuditSeconds)
+		{
+			NextChunkAuditSeconds = NowSeconds + 2.0;
+			AuditActiveChunks();
+		}
+	}
+
+	// Release only after this frame's generation/mesh publication: checking earlier can pass
+	// just before ProcessGenerationQueue publishes another chunk and queues its neighbours.
+	if (bWorldSpawnReady && !bPlayerReleased)
+	{
+		if (!IsLoadingScreenActive()
+			|| IsWorldLoadComplete()
+			|| (FPlatformTime::Seconds() - WorldSpawnGateStartSeconds) > 12.0)
+		{
+			ReleasePlayerAfterLoad();
+		}
+	}
 }
 
 void AWorldGenerator::InitializeBlockCache()
@@ -1180,7 +1203,9 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedSnapshotMeshes);
 
 	const double BudgetStartSeconds = FPlatformTime::Seconds();
-	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+	const double BudgetMs = !bPlayerReleased
+		? 12.0
+		: static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
 	int32 AppliedThisFrame = 0;
 
 	for (int32 i = PendingSnapshotMeshes.Num() - 1; i >= 0; --i)
@@ -1191,8 +1216,8 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 			continue;
 		}
 
-		const double ElapsedMs = (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0;
-		if (ElapsedMs >= BudgetMs && i < PendingSnapshotMeshes.Num() - 1)
+		if (AppliedThisFrame > 0
+			&& (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0 >= BudgetMs)
 		{
 			break;
 		}
@@ -1204,20 +1229,21 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 			const bool bApplied = Chunk->ApplyMeshResult(
 				Pending.Result->Solid,
 				Pending.Result->NonSolid,
-				Pending.Snapshot->DataRevision,
-				Pending.bAsyncCook);
+				Pending.Snapshot->DataRevision);
 			LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
 			if (bApplied)
 			{
 				++AppliedThisFrame;
 			}
+			else
+			{
+				// The chunk changed while the worker was running. Dropping the stale mesh
+				// without a replacement leaves a hole, so rebuild from the live data now.
+				Chunk->UpdateMesh();
+			}
 		}
 
 		PendingSnapshotMeshes.RemoveAt(i);
-		if (AppliedThisFrame >= 1)
-		{
-			break;
-		}
 	}
 }
 
@@ -1269,10 +1295,17 @@ void AWorldGenerator::ProcessGenerationQueue()
 
 	// Drain completed async generations first (budget-bounded upload on the game thread).
 	ProcessCompletedAsyncGens();
+	ProcessCompletedTerrainGens();
 	ProcessCompletedSnapshotMeshes();
 
 	const double BudgetStartSeconds = FPlatformTime::Seconds();
-	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+	double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+	if (IsLoadingScreenActive())
+	{
+		// The loading widget covers the frame; spend more of it filling the render ring so
+		// the player does not stare at the screen for ten seconds.
+		BudgetMs = FMath::Max(BudgetMs, 12.0);
+	}
 
 	int32 LaunchedCount = 0;
 
@@ -1310,10 +1343,14 @@ void AWorldGenerator::ProcessGenerationQueue()
 			const double GenerationStartSeconds = FPlatformTime::Seconds();
 			if (IsValid(Chunk))
 			{
-				GenerateChunkData(Chunk);
-				Chunk->ApplyPendingData();
-				UpdateNeighborChunkMeshes(Coord);
-				BeginSnapshotMesh(Chunk);
+				if (CVarAsyncGeneration.GetValueOnGameThread() != 0)
+				{
+					LaunchAsyncTerrainGeneration(Chunk);
+				}
+				else
+				{
+					GenerateChunkData(Chunk);
+				}
 			}
 			LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - GenerationStartSeconds) * 1000.0;
 
@@ -1683,7 +1720,7 @@ AChunkActor* AWorldGenerator::SpawnChunk(const FChunkCoord& Coord)
 	return Chunk;
 }
 
-void AWorldGenerator::UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord)
+void AWorldGenerator::UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord, const bool bQueueOnly)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_UpdateNeighborChunkMeshes);
 
@@ -1751,7 +1788,17 @@ void AWorldGenerator::UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord)
 
 		if (bHasNonAirBorder)
 		{
-			QueueNeighborRemesh(NeighborCoord);
+			if (bQueueOnly)
+			{
+				// Initial load: collect once, drain after the ring exists. Remeshing inline for
+				// every newly generated chunk would rebuild the same neighbours repeatedly.
+				QueueNeighborRemesh(NeighborCoord);
+			}
+			else
+			{
+				// Gameplay: remesh inline so a seam never opens for a frame.
+				BeginSnapshotMesh(*Found);
+			}
 		}
 	}
 }
@@ -1788,9 +1835,6 @@ void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
 	Pending.Chunk = Chunk;
 	Pending.Snapshot = Snapshot;
 	Pending.Result = Result;
-	Pending.bAsyncCook = !bHasPlayerCoord
-		|| FMath::Square(Chunk->ChunkCoord.X - CurrentPlayerChunkCoord.X)
-			+ FMath::Square(Chunk->ChunkCoord.Y - CurrentPlayerChunkCoord.Y) > 1;
 	Pending.Future = Async(EAsyncExecution::ThreadPool,
 		[Snapshot, Result]()
 		{
@@ -1807,10 +1851,14 @@ void AWorldGenerator::ProcessNeighborRemeshes()
 		return;
 	}
 
+	const bool bLoading = !bPlayerReleased;
 	const double StartSeconds = FPlatformTime::Seconds();
-	const double BudgetMs = FMath::Max(0.5, static_cast<double>(MaxGenerationTimeMs) * 0.5);
+	const double BudgetMs = bLoading
+		? 12.0
+		: FMath::Max(0.5, static_cast<double>(MaxGenerationTimeMs) * 0.5);
+	const int32 MaxPerTick = bLoading ? MAX_int32 : 2;
 	int32 Remeshed = 0;
-	while (PendingNeighborRemeshes.Num() > 0 && Remeshed < 2)
+	while (PendingNeighborRemeshes.Num() > 0 && Remeshed < MaxPerTick)
 	{
 		if ((FPlatformTime::Seconds() - StartSeconds) * 1000.0 >= BudgetMs && Remeshed > 0)
 		{
@@ -1835,135 +1883,66 @@ int32 AWorldGenerator::GetPredictedTerrainHeight(int32 WorldX, int32 WorldY) con
 	return GetTerrainHeight(WorldX, WorldY, Biome, GetDesertBlendAt(WorldX, WorldY));
 }
 
+FVoxelTerrainSettings AWorldGenerator::BuildTerrainSettings() const
+{
+	FVoxelTerrainSettings Settings;
+	Settings.Noise = Noise;
+	Settings.WorldSeed = WorldSeed;
+	Settings.ChunkHeight = ChunkHeight;
+	Settings.BiomeBlendWarp = BiomeBlendWarp;
+	Settings.BiomeBlendNoise = BiomeBlendNoise;
+	Settings.BiomeHeightRamp = BiomeHeightRamp;
+	Settings.bEnableCaves = bEnableCaves;
+	Settings.bEnableOres = bEnableOres;
+	return Settings;
+}
+
 void AWorldGenerator::SampleBiomeFields(int32 WorldX, int32 WorldY, float& OutContinental, float& OutTemp, float& OutMoisture) const
 {
-	const float WX = static_cast<float>(WorldX);
-	const float WY = static_cast<float>(WorldY);
-
-	// Organic border warp. Two octaves give both a broad meander and a fine ragged edge;
-	// both are cheap enough to run per generated column and keep the border from reading
-	// as a clean curve.
-	float SX = WX;
-	float SY = WY;
-	if (BiomeBlendWarp > 0.0f)
-	{
-		SX += Noise.Fractal2D(WX, WY, 2, 0.018f, 0.5f, 2.0f) * BiomeBlendWarp;
-		SY += Noise.Fractal2D(WX + 7919.0f, WY + 104729.0f, 2, 0.018f, 0.5f, 2.0f) * BiomeBlendWarp;
-	}
-
-	OutContinental = Noise.Fractal2D(SX, SY, 3, 0.005f, 0.5f, 2.0f);
-	OutTemp = Noise.Fractal2D_01(SX, SY, 3, 0.006f);
-	OutMoisture = Noise.Fractal2D_01(SX + 5000.0f, SY + 5000.0f, 3, 0.006f);
-
-	// Field-space jitter: interlocking lobes along the border. Applied to the shared sample,
-	// so block assignment and cross-fade stay on the same contour.
-	if (BiomeBlendNoise > 0.0f)
-	{
-		const float Jitter = Noise.Fractal2D(WX, WY, 2, 0.055f, 0.5f, 2.0f) * BiomeBlendNoise;
-		OutTemp += Jitter;
-		OutMoisture -= Jitter;
-	}
+	LamplighterTerrain::SampleBiomeFields(
+		BuildTerrainSettings(), WorldX, WorldY, OutContinental, OutTemp, OutMoisture);
 }
 
 float AWorldGenerator::GetBiomeBlendBand(int32 WorldX, int32 WorldY) const
 {
-	// Vary the fade distance along the border so the gradient is not a uniform ribbon.
-	// This band is in field units and only drives the terrain-height ramp; the texture
-	// fade width is expressed in blocks (BiomeBlendWidth) inside the weight grid.
-	const float WX = static_cast<float>(WorldX);
-	const float WY = static_cast<float>(WorldY);
-	const float Variation = Noise.Fractal2D_01(WX + 1301.0f, WY + 7919.0f, 2, 0.035f);
-	return FMath::Max(BiomeHeightRamp * FMath::Lerp(0.55f, 1.85f, Variation), 0.001f);
+	return LamplighterTerrain::GetBiomeBlendBand(BuildTerrainSettings(), WorldX, WorldY);
 }
 
 EBiomeType AWorldGenerator::ClassifyBiomeFields(float Continental, float Temp, float Moisture) const
 {
-	if (Continental > 0.35f)
-	{
-		return EBiomeType::Mountains;
-	}
-	if (Temp > 0.60f && Moisture < 0.40f)
-	{
-		return EBiomeType::Desert;
-	}
-	if (Temp < 0.40f && Moisture > 0.55f)
-	{
-		return EBiomeType::HorrorForest;
-	}
-	if (Moisture > 0.50f)
-	{
-		return EBiomeType::Forest;
-	}
-	return EBiomeType::Plains;
+	return LamplighterTerrain::ClassifyBiomeFields(Continental, Temp, Moisture);
 }
 
 float AWorldGenerator::DesertBlendFromFields(int32 WorldX, int32 WorldY, float Temp, float Moisture) const
 {
-	// Signed distance to the exact condition ClassifyBiomeFields() uses for Desert:
-	// positive inside, negative outside, zero on the contour.
-	const float DesertDist = FMath::Min(Temp - 0.60f, 0.40f - Moisture);
-	const float Band = GetBiomeBlendBand(WorldX, WorldY);
-
-	// 0.5 on the contour, easing to 1 (inside) / 0 (outside) away from it. Identical on
-	// both sides of the border, so the terrain height ramps instead of stepping.
-	const float T = FMath::SmoothStep(0.0f, Band, FMath::Abs(DesertDist));
-	return (DesertDist >= 0.0f) ? (0.5f + 0.5f * T) : (0.5f - 0.5f * T);
+	return LamplighterTerrain::DesertBlendFromFields(
+		BuildTerrainSettings(), WorldX, WorldY, Temp, Moisture);
 }
 
 EBiomeType AWorldGenerator::GetBiomeAt(int32 WorldX, int32 WorldY) const
 {
+	const FVoxelTerrainSettings Settings = BuildTerrainSettings();
 	float Continental = 0.0f;
 	float Temp = 0.0f;
 	float Moisture = 0.0f;
-	SampleBiomeFields(WorldX, WorldY, Continental, Temp, Moisture);
-	return ClassifyBiomeFields(Continental, Temp, Moisture);
+	LamplighterTerrain::SampleBiomeFields(Settings, WorldX, WorldY, Continental, Temp, Moisture);
+	return LamplighterTerrain::ClassifyBiomeFields(Continental, Temp, Moisture);
 }
 
 float AWorldGenerator::GetDesertBlendAt(int32 WorldX, int32 WorldY) const
 {
+	const FVoxelTerrainSettings Settings = BuildTerrainSettings();
 	float Continental = 0.0f;
 	float Temp = 0.0f;
 	float Moisture = 0.0f;
-	SampleBiomeFields(WorldX, WorldY, Continental, Temp, Moisture);
-	return DesertBlendFromFields(WorldX, WorldY, Temp, Moisture);
+	LamplighterTerrain::SampleBiomeFields(Settings, WorldX, WorldY, Continental, Temp, Moisture);
+	return LamplighterTerrain::DesertBlendFromFields(Settings, WorldX, WorldY, Temp, Moisture);
 }
 
 int32 AWorldGenerator::GetTerrainHeight(int32 WorldX, int32 WorldY, EBiomeType Biome, float DesertBlend) const
 {
-	const float WX = static_cast<float>(WorldX);
-	const float WY = static_cast<float>(WorldY);
-
-	// Multi-octave natural rolling hills (authentic Minecraft terrain)
-	// Frequencies tuned for visible variation within a few chunks:
-	//   Continental (0.005): 200-block period → broad landmass shape
-	//   Hills (0.02): 50-block period → rolling hills every ~50 blocks
-	//   Detail (0.06): 17-block period → block-level surface variation
-	const float Continental = Noise.Fractal2D(WX, WY, 3, 0.005f, 0.5f, 2.0f);
-	const float Hills = Noise.Fractal2D(WX + 1000.0f, WY + 1000.0f, 3, 0.02f, 0.5f, 2.0f);
-	const float Detail = Noise.Fractal2D(WX + 2500.0f, WY + 2500.0f, 2, 0.06f, 0.5f, 2.0f);
-
-	const float BaseHeight = static_cast<float>(ChunkHeight) * 0.4f; // ~25 blocks
-	float Height = BaseHeight + (Continental * 8.0f) + (Hills * 8.0f) + (Detail * 3.0f);
-
-	// Mountain peaks smoothly elevate in mountain areas
-	if (Continental > 0.20f)
-	{
-		const float MountainRise = FMath::Square((Continental - 0.20f) / 0.80f) * 20.0f;
-		Height += MountainRise;
-	}
-
-	// Desert flattening, ramped by the smooth desert factor instead of switching on the
-	// discrete biome. A hard switch here produced a cliff wherever a desert met another
-	// biome, which is what read as a "line" along the border.
-	const float DesertT = (DesertBlend >= 0.0f)
-		? FMath::Clamp(DesertBlend, 0.0f, 1.0f)
-		: ((Biome == EBiomeType::Desert) ? 1.0f : 0.0f);
-	if (DesertT > 0.0f)
-	{
-		Height = FMath::Lerp(Height, BaseHeight + (Continental * 4.0f), 0.5f * DesertT);
-	}
-
-	return FMath::Clamp(FMath::RoundToInt(Height), 4, ChunkHeight - 8);
+	return LamplighterTerrain::GetTerrainHeight(
+		BuildTerrainSettings(), WorldX, WorldY, Biome, DesertBlend);
 }
 
 void AWorldGenerator::GenerateTree(AChunkActor* Chunk, int32 LocalX, int32 LocalY, int32 SurfaceZ, EBiomeType Biome)
@@ -1976,172 +1955,30 @@ void AWorldGenerator::GenerateVillageHouse(AChunkActor* Chunk, int32 CenterX, in
 	FVoxelStructureGenerator::GenerateVillageHouse(Chunk, CenterX, CenterY, SurfaceZ, ChunkHeight);
 }
 
-void AWorldGenerator::GenerateChunkData(AChunkActor* Chunk)
+void AWorldGenerator::GenerateChunkData(AChunkActor* Chunk, const bool bImmediateMesh)
 {
-	const FChunkCoord Coord = Chunk->ChunkCoord;
-
-	// Per-column results, cached so the flora pass below does not resample the biome fields.
-	EBiomeType ColumnBiome[CHUNK_SIZE_X][CHUNK_SIZE_Y];
-	int32 ColumnHeight[CHUNK_SIZE_X][CHUNK_SIZE_Y];
-
-	for (int32 X = 0; X < CHUNK_SIZE_X; ++X)
+	if (!Chunk)
 	{
-		for (int32 Y = 0; Y < CHUNK_SIZE_Y; ++Y)
-		{
-			const int32 WorldX = (Coord.X * CHUNK_SIZE_X) + X;
-			const int32 WorldY = (Coord.Y * CHUNK_SIZE_Y) + Y;
-
-			// Sample the shared fields once, then derive both the discrete biome and the
-			// smooth desert factor from them so the two can never disagree.
-			float Continental = 0.0f;
-			float Temp = 0.0f;
-			float Moisture = 0.0f;
-			SampleBiomeFields(WorldX, WorldY, Continental, Temp, Moisture);
-
-			const EBiomeType Biome = ClassifyBiomeFields(Continental, Temp, Moisture);
-			const float DesertBlend = DesertBlendFromFields(WorldX, WorldY, Temp, Moisture);
-			const int32 TerrainHeight = GetTerrainHeight(WorldX, WorldY, Biome, DesertBlend);
-
-			ColumnBiome[X][Y] = Biome;
-			ColumnHeight[X][Y] = TerrainHeight;
-
-			for (int32 Z = 0; Z < ChunkHeight; ++Z)
-			{
-				if (Z == 0)
-				{
-					// Indestructible bedrock layer at the floor
-					Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Bedrock));
-				}
-				else if (Z == TerrainHeight)
-				{
-					// Surface block
-					if (Biome == EBiomeType::Desert)
-					{
-						Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Sand));
-					}
-					else if (Biome == EBiomeType::Mountains && Z > static_cast<int32>(ChunkHeight * 0.65f))
-					{
-						Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Stone));
-					}
-					else
-					{
-						Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Grass));
-					}
-				}
-				else if (Z < TerrainHeight && Z >= TerrainHeight - 3)
-				{
-					// Sub-surface layer
-					if (Biome == EBiomeType::Desert)
-					{
-						Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Sand));
-					}
-					else
-					{
-						Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Dirt));
-					}
-				}
-				else if (Z < TerrainHeight - 3)
-				{
-					// Deep underground stone
-					Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Stone));
-				}
-				else
-				{
-					// Air above surface
-					Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Air));
-				}
-			}
-
-			// 3D Worm / Cavern Caves (tubular worm tunnels, strictly underground to preserve surface)
-			if (bEnableCaves)
-			{
-				const int32 MaxCaveZ = TerrainHeight - 6;
-				if (MaxCaveZ > 6)
-				{
-					const float WX = static_cast<float>(WorldX);
-					const float WY = static_cast<float>(WorldY);
-
-					for (int32 Z = 4; Z <= MaxCaveZ; ++Z)
-					{
-						const float WZ = static_cast<float>(Z);
-
-						// 3D Worm Cave: Intersection of two 3D noise fields forming tubular worm tunnels
-						const float N1 = Noise.Perlin3D(WX * 0.035f, WY * 0.035f, WZ * 0.035f);
-						const float N2 = Noise.Perlin3D((WX + 317.0f) * 0.035f, (WY + 571.0f) * 0.035f, (WZ + 193.0f) * 0.035f);
-
-						if ((N1 * N1 + N2 * N2) < 0.0035f)
-						{
-							Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Air));
-						}
-					}
-				}
-			}
-
-			// Stratified Ore Veins
-			if (bEnableOres)
-			{
-				for (int32 Z = 1; Z < TerrainHeight - 2; ++Z)
-				{
-					if (Chunk->GetBlock(X, Y, Z) == static_cast<uint8>(EBlockType::Stone))
-					{
-						const float WX = static_cast<float>(WorldX);
-						const float WY = static_cast<float>(WorldY);
-						const float WZ = static_cast<float>(Z);
-
-						// Diamond Ore (Deepest, rare)
-						if (Z <= 16)
-						{
-							if (Noise.Fractal3D(WX * 2.5f, WY * 2.5f, WZ * 2.5f, 2, 0.05f) > 0.74f)
-							{
-								Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Diamond_Ore));
-								continue;
-							}
-						}
-
-						// Gold Ore (Medium-deep)
-						if (Z <= 32)
-						{
-							if (Noise.Fractal3D(WX * 2.0f, WY * 2.0f, WZ * 2.0f + 100.0f, 2, 0.045f) > 0.68f)
-							{
-								Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Gold_Ore));
-								continue;
-							}
-						}
-
-						// Iron Ore (Common underground)
-						if (Z <= 55)
-						{
-							if (Noise.Fractal3D(WX * 1.5f, WY * 1.5f, WZ * 1.5f + 200.0f, 2, 0.038f) > 0.60f)
-							{
-								Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Iron_Ore));
-								continue;
-							}
-						}
-
-						// Coal Ore (Abundant across all depths)
-						if (Z <= 60)
-						{
-							if (Noise.Fractal3D(WX * 1.2f, WY * 1.2f, WZ * 1.2f + 300.0f, 2, 0.032f) > 0.54f)
-							{
-								Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Coal_Ore));
-								continue;
-							}
-						}
-
-						// Emerald Ore (Rare, exclusive to mountains)
-						if (Biome == EBiomeType::Mountains && Z >= 20)
-						{
-							if (Noise.Fractal3D(WX * 3.0f, WY * 3.0f, WZ * 3.0f + 400.0f, 2, 0.06f) > 0.78f)
-							{
-								Chunk->SetBlockGenerated(X, Y, Z, static_cast<uint8>(EBlockType::Emerald_Ore));
-								continue;
-							}
-						}
-					}
-				}
-			}
-		}
+		return;
 	}
+
+	FVoxelTerrainResult Result;
+	LamplighterTerrain::GenerateChunk(BuildTerrainSettings(), Chunk->ChunkCoord, Result);
+	PublishGeneratedChunk(Chunk, Result, bImmediateMesh);
+}
+
+void AWorldGenerator::PublishGeneratedChunk(
+	AChunkActor* Chunk,
+	const FVoxelTerrainResult& Result,
+	const bool bImmediateMesh)
+{
+	if (!Chunk || !Result.IsValid())
+	{
+		return;
+	}
+
+	const FChunkCoord Coord = Chunk->ChunkCoord;
+	Chunk->SetGeneratedBlocks(Result.Blocks);
 
 	// Phase 2: Flora & Trees (Separate pass so air above surface does not overwrite positive Dx/Dy leaves!)
 	if (bEnableTrees)
@@ -2152,9 +1989,10 @@ void AWorldGenerator::GenerateChunkData(AChunkActor* Chunk)
 			{
 				const int32 WorldX = (Coord.X * CHUNK_SIZE_X) + X;
 				const int32 WorldY = (Coord.Y * CHUNK_SIZE_Y) + Y;
+				const int32 Column = X + Y * CHUNK_SIZE_X;
 
-				const EBiomeType Biome = ColumnBiome[X][Y];
-				const int32 TerrainHeight = ColumnHeight[X][Y];
+				const EBiomeType Biome = static_cast<EBiomeType>(Result.ColumnBiomes[Column]);
+				const int32 TerrainHeight = Result.ColumnHeights[Column];
 
 				uint32 THash = (static_cast<uint32>(WorldX) * 374761393u) ^ (static_cast<uint32>(WorldY) * 668265263u) ^ static_cast<uint32>(WorldSeed);
 				THash = (THash ^ (THash >> 13)) * 1274126177u;
@@ -2205,8 +2043,520 @@ void AWorldGenerator::GenerateChunkData(AChunkActor* Chunk)
 	// edits always win.
 	StampPOIInChunk(Chunk);
 
-	// Load persistent player modifications from disk
+	// Load persistent player modifications from disk. The delta is overlaid on the pending
+	// generated buffer, never written straight to BlockData, so ApplyPendingData publishes one
+	// coherent chunk and the edits survive.
 	LoadChunkDelta(Chunk);
+
+	Chunk->ApplyPendingData();
+	UpdateNeighborChunkMeshes(Coord, !bPlayerReleased);
+	if (bImmediateMesh)
+	{
+		// Spawn pre-generation must collide immediately: the player is placed on this terrain
+		// in the same BeginPlay pass.
+		Chunk->UpdateMesh();
+	}
+	else
+	{
+		BeginSnapshotMesh(Chunk);
+	}
+}
+
+void AWorldGenerator::FreezePlayerForSpawn(APawn* Pawn, APlayerController* PC)
+{
+	if (!Pawn)
+	{
+		return;
+	}
+
+	if (PC)
+	{
+		Pawn->DisableInput(PC);
+	}
+
+	if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+}
+
+void AWorldGenerator::EnsureSpawnChunksAround(const FChunkCoord& Coord)
+{
+	for (int32 Dx = -2; Dx <= 2; ++Dx)
+	{
+		for (int32 Dy = -2; Dy <= 2; ++Dy)
+		{
+			const FChunkCoord Neighbor(Coord.X + Dx, Coord.Y + Dy);
+			if (ActiveChunks.Contains(Neighbor))
+			{
+				continue;
+			}
+
+			if (AChunkActor* Chunk = SpawnChunk(Neighbor))
+			{
+				ActiveChunks.Add(Neighbor, Chunk);
+				GenerateChunkData(Chunk, true);
+			}
+		}
+	}
+}
+
+bool AWorldGenerator::PlacePawnAtSafeSpawn(APawn* Pawn, const FVector& DesiredLocation)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Pawn)
+	{
+		return false;
+	}
+
+	const UCapsuleComponent* Capsule = Pawn->FindComponentByClass<UCapsuleComponent>();
+	const float CapsuleHalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f;
+	const float CapsuleRadius = Capsule ? Capsule->GetScaledCapsuleRadius() : 34.0f;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WorldSpawnPlacement), false, Pawn);
+	const float X = DesiredLocation.X;
+	const float Y = DesiredLocation.Y;
+	const float TraceTop = (static_cast<float>(ChunkHeight) + 2.0f) * BlockScale;
+	const float TraceBottom = -2.0f * BlockScale;
+
+	FHitResult FloorHit;
+	const bool bHitFloor = World->LineTraceSingleByChannel(
+		FloorHit,
+		FVector(X, Y, TraceTop),
+		FVector(X, Y, TraceBottom),
+		ECC_WorldStatic,
+		Params);
+
+	float SurfaceZ = 0.0f;
+	if (bHitFloor)
+	{
+		SurfaceZ = FloorHit.ImpactPoint.Z;
+	}
+	else
+	{
+		// No collision yet: only trust an already-streamed heightmap. Never use predicted
+		// terrain here, otherwise the pawn is placed on a floor that does not exist yet.
+		const int32 VoxelX = FMath::FloorToInt(X / BlockScale);
+		const int32 VoxelY = FMath::FloorToInt(Y / BlockScale);
+		const int32 Height = GetHeightAtVoxel(VoxelX, VoxelY);
+		if (Height < 0)
+		{
+			return false;
+		}
+		SurfaceZ = (static_cast<float>(Height) + 1.0f) * BlockScale;
+	}
+
+	float StandZ = SurfaceZ + CapsuleHalfHeight + 2.0f;
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight);
+	for (int32 Step = 0; Step < 16; ++Step)
+	{
+		const bool bBlocked = World->OverlapBlockingTestByChannel(
+			FVector(X, Y, StandZ), FQuat::Identity, ECC_Pawn, Shape, Params);
+		if (!bBlocked)
+		{
+			break;
+		}
+		// Step up one block at a time: exactly enough to unstuck from terrain or a built floor.
+		StandZ += BlockScale;
+	}
+
+	if (World->OverlapBlockingTestByChannel(
+		FVector(X, Y, StandZ), FQuat::Identity, ECC_Pawn, Shape, Params))
+	{
+		return false;
+	}
+
+	Pawn->SetActorLocation(FVector(X, Y, StandZ), false, nullptr, ETeleportType::TeleportPhysics);
+	return true;
+}
+
+void AWorldGenerator::TryCompleteWorldSpawn()
+{
+	if (bWorldSpawnReady)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const double ElapsedSeconds = FPlatformTime::Seconds() - WorldSpawnGateStartSeconds;
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+
+	// The pawn may appear after the generator's BeginPlay; keep it frozen until placement.
+	if (Pawn)
+	{
+		FreezePlayerForSpawn(Pawn, PC);
+	}
+	else
+	{
+		// Headless or delayed possession: do not hold the loading screen forever.
+		if (ElapsedSeconds > 10.0)
+		{
+			CompleteWorldSpawn(nullptr, nullptr);
+		}
+		return;
+	}
+
+	FVector DesiredLocation = Pawn->GetActorLocation();
+	if (bHasLoadedSaveData && LoadedSaveData.bHasPlayerState)
+	{
+		DesiredLocation = LoadedSaveData.PlayerLocation;
+	}
+
+	EnsureSpawnChunksAround(WorldLocationToChunkCoord(DesiredLocation));
+
+	if (PlacePawnAtSafeSpawn(Pawn, DesiredLocation))
+	{
+		CompleteWorldSpawn(Pawn, PC);
+		return;
+	}
+
+	// Collision never became ready: after a generous retry window, place on the predicted
+	// surface with extra clearance instead of leaving the player frozen forever.
+	if (ElapsedSeconds > 12.0)
+	{
+		const int32 VoxelX = FMath::FloorToInt(DesiredLocation.X / BlockScale);
+		const int32 VoxelY = FMath::FloorToInt(DesiredLocation.Y / BlockScale);
+		const int32 Height = GetPredictedTerrainHeight(VoxelX, VoxelY);
+		float FallbackZ = (static_cast<float>(Height) + 4.0f) * BlockScale;
+		if (const UCapsuleComponent* Capsule = Pawn->FindComponentByClass<UCapsuleComponent>())
+		{
+			FallbackZ += Capsule->GetScaledCapsuleHalfHeight();
+		}
+		Pawn->SetActorLocation(
+			FVector(DesiredLocation.X, DesiredLocation.Y, FallbackZ),
+			false,
+			nullptr,
+			ETeleportType::TeleportPhysics);
+		CompleteWorldSpawn(Pawn, PC);
+	}
+}
+
+void AWorldGenerator::CompleteWorldSpawn(APawn* Pawn, APlayerController* PC)
+{
+	if (bWorldSpawnReady)
+	{
+		return;
+	}
+
+	if (Pawn)
+	{
+		if (bHasLoadedSaveData && LoadedSaveData.bHasPlayerState && PC)
+		{
+			PC->SetControlRotation(LoadedSaveData.PlayerRotation);
+		}
+
+		if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+
+		if (PC)
+		{
+			Pawn->EnableInput(PC);
+		}
+	}
+
+	bWorldSpawnReady = true;
+
+	if (bPendingPlayerRestore && Pawn)
+	{
+		ApplyLoadedPlayerState();
+	}
+
+	UE_LOG(LogWorldGenerator, Log,
+		TEXT("WorldGenerator: spawn ready; player at %s."),
+		Pawn ? *Pawn->GetActorLocation().ToString() : TEXT("<none>"));
+}
+
+bool AWorldGenerator::IsWorldLoadComplete() const
+{
+	if (!bWorldSpawnReady)
+	{
+		return false;
+	}
+
+	if (GenerationQueue.Num() > 0 || GeneratingChunks.Num() > 0)
+	{
+		return false;
+	}
+	if (PendingTerrainGens.Num() > 0 || PendingAsyncGens.Num() > 0)
+	{
+		return false;
+	}
+	if (PendingSnapshotMeshes.Num() > 0 || PendingAsyncMeshes.Num() > 0)
+	{
+		return false;
+	}
+	if (RemeshQueue.Num() > 0 || PendingNeighborRemeshes.Num() > 0)
+	{
+		return false;
+	}
+
+	// Every active chunk must have data and a mesh; this is the guarantee that the screen never
+	// opens on holes, even if a worker result arrived out of order.
+	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
+	{
+		const AChunkActor* Chunk = Pair.Value;
+		if (!IsValid(Chunk) || !Chunk->HasGeneratedData() || Chunk->GetMeshSectionCount() == 0)
+		{
+			return false;
+		}
+	}
+
+	int32 ExpectedChunks = 0;
+	for (int32 Dx = -RenderDistance; Dx <= RenderDistance; ++Dx)
+	{
+		for (int32 Dy = -RenderDistance; Dy <= RenderDistance; ++Dy)
+		{
+			if (Dx * Dx + Dy * Dy <= RenderDistance * RenderDistance)
+			{
+				++ExpectedChunks;
+			}
+		}
+	}
+
+	return ActiveChunks.Num() >= ExpectedChunks;
+}
+
+bool AWorldGenerator::PlacePlayerAtSafeLocation(const FVector& DesiredLocation)
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return false;
+	}
+
+	EnsureSpawnChunksAround(WorldLocationToChunkCoord(DesiredLocation));
+	return PlacePawnAtSafeSpawn(Pawn, DesiredLocation);
+}
+
+void AWorldGenerator::AuditActiveChunks()
+{
+	TSet<FChunkCoord> Pending;
+	for (const FPendingTerrainGen& PendingGen : PendingTerrainGens)
+	{
+		Pending.Add(PendingGen.Coord);
+	}
+	for (const FChunkCoord& Coord : GenerationQueue)
+	{
+		Pending.Add(Coord);
+	}
+	for (const FChunkCoord& Coord : GeneratingChunks)
+	{
+		Pending.Add(Coord);
+	}
+
+	for (const TPair<FChunkCoord, AChunkActor*>& Pair : ActiveChunks)
+	{
+		AChunkActor* Chunk = Pair.Value;
+		if (!IsValid(Chunk) || Pending.Contains(Pair.Key))
+		{
+			continue;
+		}
+
+		if (!Chunk->HasGeneratedData())
+		{
+			UE_LOG(LogWorldGenerator, Warning,
+				TEXT("WorldGenerator: chunk (%d,%d) has no data; regenerating."),
+				Pair.Key.X, Pair.Key.Y);
+			GenerateChunkData(Chunk, false);
+			continue;
+		}
+
+		if (Chunk->GetMeshSectionCount() == 0)
+		{
+			UE_LOG(LogWorldGenerator, Warning,
+				TEXT("WorldGenerator: chunk (%d,%d) has no mesh; rebuilding synchronously."),
+				Pair.Key.X, Pair.Key.Y);
+			Chunk->UpdateMesh();
+		}
+	}
+}
+
+void AWorldGenerator::ReleasePlayerAfterLoad()
+{
+	if (bPlayerReleased)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (Pawn)
+	{
+		if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+	}
+
+	if (PC)
+	{
+		PC->SetIgnoreMoveInput(false);
+		PC->SetIgnoreLookInput(false);
+	}
+
+	bPlayerReleased = true;
+	NotifyLoadingScreenWorldReady();
+
+	UE_LOG(LogWorldGenerator, Log, TEXT("WorldGenerator: render ring loaded; player released."));
+}
+
+void AWorldGenerator::RescueFallenPlayer()
+{
+	if (!bWorldSpawnReady)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+
+	// Caves start at block Z=4 (top at 5 * BlockScale). Below that, the pawn can only be under
+	// the world: either in the void or standing on the bedrock layer after a fall-through.
+	const float LowestCaveTopZ = 5.0f * BlockScale;
+	const FVector Location = Pawn->GetActorLocation();
+	if (Location.Z > LowestCaveTopZ)
+	{
+		return;
+	}
+
+	const double Now = World->GetTimeSeconds();
+	if (Now - LastPlayerRescueSeconds < 0.75)
+	{
+		return;
+	}
+	LastPlayerRescueSeconds = Now;
+
+	UE_LOG(LogWorldGenerator, Warning,
+		TEXT("WorldGenerator: player fell below the world at %s; rescuing to the surface."),
+		*Location.ToString());
+
+	EnsureSpawnChunksAround(WorldLocationToChunkCoord(Location));
+	if (!PlacePawnAtSafeSpawn(Pawn, Location))
+	{
+		// Keep the pawn frozen and retry on the next rescue tick instead of falling forever.
+		if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+		{
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
+	}
+}
+
+void AWorldGenerator::NotifyLoadingScreenWorldReady()
+{
+	UGameInstance* GameInstance = GetGameInstance();
+	if (!GameInstance)
+	{
+		return;
+	}
+
+	if (ULoadingScreenManager* Loading = GameInstance->GetSubsystem<ULoadingScreenManager>())
+	{
+		Loading->NotifyWorldReady();
+	}
+}
+
+bool AWorldGenerator::IsLoadingScreenActive() const
+{
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (const ULoadingScreenManager* Loading = GameInstance->GetSubsystem<ULoadingScreenManager>())
+		{
+			// Waiting state survives the viewport rebuild during level travel; the widget may
+			// not be in the new viewport for a frame.
+			return Loading->IsWaitingForWorld();
+		}
+	}
+	return false;
+}
+
+void AWorldGenerator::LaunchAsyncTerrainGeneration(AChunkActor* Chunk)
+{
+	if (!IsValid(Chunk))
+	{
+		return;
+	}
+
+	const FVoxelTerrainSettings Settings = BuildTerrainSettings();
+	const FChunkCoord Coord = Chunk->ChunkCoord;
+	TSharedPtr<FVoxelTerrainResult> Result = MakeShared<FVoxelTerrainResult>();
+
+	FPendingTerrainGen Pending;
+	Pending.Coord = Coord;
+	Pending.Chunk = Chunk;
+	Pending.Result = Result;
+	Pending.Future = Async(EAsyncExecution::ThreadPool,
+		[Settings, Coord, Result]()
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_TerrainWorker);
+			LamplighterTerrain::GenerateChunk(Settings, Coord, *Result);
+		});
+	PendingTerrainGens.Add(MoveTemp(Pending));
+}
+
+void AWorldGenerator::ProcessCompletedTerrainGens()
+{
+	if (PendingTerrainGens.Num() == 0)
+	{
+		return;
+	}
+
+	const double BudgetStartSeconds = FPlatformTime::Seconds();
+	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+	int32 Published = 0;
+
+	for (int32 i = PendingTerrainGens.Num() - 1; i >= 0; --i)
+	{
+		FPendingTerrainGen& Pending = PendingTerrainGens[i];
+		if (!Pending.Future.IsReady())
+		{
+			continue;
+		}
+
+		if (Published > 0
+			&& (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0 >= BudgetMs)
+		{
+			break;
+		}
+
+		AChunkActor* Chunk = Pending.Chunk.Get();
+		if (IsValid(Chunk) && Pending.Result.IsValid() && Pending.Result->IsValid())
+		{
+			const double PublishStartSeconds = FPlatformTime::Seconds();
+			PublishGeneratedChunk(Chunk, *Pending.Result);
+			LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - PublishStartSeconds) * 1000.0;
+			++Published;
+		}
+
+		PendingTerrainGens.RemoveAt(i);
+	}
 }
 
 void AWorldGenerator::StampPOIInChunk(AChunkActor* Chunk)
@@ -3308,9 +3658,17 @@ bool AWorldGenerator::LoadChunkDelta(AChunkActor* Chunk)
 	int32 TotalVoxels = 0;
 	Reader << TotalVoxels;
 
-	if (TotalVoxels == Chunk->BlockData.Num())
+	const int32 TotalSize = CHUNK_SIZE_X * CHUNK_SIZE_Y * Chunk->ChunkHeight;
+	if (TotalVoxels == TotalSize)
 	{
-		Reader.Serialize(Chunk->BlockData.GetData(), TotalVoxels);
+		// Overlay the saved edits on the pending generated buffer. Writing straight to BlockData
+		// would be overwritten by ApplyPendingData on the same generation pass.
+		if (Chunk->PendingBlockData.Num() != TotalVoxels)
+		{
+			Chunk->PendingBlockData.SetNumZeroed(TotalVoxels);
+		}
+		Reader.Serialize(Chunk->PendingBlockData.GetData(), TotalVoxels);
+		Chunk->bHasPendingData = true;
 		return true;
 	}
 
@@ -3413,12 +3771,12 @@ void AWorldGenerator::ApplyLoadedPlayerState()
 		return;
 	}
 
-	Pawn->SetActorLocationAndRotation(
-		LoadedSaveData.PlayerLocation,
-		FRotator(0.0f, LoadedSaveData.PlayerRotation.Yaw, 0.0f),
-		false,
-		nullptr,
-		ETeleportType::TeleportPhysics);
+	// Position is handled by the spawn gate (PlacePawnAtSafeSpawn) so a saved location inside
+	// terrain or a player-built floor never drops the pawn through the world.
+	if (bWorldSpawnReady)
+	{
+		PlacePawnAtSafeSpawn(Pawn, LoadedSaveData.PlayerLocation);
+	}
 	PC->SetControlRotation(LoadedSaveData.PlayerRotation);
 
 	if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())

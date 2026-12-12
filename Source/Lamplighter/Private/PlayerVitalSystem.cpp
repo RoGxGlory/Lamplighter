@@ -662,6 +662,25 @@ void UPlayerVitalSystem::HandleRespawnTimer()
 				DeathLocation.X,
 				DeathLocation.Y,
 				(static_cast<float>(SurfaceZ) + 2.0f) * BlockScale);
+
+			// Ask the generator to generate that column and place the pawn on collision-ready
+			// ground. If it cannot yet, keep the death screen and retry shortly instead of
+			// dropping the player through unloaded terrain.
+			APawn* Pawn = Cast<APawn>(GetOwner());
+			if (Pawn && WorldGen->PlacePlayerAtSafeLocation(SpawnLocation))
+			{
+				SpawnLocation = Pawn->GetActorLocation();
+			}
+			else if (UWorld* RetryWorld = GetWorld())
+			{
+				RetryWorld->GetTimerManager().SetTimer(
+					RespawnTimerHandle,
+					this,
+					&UPlayerVitalSystem::HandleRespawnTimer,
+					0.5f,
+					false);
+				return;
+			}
 		}
 	}
 

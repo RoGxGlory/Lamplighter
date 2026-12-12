@@ -914,15 +914,44 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Light scan**: `bLightSourcesDirty` skips the 16×16×Height torch/lamp scan on mesh-only
   updates; block writes, `ApplyPendingData` and `RefreshLightSources` force it.
 - **Publication**: at most one completed snapshot mesh is applied per frame.
-- **Async cook**: collision cooks synchronously within one chunk of the player and
-  asynchronously beyond it; player edits always cook synchronously. Async cooking everywhere
-  let the player fall through freshly streamed terrain after a teleport.
-- **Default**: `mdw.Voxel.AsyncSnapshotMesh` is now **1**; `0` is the synchronous fallback.
+- **Collision**: every chunk cooks collision synchronously on the Game Thread with its mesh.
+  Async collision cooking was removed (2026-12-12): it could leave a gap that a moving pawn or
+  mob fell through. Re-introducing it requires gating movement on cook completion.
+- **Default**: `mdw.Voxel.AsyncSnapshotMesh` is **1**; `0` is the synchronous fallback.
 - **Measured**: fixed flying route, same settings, focused PIE. Legacy p95/p99 14.89/31.27 ms,
   4.6 % frames >16.7 ms; async + fixes 10.17/14.90 ms, 0.5 % >16.7 ms. CSV and protocol in
   `production/evidence/vox-03b-streaming-perf-2026-12-12.md`.
 - **Remaining**: `GenerateChunkData` is still synchronous on the Game Thread (VOX-04a); the
   worker path still uses `Async(ThreadPool)`; no 15-minute soak yet.
+
+### 29. Spawn gate, loading screen and chunk audit
+
+- **Spawn gate**: `AWorldGenerator` freezes the local pawn before terrain work, generates a 5×5
+  spawn area with immediate synchronous collision, then traces down onto `ECC_WorldStatic` and
+  steps the capsule up one block at a time until it is free. Input stays locked until
+  `IsWorldLoadComplete()`.
+- **Loading screen**: `ULoadingScreenManager` keeps the widget visible through `PostLoadMap`
+  (re-adding it to the new viewport) and hides it only when the generator reports the full render
+  ring loaded. Minimum 1.5 s, fail-open after 30 s. See evidence
+  `production/evidence/spawn-loading-safety-2026-12-12.md`.
+- **Load completeness**: `IsWorldLoadComplete()` requires spawn ready, every generation/mesh
+  queue empty, every active chunk to have generated data and at least one mesh section, and the
+  expected number of chunks for `RenderDistance`.
+- **Chunk audit**: every 2 s, active chunks not pending generation are checked; missing data is
+  regenerated and a missing mesh is rebuilt synchronously. This is the safety net for any future
+  async publication gap.
+- **Rescue**: a player below the lowest cave layer (`Z < 5 * BlockScale`) is regenerated and
+  placed on the surface; mobs below it are removed. Teleports/void falls cannot leave the player
+  falling forever.
+- **Respawn**: `UPlayerVitalSystem::HandleRespawnTimer` asks
+  `AWorldGenerator::PlacePlayerAtSafeLocation()` to generate the death column and place the pawn;
+  if that fails, the death screen remains and the attempt retries every 0.5 s.
+- **Mobs**: spawning is gated on `IsWorldLoadComplete()`; each spawn requires a real floor trace
+  and a mob without one is destroyed. Collision cooking is synchronous, so no collision gap
+  follows the spawn.
+- **Measured**: menu → game screen visible ~8.7 s, 197/197 chunks with 0 empty meshes; saved
+  in-rock position restored to the surface; void drop rescued; respawn safe. Fixed route:
+  p50 8.33 ms, p95 17.32, p99 26.03, 5.3 % >16.7 ms (collision cook on the Game Thread).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

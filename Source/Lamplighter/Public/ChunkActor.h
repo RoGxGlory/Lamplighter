@@ -112,8 +112,7 @@ public:
 	bool ApplyMeshResult(
 		const FChunkMeshData& InSolidMeshData,
 		const FChunkMeshData& InNonSolidMeshData,
-		int32 InRevision,
-		bool bAsyncCook = false);
+		int32 InRevision);
 
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).
@@ -186,14 +185,25 @@ public:
 	 */
 	void SetBlockGenerated(int32 X, int32 Y, int32 Z, uint8 BlockID);
 
+	/**
+	 * Bulk world-generation write. Replaces PendingBlockData with a fully generated buffer
+	 * (same index layout as BlockData) and marks it ready to apply.
+	 */
+	void SetGeneratedBlocks(const TArray<uint8>& InBlocks);
+
+	/** True once terrain data has been published to BlockData at least once. */
+	bool HasGeneratedData() const { return bHasGeneratedData; }
+
+	/** Number of mesh sections across the solid and non-solid components. */
+	int32 GetMeshSectionCount() const;
+
 	/** Builds mesh data into the provided buffers (thread-safe, const) */
 	void GenerateMeshData(FChunkMeshData& OutSolidMeshData, FChunkMeshData& OutNonSolidMeshData) const;
 
 	/** Applies generated mesh data to the procedural mesh component (must run on GameThread) */
 	void ApplyMeshData(
 		const FChunkMeshData& InSolidMeshData,
-		const FChunkMeshData& InNonSolidMeshData,
-		bool bAsyncCook = false);
+		const FChunkMeshData& InNonSolidMeshData);
 
 	/**
 	 * Copy PendingBlockData to BlockData (game thread only).
@@ -316,6 +326,9 @@ protected:
 
 	/** Avoid a full 16x16xHeight torch/lamp scan on mesh-only updates. */
 	bool bLightSourcesDirty = true;
+
+	/** Set once ApplyPendingData has published terrain; cleared by InitializeChunk. */
+	bool bHasGeneratedData = false;
 
 	void UpdateTorchLights();
 	void ClearTorchLights();
