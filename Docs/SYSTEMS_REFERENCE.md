@@ -1045,6 +1045,32 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Next**: VOX-04b dedicated voxel collision representation (collision-only greedy mesh); no
   async cook on `UProceduralMeshComponent`.
 
+### 34. Dedicated greedy collision mesh (VOX-04b)
+
+- **Mesher**: `FVoxelCollisionMesher` reads a snapshot and emits solid faces exposed to a
+  non-solid neighbour, merged into maximal coplanar rectangles. Positions/indices/axis normals
+  only; no UV, tangent or vertex colour.
+- **Components**: `AChunkActor::CollisionMesh` is an invisible `UProceduralMeshComponent`
+  (`QueryAndPhysics`, `ECC_WorldStatic`, complex-as-simple). The render `ProceduralMesh` has
+  collision disabled; `NonSolidMesh` keeps its QueryOnly torch collision.
+- **Publication**: the snapshot worker fills `FVoxelMeshResult::Collision`; `ApplyMeshData`
+  applies render sections without collision and the collision section with collision.
+  Synchronous cook, one-step `CreateMeshSection` on topology change.
+- **Safety**: entity records activate only when `IsChunkCollisionReady`; `GuardPlayerCollision`
+  freezes the pawn while its chunk has no collision and clamps a sinking pawn to the last safe
+  location. `-VoxelBenchNoMobs` also stops record activation.
+- **Bench**: `VoxelBenchPose` now parses commas (`bShouldStopOnSeparator=false`), applies before
+  the warmup and waits for the ring around the pose; `-VoxelBenchWalk` / `-VoxelBenchJump`
+  exercise real character physics and the fly pass keeps the authored Z.
+- **Measured**: load **8.5 → 2.6 s**; fixed pose p50 7.94 ms / GT 3.50 / GPU 7.13; fly 600 frames
+  p95 12.41 / p99 15.69 with 0.3 % >16.7 ms; walk 1800 frames p95 11.44 / p99 12.03 with 0 %
+  >16.7 ms; 0 missing chunks, 0 falls, 0 stuck mobs.
+- **Tests**: `Lamplighter.Voxel.CollisionMesherFlatSlab`, `.CollisionMesherCoversExposedFaces`,
+  `.CollisionMeshTrace`; suite **89/89**.
+- **Evidence**: `production/evidence/vox-04b-collision-mesh-2026-12-12.md`; ADR-0038.
+- **Next**: VOX-04c (worker light) and a real async collision path only if a new representation
+  replaces the PMC trimesh.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

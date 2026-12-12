@@ -97,6 +97,17 @@ private:
 
 	/** Optional +X flight speed (cm/s) while recording; forces chunk streaming during the run. */
 	float BenchTravelSpeed = 0.0f;
+
+	/** Walk forward with real character physics instead of freezing the pawn. */
+	bool bBenchWalk = false;
+
+	/** Jump whenever possible while walking, so 1-block terrain steps do not stop the run. */
+	bool bBenchJump = false;
+
+	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */
+	void ApplyBenchPose();
+
+	bool bBenchPoseApplied = false;
 	FString PendingLabel;
 
 	TArray<FString> Rows;

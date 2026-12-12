@@ -285,7 +285,10 @@ void UEntityRecordSubsystem::UpdateActivation(AWorldGenerator* WorldGenerator)
 	TArray<uint64> Candidates;
 	for (const TPair<FChunkCoord, TSet<uint64>>& Pair : RecordsByChunk)
 	{
-		if (!WorldGenerator->IsChunkEntityTicking(Pair.Key))
+		// A record must not spawn into a generated-but-uncollided chunk: the floor trace fails
+		// and the mob stands inside the terrain once the collision mesh arrives.
+		if (!WorldGenerator->IsChunkEntityTicking(Pair.Key)
+			|| !WorldGenerator->IsChunkCollisionReady(Pair.Key))
 		{
 			continue;
 		}

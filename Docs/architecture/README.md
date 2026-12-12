@@ -47,6 +47,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0035](adr-0035-dlss-fsr-upscalers.md) | DLSS 4.5 and FSR 4.1.2 as optional upscalers | Accepted | 2026-12-12 |
 | [0036](adr-0036-dlss-frame-generation.md) | DLSS Frame Generation (experimental, off by default) | Accepted | 2026-12-12 |
 | [0037](adr-0037-worker-terrain-generation.md) | Worker terrain generation with Game-Thread publication | Accepted | 2026-12-12 |
+| [0038](adr-0038-greedy-collision-mesh.md) | Dedicated greedy collision mesh for voxel chunks | Accepted | 2026-12-12 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

@@ -103,9 +103,11 @@ public:
 	/** Next stable id, persisted with the record file. */
 	uint64 GetNextEntityId() const { return NextEntityId; }
 
+	/** Stop record activation (benchmarks and tests that must not spawn persistent mobs). */
+	void StopActivationTimer();
+
 private:
 	void StartActivationTimer();
-	void StopActivationTimer();
 	void OnActivationTimer();
 	AMobCharacter* FindMobForRecord(uint64 EntityId) const;
 	FString GetRecordsFilePath(const AWorldGenerator* WorldGenerator) const;

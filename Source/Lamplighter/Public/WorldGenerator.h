@@ -649,6 +649,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Streaming")
 	bool IsPlayerReleased() const { return bPlayerReleased; }
 
+	/** True when the chunk exists, has generated data and a cooked collision section. */
+	bool IsChunkCollisionReady(const FChunkCoord& Coord) const;
+
 	/**
 	 * Generate the target column if needed, then place the local player on solid ground.
 	 * Used by respawn so a death in an unloaded column cannot drop the pawn through the world.
@@ -1103,6 +1106,15 @@ private:
 
 	/** Throttled 1 Hz progress line while the loading gate is waiting for the ring. */
 	void LogLoadProgress();
+
+	/**
+	 * Freeze the pawn while the chunk under it has no cooked collision, so fast movement
+	 * cannot outrun the streaming ring and fall through a generated-but-uncollided chunk.
+	 */
+	void GuardPlayerCollision();
+
+	bool bPlayerCollisionWait = false;
+	FVector LastSafePlayerLocation = FVector::ZeroVector;
 
 	double NextLoadTraceSeconds = 0.0;
 

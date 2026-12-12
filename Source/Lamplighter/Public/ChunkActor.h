@@ -52,6 +52,13 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UProceduralMeshComponent* NonSolidMesh;
 
+	/**
+	 * Collision-only mesh: greedy-merged solid faces, invisible, never rendered. Kept separate
+	 * from ProceduralMesh so Chaos cooks a handful of quads instead of every render triangle.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	UProceduralMeshComponent* CollisionMesh;
+
 	/** Chunk coordinates in grid space */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Voxel")
 	FChunkCoord ChunkCoord;
@@ -112,6 +119,7 @@ public:
 	bool ApplyMeshResult(
 		const FChunkMeshData& InSolidMeshData,
 		const FChunkMeshData& InNonSolidMeshData,
+		const FChunkMeshData& InCollisionMeshData,
 		int32 InRevision);
 
 	/**
@@ -132,14 +140,6 @@ public:
 
 	/** True when PendingBlockData holds freshly generated data not yet copied to BlockData. */
 	bool bHasPendingData = false;
-
-	/**
-	 * Temporary mesh buffers used during async meshing.
-	 * The meshing worker writes here; the game thread applies to the PMC at apply time.
-	 */
-	FChunkMeshData PendingSolidMeshData;
-	FChunkMeshData PendingNonSolidMeshData;
-	bool bHasPendingMesh = false;
 
 	void InitializeChunk(const FChunkCoord& InCoord, int32 InHeight, float InScale, AWorldGenerator* InWorldGen);
 
@@ -197,25 +197,23 @@ public:
 	/** Number of mesh sections across the solid and non-solid components. */
 	int32 GetMeshSectionCount() const;
 
+	/** True when the dedicated collision mesh has a cooked section for this chunk. */
+	bool HasCollisionSection() const;
+
 	/** Builds mesh data into the provided buffers (thread-safe, const) */
 	void GenerateMeshData(FChunkMeshData& OutSolidMeshData, FChunkMeshData& OutNonSolidMeshData) const;
 
-	/** Applies generated mesh data to the procedural mesh component (must run on GameThread) */
+	/** Applies generated mesh data to the procedural mesh components (must run on GameThread). */
 	void ApplyMeshData(
 		const FChunkMeshData& InSolidMeshData,
-		const FChunkMeshData& InNonSolidMeshData);
+		const FChunkMeshData& InNonSolidMeshData,
+		const FChunkMeshData& InCollisionMeshData);
 
 	/**
 	 * Copy PendingBlockData to BlockData (game thread only).
 	 * Called when async generation completes.
 	 */
 	void ApplyPendingData();
-
-	/**
-	 * Apply pending mesh data to the PMC (game thread only).
-	 * Called when async meshing completes.
-	 */
-	void ApplyPendingMesh();
 
 	/** Rebuilds chunk mesh synchronously */
 	UFUNCTION(BlueprintCallable, Category = "Voxel")

@@ -1,6 +1,7 @@
 #include "VoxelBenchSubsystem.h"
 
 #include "WorldGenerator.h"
+#include "World/EntityRecordSubsystem.h"
 
 #include "DynamicRHI.h"
 #include "BlockItemPickup.h"
@@ -130,12 +131,15 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	const bool bWarmupSpecified = FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchWarmup="), WarmupSeconds);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchFrames="), AutoStopAfterFrames);
 	FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchTravelSpeed="), BenchTravelSpeed);
+	bBenchWalk = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchWalk"));
+	bBenchJump = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchJump"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
 
 	FString PoseText;
-	if (FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchPose="), PoseText))
+	// Commas are command-line separators by default; keep them inside the pose value.
+	if (FParse::Value(FCommandLine::Get(), TEXT("VoxelBenchPose="), PoseText, /*bShouldStopOnSeparator=*/false))
 	{
 		TArray<FString> Parts;
 		PoseText.ParseIntoArray(Parts, TEXT(","), /*CullEmpty=*/true);
@@ -152,6 +156,11 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			bHasBenchPose = true;
 		}
 	}
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("Voxel benchmark pose: has=%d loc=%s rot=%s."),
+		bHasBenchPose ? 1 : 0,
+		*BenchPoseLocation.ToString(),
+		*BenchPoseRotation.ToString());
 
 	if (bWarmupSpecified)
 	{
@@ -161,8 +170,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		WarmupRemainingSeconds = FMath::Max(0.0f, WarmupSeconds);
 		PendingLabel = Label;
 		UE_LOG(LogVoxelBench, Display,
-			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, travel=%.0f cm/s, quit=%d."),
-			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, BenchTravelSpeed, bQuitWhenDone ? 1 : 0);
+			TEXT("Voxel benchmark auto-run '%s': waiting for world load then %.1f s warmup, %d frames, travel=%.0f cm/s, walk=%d, quit=%d."),
+			*PendingLabel, WarmupRemainingSeconds, AutoStopAfterFrames, BenchTravelSpeed, bBenchWalk ? 1 : 0, bQuitWhenDone ? 1 : 0);
 		return;
 	}
 
@@ -210,6 +219,37 @@ AWorldGenerator* UVoxelBenchSubsystem::ResolveGenerator()
 	return Found;
 }
 
+void UVoxelBenchSubsystem::ApplyBenchPose()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("Voxel benchmark applying pose to %s at %s (was %s)."),
+		*Pawn->GetName(),
+		*BenchPoseLocation.ToString(),
+		*Pawn->GetActorLocation().ToString());
+
+	Pawn->SetActorLocation(BenchPoseLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+	{
+		Movement->StopMovementImmediately();
+		// Walk runs keep real gravity/collision; the others freeze the pose.
+		Movement->SetMovementMode(bBenchWalk ? MOVE_Walking : MOVE_None);
+	}
+	PC->SetControlRotation(BenchPoseRotation);
+}
+
 void UVoxelBenchSubsystem::Tick(float DeltaTime)
 {
 	AWorldGenerator* Generator = ResolveGenerator();
@@ -245,6 +285,12 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 							Spawner->SetComponentTickEnabled(false);
 						}
 					}
+					if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+					{
+						// Entity records activate independently of the spawner; stop them too or
+						// persistent mobs reappear during the benchmark.
+						Records->StopActivationTimer();
+					}
 					for (TActorIterator<AMobCharacter> It(World); It; ++It)
 					{
 						It->Destroy();
@@ -267,6 +313,17 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			{
 				return;
 			}
+
+			// Move to the authored pose first, then wait for the ring around the pose to load
+			// before the warmup. Otherwise the first recorded seconds are the old ring
+			// streaming and a different saved player location leaks into every run.
+			if (bHasBenchPose && !bBenchPoseApplied)
+			{
+				ApplyBenchPose();
+				bBenchPoseApplied = true;
+				return;
+			}
+
 			if (WarmupRemainingSeconds > 0.0f)
 			{
 				WarmupRemainingSeconds = FMath::Max(0.0f, WarmupRemainingSeconds - DeltaTime);
@@ -276,26 +333,6 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 		bAutoStartPending = false;
 		bWarmupWaitsForLoad = false;
-
-		if (UWorld* World = GetWorld())
-		{
-			if (bHasBenchPose)
-			{
-				if (APlayerController* PC = World->GetFirstPlayerController())
-				{
-					if (APawn* Pawn = PC->GetPawn())
-					{
-						Pawn->SetActorLocation(BenchPoseLocation, false, nullptr, ETeleportType::TeleportPhysics);
-						if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
-						{
-							Movement->StopMovementImmediately();
-							Movement->SetMovementMode(MOVE_None);
-						}
-					}
-					PC->SetControlRotation(BenchPoseRotation);
-				}
-			}
-		}
 
 		StartRecording(PendingLabel.IsEmpty() ? FString(TEXT("auto")) : PendingLabel);
 		return;
@@ -312,7 +349,34 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				{
 					FVector Location = Pawn->GetActorLocation();
 					Location.X += BenchTravelSpeed * DeltaTime;
+					// Keep the authored altitude: the fly pass measures streaming, not gravity.
+					Location.Z = BenchPoseLocation.Z;
 					Pawn->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
+	}
+
+	// Walk with the real character movement: gravity, capsule sweeps and chunk collision.
+	if (bBenchWalk)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (APlayerController* PC = World->GetFirstPlayerController())
+			{
+				if (APawn* Pawn = PC->GetPawn())
+				{
+					Pawn->AddMovementInput(FVector(1.0f, 0.0f, 0.0f), 1.0f);
+					if (bBenchJump)
+					{
+						if (ACharacter* Character = Cast<ACharacter>(Pawn))
+						{
+							if (Character->CanJump())
+							{
+								Character->Jump();
+							}
+						}
+					}
 				}
 			}
 		}

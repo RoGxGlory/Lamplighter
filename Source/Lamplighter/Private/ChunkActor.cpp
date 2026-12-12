@@ -72,6 +72,7 @@ namespace
 	}
 }
 
+#include "World/VoxelCollisionMesher.h"
 #include "World/VoxelMesher.h"
 
 static TAutoConsoleVariable<int32> CVarSnapshotMesher(
@@ -90,16 +91,15 @@ AChunkActor::AChunkActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	// Main mesh for solid blocks — full physics collision
+	// Render mesh for solid blocks. Collision lives on CollisionMesh: feeding the AO/UV render
+	// mesh to Chaos made every chunk cook proportional to all 1x1 render faces.
 	ProceduralMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ProceduralMesh"));
 	RootComponent = ProceduralMesh;
-	ProceduralMesh->bUseAsyncCooking = false; // collision must be ready on the frame the block changes
-	ProceduralMesh->bUseComplexAsSimpleCollision = true;
+	ProceduralMesh->bUseAsyncCooking = false;
+	ProceduralMesh->bUseComplexAsSimpleCollision = false;
 	ProceduralMesh->SetCastShadow(true);
 	ProceduralMesh->bAffectDistanceFieldLighting = false;
-	ProceduralMesh->SetCollisionObjectType(ECC_WorldStatic);
-	ProceduralMesh->SetCollisionResponseToAllChannels(ECR_Block);
-	ProceduralMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	ProceduralMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	// Separate mesh for non-solid blocks (torches, seeds) — trace-only collision
 	NonSolidMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("NonSolidMesh"));
@@ -113,6 +113,19 @@ AChunkActor::AChunkActor()
 	NonSolidMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);        // Players walk through
 	NonSolidMesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Overlap); // Physics objects pass through
 	NonSolidMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly); // No physics simulation, trace-only
+
+	// Invisible collision mesh: greedy-merged solid faces, rendered by ProceduralMesh instead.
+	CollisionMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("CollisionMesh"));
+	CollisionMesh->SetupAttachment(RootComponent);
+	CollisionMesh->bUseAsyncCooking = false; // the dedicated mesh is cheap enough to cook synchronously
+	CollisionMesh->bUseComplexAsSimpleCollision = true;
+	CollisionMesh->SetVisibility(false);
+	CollisionMesh->SetCastShadow(false);
+	CollisionMesh->bAffectDistanceFieldLighting = false;
+	CollisionMesh->SetGenerateOverlapEvents(false);
+	CollisionMesh->SetCollisionObjectType(ECC_WorldStatic);
+	CollisionMesh->SetCollisionResponseToAllChannels(ECR_Block);
+	CollisionMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 
 	// Hard asset reference for cooker & standalone builds
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Game/Materials/M_Global.M_Global"));
@@ -361,13 +374,14 @@ FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
 bool AChunkActor::ApplyMeshResult(
 	const FChunkMeshData& InSolidMeshData,
 	const FChunkMeshData& InNonSolidMeshData,
+	const FChunkMeshData& InCollisionMeshData,
 	const int32 InRevision)
 {
 	if (InRevision != DataRevision)
 	{
 		return false;
 	}
-	ApplyMeshData(InSolidMeshData, InNonSolidMeshData);
+	ApplyMeshData(InSolidMeshData, InNonSolidMeshData, InCollisionMeshData);
 	return true;
 }
 
@@ -444,6 +458,11 @@ void AChunkActor::SetGeneratedBlocks(const TArray<uint8>& InBlocks)
 	PendingBlockData = InBlocks;
 	bHasPendingData = true;
 	bHasGeneratedData = true;
+}
+
+bool AChunkActor::HasCollisionSection() const
+{
+	return CollisionMesh != nullptr && CollisionMesh->GetNumSections() > 0;
 }
 
 int32 AChunkActor::GetMeshSectionCount() const
@@ -1370,39 +1389,12 @@ void AChunkActor::ClearTorchLights()
 
 void AChunkActor::ApplyMeshData(
 	const FChunkMeshData& InSolidMeshData,
-	const FChunkMeshData& InNonSolidMeshData)
+	const FChunkMeshData& InNonSolidMeshData,
+	const FChunkMeshData& InCollisionMeshData)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AChunkActor_ApplyMeshData);
 
-	TArray<int32> SanitizedSolidTriangles;
-	TArray<int32> SanitizedNonSolidTriangles;
-	int32 RemovedSolidTriangles = 0;
-	int32 RemovedNonSolidTriangles = 0;
-	const bool bSolidFiltered = SanitizeMeshTriangles(
-		InSolidMeshData.Vertices,
-		InSolidMeshData.Triangles,
-		SanitizedSolidTriangles,
-		RemovedSolidTriangles);
-	const bool bNonSolidFiltered = SanitizeMeshTriangles(
-		InNonSolidMeshData.Vertices,
-		InNonSolidMeshData.Triangles,
-		SanitizedNonSolidTriangles,
-		RemovedNonSolidTriangles);
-	const TArray<int32>& SolidTriangles = bSolidFiltered
-		? SanitizedSolidTriangles
-		: InSolidMeshData.Triangles;
-	const TArray<int32>& NonSolidTriangles = bNonSolidFiltered
-		? SanitizedNonSolidTriangles
-		: InNonSolidMeshData.Triangles;
-
-	if (bSolidFiltered || bNonSolidFiltered)
-	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("ChunkActor (%d,%d): removed %d solid / %d non-solid degenerate triangles before collision."),
-			ChunkCoord.X, ChunkCoord.Y, RemovedSolidTriangles, RemovedNonSolidTriangles);
-	}
-
-	// Section 0 on ProceduralMesh: Solid blocks — full physics collision (QueryAndPhysics)
+	// Render mesh: no collision. Chaos only sees the greedy CollisionMesh below.
 	if (InSolidMeshData.IsEmpty())
 	{
 		if (ProceduralMesh)
@@ -1412,21 +1404,12 @@ void AChunkActor::ApplyMeshData(
 	}
 	else
 	{
-		// Prefer UpdateMeshSection over CreateMeshSection when the geometry is byte-identical:
-		// this avoids recreating the collision cook.
-		//
-		// A triangle *count* comparison is not enough. A placed or broken block changes the
-		// face set without necessarily changing the number of triangles, and the index buffer
-		// (as well as the positions it points at) can differ at a constant count. Taking the
-		// Update path in that case leaves the old collider in place, so the player walks
-		// through the new block or is blocked by a face that no longer exists.
-		// Only an identical index buffer proves the topology did not move, so compare contents.
 		FProcMeshSection* ExistingSolid = ProceduralMesh ? ProceduralMesh->GetProcMeshSection(0) : nullptr;
 		const bool bCanUpdateSolid = ExistingSolid != nullptr
-			&& ExistingSolid->ProcIndexBuffer.Num() == SolidTriangles.Num()
+			&& ExistingSolid->ProcIndexBuffer.Num() == InSolidMeshData.Triangles.Num()
 			&& FMemory::Memcmp(
 				ExistingSolid->ProcIndexBuffer.GetData(),
-				SolidTriangles.GetData(),
+				InSolidMeshData.Triangles.GetData(),
 				static_cast<SIZE_T>(ExistingSolid->ProcIndexBuffer.Num()) * sizeof(int32)) == 0;
 
 		if (bCanUpdateSolid)
@@ -1443,28 +1426,22 @@ void AChunkActor::ApplyMeshData(
 				InSolidMeshData.Tangents
 			);
 		}
-		else
+		else if (ProceduralMesh)
 		{
-			// Do NOT ClearMeshSection first: it rebuilds the collider from an empty section,
-			// which is the window where a pawn falls through the chunk. CreateMeshSection
-			// replaces the section and re-cooks collision in one step.
-			if (ProceduralMesh)
-			{
-				ProceduralMesh->CreateMeshSection_LinearColor(
-					0,
-					InSolidMeshData.Vertices,
-					SolidTriangles,
-					InSolidMeshData.Normals,
-					InSolidMeshData.UV0,
-					InSolidMeshData.UV1,
-					TArray<FVector2D>(),
-					TArray<FVector2D>(),
-					InSolidMeshData.VertexColors,
-					InSolidMeshData.Tangents,
-					true, // Generate collision for solid blocks
-					true  // sRGB conversion: the material decodes vertex color, keep weights linear
-				);
-			}
+			ProceduralMesh->CreateMeshSection_LinearColor(
+				0,
+				InSolidMeshData.Vertices,
+				InSolidMeshData.Triangles,
+				InSolidMeshData.Normals,
+				InSolidMeshData.UV0,
+				InSolidMeshData.UV1,
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				InSolidMeshData.VertexColors,
+				InSolidMeshData.Tangents,
+				false, // no collision on the render mesh
+				true   // sRGB conversion: the material decodes vertex color, keep weights linear
+			);
 		}
 
 		UMaterialInterface* SolidMat = (WorldGenerator.IsValid() && WorldGenerator->TerrainMaterial)
@@ -1477,7 +1454,96 @@ void AChunkActor::ApplyMeshData(
 		}
 	}
 
+	// Collision mesh: greedy-merged solid faces, full physics. Sanitize defensively; the greedy
+	// mesher never emits zero-area quads, but a malformed worker result must not reach Chaos.
+	TArray<int32> SanitizedCollisionTriangles;
+	int32 RemovedCollisionTriangles = 0;
+	const bool bCollisionFiltered = SanitizeMeshTriangles(
+		InCollisionMeshData.Vertices,
+		InCollisionMeshData.Triangles,
+		SanitizedCollisionTriangles,
+		RemovedCollisionTriangles);
+	const TArray<int32>& CollisionTriangles = bCollisionFiltered
+		? SanitizedCollisionTriangles
+		: InCollisionMeshData.Triangles;
+
+	if (bCollisionFiltered)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("ChunkActor (%d,%d): removed %d degenerate collision triangles before cooking."),
+			ChunkCoord.X, ChunkCoord.Y, RemovedCollisionTriangles);
+	}
+
+	if (InCollisionMeshData.IsEmpty() || CollisionTriangles.Num() == 0)
+	{
+		if (CollisionMesh)
+		{
+			CollisionMesh->ClearMeshSection(0);
+		}
+	}
+	else
+	{
+		FProcMeshSection* ExistingCollision = CollisionMesh ? CollisionMesh->GetProcMeshSection(0) : nullptr;
+		const bool bCanUpdateCollision = ExistingCollision != nullptr
+			&& ExistingCollision->ProcIndexBuffer.Num() == CollisionTriangles.Num()
+			&& FMemory::Memcmp(
+				ExistingCollision->ProcIndexBuffer.GetData(),
+				CollisionTriangles.GetData(),
+				static_cast<SIZE_T>(ExistingCollision->ProcIndexBuffer.Num()) * sizeof(int32)) == 0;
+
+		if (bCanUpdateCollision)
+		{
+			CollisionMesh->UpdateMeshSection_LinearColor(
+				0,
+				InCollisionMeshData.Vertices,
+				InCollisionMeshData.Normals,
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FLinearColor>(),
+				TArray<FProcMeshTangent>()
+			);
+		}
+		else if (CollisionMesh)
+		{
+			// CreateMeshSection replaces the section and cooks the new trimesh in one step.
+			CollisionMesh->CreateMeshSection_LinearColor(
+				0,
+				InCollisionMeshData.Vertices,
+				CollisionTriangles,
+				InCollisionMeshData.Normals,
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FVector2D>(),
+				TArray<FLinearColor>(),
+				TArray<FProcMeshTangent>(),
+				true, // generate collision
+				false // no vertex colours, no sRGB conversion
+			);
+		}
+	}
+
 	// Section 0 on NonSolidMesh: Non-solid blocks (torches, seeds) — QueryOnly collision
+	TArray<int32> SanitizedNonSolidTriangles;
+	int32 RemovedNonSolidTriangles = 0;
+	const bool bNonSolidFiltered = SanitizeMeshTriangles(
+		InNonSolidMeshData.Vertices,
+		InNonSolidMeshData.Triangles,
+		SanitizedNonSolidTriangles,
+		RemovedNonSolidTriangles);
+	const TArray<int32>& NonSolidTriangles = bNonSolidFiltered
+		? SanitizedNonSolidTriangles
+		: InNonSolidMeshData.Triangles;
+
+	if (bNonSolidFiltered)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("ChunkActor (%d,%d): removed %d non-solid degenerate triangles before collision."),
+			ChunkCoord.X, ChunkCoord.Y, RemovedNonSolidTriangles);
+	}
+
 	if (InNonSolidMeshData.IsEmpty())
 	{
 		if (NonSolidMesh)
@@ -1588,22 +1654,6 @@ void AChunkActor::ApplyPendingData()
 	}
 }
 
-void AChunkActor::ApplyPendingMesh()
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(AChunkActor_ApplyPendingMesh);
-
-	if (!bHasPendingMesh)
-	{
-		return;
-	}
-
-	ApplyMeshData(PendingSolidMeshData, PendingNonSolidMeshData);
-
-	PendingSolidMeshData.Reset();
-	PendingNonSolidMeshData.Reset();
-	bHasPendingMesh = false;
-}
-
 void AChunkActor::UpdateMesh()
 {
 	// Ensure pending generation data is applied before meshing.
@@ -1611,18 +1661,23 @@ void AChunkActor::UpdateMesh()
 	{
 		ApplyPendingData();
 	}
+
 	FChunkMeshData SolidMeshData;
 	FChunkMeshData NonSolidMeshData;
+	FChunkMeshData CollisionMeshData;
 	if (CVarSnapshotMesher.GetValueOnGameThread() != 0)
 	{
 		const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
 		FVoxelMesher::Generate(Snapshot, SolidMeshData, NonSolidMeshData);
+		FVoxelCollisionMesher::Generate(Snapshot, CollisionMeshData);
 	}
 	else
 	{
 		GenerateMeshData(SolidMeshData, NonSolidMeshData);
+		const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
+		FVoxelCollisionMesher::Generate(Snapshot, CollisionMeshData);
 	}
-	ApplyMeshData(SolidMeshData, NonSolidMeshData);
+	ApplyMeshData(SolidMeshData, NonSolidMeshData, CollisionMeshData);
 }
 
 void AChunkActor::SetMaterial(UMaterialInterface* Material)

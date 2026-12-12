@@ -37,6 +37,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "World/VoxelCollisionMesher.h"
 #include "World/VoxelMesher.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWorldGenerator, Log, All);
@@ -46,6 +47,7 @@ struct FVoxelMeshResult
 {
 	FChunkMeshData Solid;
 	FChunkMeshData NonSolid;
+	FChunkMeshData Collision;
 };
 
 namespace
@@ -339,6 +341,7 @@ void AWorldGenerator::Tick(float DeltaTime)
 	ProcessGenerationQueue();
 	ProcessNeighborRemeshes();
 	ProcessRemeshQueue();
+	GuardPlayerCollision();
 	UpdateTargetBlockHighlight();
 	EnsureDestroySystemConfigured();
 	EnsureDropItemBound();
@@ -1200,6 +1203,7 @@ void AWorldGenerator::ProcessCompletedSnapshotMeshes()
 				const bool bApplied = Chunk->ApplyMeshResult(
 					Pending.Result->Solid,
 					Pending.Result->NonSolid,
+					Pending.Result->Collision,
 					Pending.Snapshot->DataRevision);
 				LastFrameStats.MeshMs += (FPlatformTime::Seconds() - MeshStartSeconds) * 1000.0;
 				if (bApplied)
@@ -1802,6 +1806,7 @@ void AWorldGenerator::BeginSnapshotMesh(AChunkActor* Chunk)
 		{
 			TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_SnapshotMeshWorker);
 			FVoxelMesher::Generate(*Snapshot, Result->Solid, Result->NonSolid);
+			FVoxelCollisionMesher::Generate(*Snapshot, Result->Collision);
 		});
 	PendingSnapshotMeshes.Add(MoveTemp(Pending));
 }
@@ -2272,6 +2277,79 @@ void AWorldGenerator::LogLoadProgress()
 		PendingSnapshotMeshes.Num(),
 		RemeshQueue.Num(),
 		PendingNeighborRemeshes.Num());
+}
+
+bool AWorldGenerator::IsChunkCollisionReady(const FChunkCoord& Coord) const
+{
+	const AChunkActor* Chunk = ActiveChunks.FindRef(Coord);
+	return IsValid(Chunk) && Chunk->HasGeneratedData() && Chunk->HasCollisionSection();
+}
+
+void AWorldGenerator::GuardPlayerCollision()
+{
+	if (!bPlayerReleased)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+
+	const FVector Location = Pawn->GetActorLocation();
+	const FChunkCoord Coord = WorldLocationToChunkCoord(Location);
+	const AChunkActor* Chunk = ActiveChunks.FindRef(Coord);
+	const bool bCollisionReady = IsValid(Chunk)
+		&& Chunk->HasGeneratedData()
+		&& Chunk->HasCollisionSection();
+
+	UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>();
+	if (!bCollisionReady)
+	{
+		if (!bPlayerCollisionWait)
+		{
+			bPlayerCollisionWait = true;
+			LastSafePlayerLocation = Location;
+			if (Movement)
+			{
+				Movement->StopMovementImmediately();
+				Movement->DisableMovement();
+			}
+			UE_LOG(LogWorldGenerator, Log,
+				TEXT("WorldGenerator: waiting for collision at chunk (%d,%d)."),
+				Coord.X, Coord.Y);
+		}
+
+		// If the pawn already crossed into the missing chunk and is sinking, keep it at the
+		// last safe location instead of letting it fall through the world.
+		if (Location.Z < LastSafePlayerLocation.Z - 2.0f * BlockScale)
+		{
+			Pawn->SetActorLocation(
+				LastSafePlayerLocation,
+				false,
+				nullptr,
+				ETeleportType::TeleportPhysics);
+		}
+		return;
+	}
+
+	if (bPlayerCollisionWait)
+	{
+		bPlayerCollisionWait = false;
+		if (Movement)
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+		UE_LOG(LogWorldGenerator, Log,
+			TEXT("WorldGenerator: collision ready at chunk (%d,%d); player resumed."),
+			Coord.X, Coord.Y);
+	}
+
+	LastSafePlayerLocation = Location;
 }
 
 bool AWorldGenerator::IsWorldLoadComplete() const
