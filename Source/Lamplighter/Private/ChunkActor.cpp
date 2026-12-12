@@ -1,4 +1,12 @@
 #include "ChunkActor.h"
+
+#include "World/VoxelMesher.h"
+
+static TAutoConsoleVariable<int32> CVarSnapshotMesher(
+	TEXT("mdw.Voxel.SnapshotMesher"),
+	0,
+	TEXT("Use the pure snapshot mesher synchronously on the Game Thread (0 = legacy mesher)."),
+	ECVF_Default);
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "WorldGenerator.h"
 #include "MiningQueueSystem.h"
@@ -173,6 +181,86 @@ FVoxelChunkSnapshot AChunkActor::CaptureSnapshot() const
 	Snapshot.HeightMap = HeightMap;
 	Snapshot.Metadata = BlockMetadata;
 	return Snapshot;
+}
+
+FVoxelChunkSnapshot AChunkActor::BuildMeshSnapshot() const
+{
+	FVoxelChunkSnapshot Snapshot = CaptureSnapshot();
+	Snapshot.bHasWorldTables = WorldGenerator.IsValid();
+	Snapshot.bEnableSurfaceBlending = bEnableTopTextureBlending && Snapshot.bHasWorldTables;
+	Snapshot.bStochasticTopUVs = bStochasticTopUVs;
+
+	constexpr int32 Padded = FVoxelChunkSnapshot::PaddedWidth;
+	Snapshot.PaddedBlocks.SetNumZeroed(Padded * Padded * ChunkHeight);
+	for (int32 Z = 0; Z < ChunkHeight; ++Z)
+	{
+		for (int32 Y = -1; Y <= CHUNK_SIZE_Y; ++Y)
+		{
+			for (int32 X = -1; X <= CHUNK_SIZE_X; ++X)
+			{
+				uint8 BlockID = 0;
+				if (X >= 0 && X < CHUNK_SIZE_X && Y >= 0 && Y < CHUNK_SIZE_Y)
+				{
+					BlockID = GetBlock(X, Y, Z);
+				}
+				else if (WorldGenerator.IsValid())
+				{
+					WorldGenerator->GetVoxelAt(
+						ChunkCoord.X * CHUNK_SIZE_X + X,
+						ChunkCoord.Y * CHUNK_SIZE_Y + Y,
+						Z,
+						BlockID);
+				}
+				Snapshot.PaddedBlocks[(X + 1) + (Y + 1) * Padded + Z * Padded * Padded] = BlockID;
+			}
+		}
+	}
+
+	Snapshot.FaceTextures.SetNumZeroed(256 * 6);
+	Snapshot.TransparentBlocks.SetNumZeroed(256);
+	Snapshot.IsotropicBlocks.SetNumZeroed(256);
+	if (Snapshot.bHasWorldTables)
+	{
+		const int32 HighestBlockID = static_cast<int32>(EBlockType::Electric_Lamp);
+		for (int32 BlockID = 0; BlockID <= HighestBlockID; ++BlockID)
+		{
+			const uint8 ID = static_cast<uint8>(BlockID);
+			for (int32 Face = 0; Face < 6; ++Face)
+			{
+				Snapshot.FaceTextures[BlockID * 6 + Face] = WorldGenerator->GetTextureForBlock(
+					ID, static_cast<EBlockFace>(Face));
+			}
+			Snapshot.TransparentBlocks[BlockID] = WorldGenerator->IsBlockTransparent(ID) ? 1 : 0;
+			Snapshot.IsotropicBlocks[BlockID] = WorldGenerator->IsTopFaceIsotropic(ID) ? 1 : 0;
+		}
+	}
+
+	if (Snapshot.bEnableSurfaceBlending)
+	{
+		WorldGenerator->GetSurfaceMaterialWeightGrid(
+			ChunkCoord.X * CHUNK_SIZE_X,
+			ChunkCoord.Y * CHUNK_SIZE_Y,
+			CHUNK_SIZE_X,
+			CHUNK_SIZE_Y,
+			Snapshot.GrassWeights,
+			Snapshot.SandWeights,
+			Snapshot.StoneWeights);
+	}
+
+	return Snapshot;
+}
+
+bool AChunkActor::ApplyMeshResult(
+	const FChunkMeshData& InSolidMeshData,
+	const FChunkMeshData& InNonSolidMeshData,
+	const int32 InRevision)
+{
+	if (InRevision != DataRevision)
+	{
+		return false;
+	}
+	ApplyMeshData(InSolidMeshData, InNonSolidMeshData);
+	return true;
 }
 
 bool AChunkActor::ApplySnapshot(const FVoxelChunkSnapshot& Snapshot)
@@ -1338,7 +1426,15 @@ void AChunkActor::UpdateMesh()
 	}
 	FChunkMeshData SolidMeshData;
 	FChunkMeshData NonSolidMeshData;
-	GenerateMeshData(SolidMeshData, NonSolidMeshData);
+	if (CVarSnapshotMesher.GetValueOnGameThread() != 0)
+	{
+		const FVoxelChunkSnapshot Snapshot = BuildMeshSnapshot();
+		FVoxelMesher::Generate(Snapshot, SolidMeshData, NonSolidMeshData);
+	}
+	else
+	{
+		GenerateMeshData(SolidMeshData, NonSolidMeshData);
+	}
 	ApplyMeshData(SolidMeshData, NonSolidMeshData);
 }
 

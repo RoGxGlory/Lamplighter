@@ -883,6 +883,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet implemented**: worker meshing over snapshots, worker terrain generation, cancellation,
   epoch/revision-aware result queues, benchmark comparison.
 
+### 27. Snapshot mesher and async publication (VOX-03b)
+
+- **Pure mesher**: `FVoxelMesher` consumes `FVoxelChunkSnapshot` only. Texture/transparency/
+  isotropy tables, the 18×18 X/Y border and the 17×17 biome blend weights are captured by
+  `AChunkActor::BuildMeshSnapshot`. The legacy actor mesher remains the default.
+- **Parity**: `Lamplighter.Voxel.MesherParity` compares the legacy and snapshot meshers on a
+  synthetic chunk (stone/grass/glass/leaves/torch); vertex, triangle, normal, UV, color and
+  tangent buffers must match.
+- **Publication**: `ApplyMeshResult` accepts a worker result only when its snapshot
+  `DataRevision` equals the live `DataRevision`; stale results are dropped.
+- **CVars**: `mdw.Voxel.SnapshotMesher` (sync pure mesher, default 0) and
+  `mdw.Voxel.AsyncSnapshotMesh` (worker meshing for newly generated chunks, default 0). The async
+  path uses `Async(ThreadPool)` for the prototype and publishes on the Game Thread.
+- **PIE**: with the async CVar on, streaming produced no Error lines and rendered correctly at
+  ~99–112 FPS; evidence in `production/evidence/vox-03b-async-mesh-2026-12-12.md`.
+- **Tests**: `Lamplighter.Voxel.MesherParity`; suite 79/79.
+- **Reference**: ADR-0011/0012. Not yet: UE::Tasks, cancellation, priorities, byte budgets,
+  player-edit async remesh, VoxelBench before/after, default enablement.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

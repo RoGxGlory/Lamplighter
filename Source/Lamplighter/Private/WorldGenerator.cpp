@@ -35,8 +35,16 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "World/VoxelMesher.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWorldGenerator, Log, All);
+
+/** Plain worker output for one snapshot mesh job. */
+struct FVoxelMeshResult
+{
+	FChunkMeshData Solid;
+	FChunkMeshData NonSolid;
+};
 
 namespace
 {
@@ -52,6 +60,12 @@ namespace
 
 	/** Material Parameter Collection that carries the runtime world knobs read by M_Global. */
 	const TCHAR* const GWorldCollectionPath = TEXT("/Game/Materials/MPC_World.MPC_World");
+
+	TAutoConsoleVariable<int32> CVarAsyncSnapshotMesh(
+		TEXT("mdw.Voxel.AsyncSnapshotMesh"),
+		0,
+		TEXT("Build chunk meshes on a worker from immutable snapshots (0 = synchronous legacy path)."),
+		ECVF_Default);
 
 	FAutoConsoleCommandWithWorld GPowerGiveKitCommand(
 		TEXT("mdw.Power.GiveKit"),
@@ -1121,6 +1135,43 @@ void AWorldGenerator::ProcessCompletedAsyncGens()
 	}
 }
 
+void AWorldGenerator::ProcessCompletedSnapshotMeshes()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedSnapshotMeshes);
+
+	const double BudgetStartSeconds = FPlatformTime::Seconds();
+	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
+
+	for (int32 i = PendingSnapshotMeshes.Num() - 1; i >= 0; --i)
+	{
+		FPendingSnapshotMesh& Pending = PendingSnapshotMeshes[i];
+		if (!Pending.Future.IsReady())
+		{
+			continue;
+		}
+
+		const double ElapsedMs = (FPlatformTime::Seconds() - BudgetStartSeconds) * 1000.0;
+		if (ElapsedMs >= BudgetMs && i < PendingSnapshotMeshes.Num() - 1)
+		{
+			break;
+		}
+
+		AChunkActor* Chunk = Pending.Chunk.Get();
+		if (IsValid(Chunk) && Pending.Snapshot.IsValid() && Pending.Result.IsValid())
+		{
+			if (Chunk->ApplyMeshResult(
+				Pending.Result->Solid,
+				Pending.Result->NonSolid,
+				Pending.Snapshot->DataRevision))
+			{
+				UpdateNeighborChunkMeshes(Pending.Coord);
+			}
+		}
+
+		PendingSnapshotMeshes.RemoveAt(i);
+	}
+}
+
 void AWorldGenerator::ProcessCompletedAsyncMeshes()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_ProcessCompletedAsyncMeshes);
@@ -1169,6 +1220,7 @@ void AWorldGenerator::ProcessGenerationQueue()
 
 	// Drain completed async generations first (budget-bounded upload on the game thread).
 	ProcessCompletedAsyncGens();
+	ProcessCompletedSnapshotMeshes();
 
 	const double BudgetStartSeconds = FPlatformTime::Seconds();
 	const double BudgetMs = static_cast<double>(FMath::Max(MaxGenerationTimeMs, 0.5f));
@@ -1211,7 +1263,30 @@ void AWorldGenerator::ProcessGenerationQueue()
 			{
 				GenerateChunkData(Chunk);
 				Chunk->ApplyPendingData();
-				Chunk->UpdateMesh();
+
+				if (CVarAsyncSnapshotMesh.GetValueOnGameThread() != 0)
+				{
+					TSharedPtr<FVoxelChunkSnapshot> Snapshot =
+						MakeShared<FVoxelChunkSnapshot>(Chunk->BuildMeshSnapshot());
+					TSharedPtr<FVoxelMeshResult> Result = MakeShared<FVoxelMeshResult>();
+
+					FPendingSnapshotMesh Pending;
+					Pending.Coord = Coord;
+					Pending.Chunk = Chunk;
+					Pending.Snapshot = Snapshot;
+					Pending.Result = Result;
+					Pending.Future = Async(EAsyncExecution::ThreadPool,
+						[Snapshot, Result]()
+						{
+							TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_SnapshotMeshWorker);
+							FVoxelMesher::Generate(*Snapshot, Result->Solid, Result->NonSolid);
+						});
+					PendingSnapshotMeshes.Add(MoveTemp(Pending));
+				}
+				else
+				{
+					Chunk->UpdateMesh();
+				}
 			}
 			LastFrameStats.GenerationMs += (FPlatformTime::Seconds() - GenerationStartSeconds) * 1000.0;
 

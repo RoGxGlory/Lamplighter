@@ -15,6 +15,7 @@
 #include "World/ChunkSimulationDomains.h"
 #include "World/WorldSaveSystem.h"
 #include "World/POILayout.h"
+#include "World/VoxelChunkSnapshot.h"
 #include "WorldGenerator.generated.h"
 
 class AChunkActor;
@@ -25,6 +26,7 @@ class UEnhancedInputComponent;
 class UInputAction;
 class UMaterialParameterCollection;
 class UPointLightComponent;
+struct FVoxelMeshResult;
 
 /** Fired once per attack on a valid block target. Hook for swing animations and per-hit dig sounds/particles. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnToolStrike, FIntVector, VoxelCoord, uint8, BlockID, FVector, WorldLocation);
@@ -914,6 +916,17 @@ private:
 	};
 	TArray<FPendingAsyncChunkMesh> PendingAsyncMeshes;
 
+	/** Worker mesh built from an immutable snapshot; published only if the revision matches. */
+	struct FPendingSnapshotMesh
+	{
+		FChunkCoord Coord;
+		TWeakObjectPtr<AChunkActor> Chunk;
+		TSharedPtr<FVoxelChunkSnapshot> Snapshot;
+		TSharedPtr<FVoxelMeshResult> Result;
+		TFuture<void> Future;
+	};
+	TArray<FPendingSnapshotMesh> PendingSnapshotMeshes;
+
 	FChunkCoord CurrentPlayerChunkCoord;
 	bool bHasPlayerCoord = false;
 
@@ -1012,6 +1025,9 @@ private:
 
 	void UpdateChunkStreaming();
 	void ProcessGenerationQueue();
+
+	/** Drain revision-validated snapshot mesh jobs (mdw.Voxel.AsyncSnapshotMesh). */
+	void ProcessCompletedSnapshotMeshes();
 	void ProcessCompletedAsyncGens();
 	void ProcessCompletedAsyncMeshes();
 

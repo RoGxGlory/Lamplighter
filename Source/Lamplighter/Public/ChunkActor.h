@@ -99,11 +99,20 @@ public:
 	/** Copy the chunk into a worker-safe, immutable value. Game Thread only. */
 	FVoxelChunkSnapshot CaptureSnapshot() const;
 
+	/** Capture the chunk plus the lookup tables and border needed by FVoxelMesher. */
+	FVoxelChunkSnapshot BuildMeshSnapshot() const;
+
 	/**
 	 * Publish a snapshot into this chunk. Older revisions are rejected as stale.
 	 * Game Thread only; callers remesh after a successful apply.
 	 */
 	bool ApplySnapshot(const FVoxelChunkSnapshot& Snapshot);
+
+	/** Apply a worker mesh result only if the chunk data revision still matches. */
+	bool ApplyMeshResult(
+		const FChunkMeshData& InSolidMeshData,
+		const FChunkMeshData& InNonSolidMeshData,
+		int32 InRevision);
 
 	/**
 	 * Diagnostic mask recording which `ECaveArchetype` carved each voxel (Size: 16 * 16 * ChunkHeight).
