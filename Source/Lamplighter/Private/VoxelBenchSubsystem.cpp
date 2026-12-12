@@ -145,6 +145,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchOpenInventory = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchOpenInventory"));
 	bBenchPowerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPowerTest"));
 	bBenchPurgePower = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgePower"));
+	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -448,6 +449,21 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			ResolveGenerator()->PurgePowerTestNetwork();
 			ResolveGenerator()->SaveWorld();
 		}
+		if (bBenchFurnaceTest && Pawn)
+		{
+			AWorldGenerator* BenchGenerator = ResolveGenerator();
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 7, 8, Remaining);
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 1005, 8, Remaining);
+			BenchGenerator->ServiceFurnaceFromInventory(Pawn);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
+				{
+					Furnace->ShowFurnace(BenchGenerator);
+				}
+			}
+		}
 	}
 
 	if (bBenchPowerTest)
@@ -468,6 +484,12 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		{
 			ResolveGenerator()->DebugRemovePowerNetwork();
 		}
+	}
+
+	if (bBenchFurnaceTest && Rows.Num() == 200)
+	{
+		// Include Slate/UMG so the native furnace panel is in the capture.
+		FScreenshotRequest::RequestScreenshot(TEXT("furnace-panel"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

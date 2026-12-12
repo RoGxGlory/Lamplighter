@@ -125,6 +125,9 @@ private:
 	/** Purge the debug power network left in the saved world (one-shot maintenance run). */
 	bool bBenchPurgePower = false;
 
+	/** Load the item furnace and open its native panel for a screenshot. */
+	bool bBenchFurnaceTest = false;
+
 	bool bBenchSetupApplied = false;
 
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */

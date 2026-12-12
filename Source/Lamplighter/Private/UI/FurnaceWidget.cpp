@@ -1,0 +1,292 @@
+#include "UI/FurnaceWidget.h"
+
+#define LOCTEXT_NAMESPACE "FurnaceWidget"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "CraftingSmeltingSystem.h"
+#include "GameFramework/PlayerController.h"
+#include "Items/ItemRegistry.h"
+#include "UI/LamplighterUIStyle.h"
+#include "WorldGenerator.h"
+
+namespace
+{
+	FText ItemStackText(const int32 ItemID, const int32 Count)
+	{
+		if (ItemID <= 0 || Count <= 0)
+		{
+			return FText::GetEmpty();
+		}
+		return FText::FromString(FString::Printf(
+			TEXT("%s  ×%d"),
+			*FItemRegistry::Get().GetDisplayName(ItemID).ToString(),
+			Count));
+	}
+
+	UTextBlock* MakeFurnaceLabel(UWidgetTree* Tree, const TCHAR* Name, const FText& Text, const FLinearColor& Color)
+	{
+		UTextBlock* Label = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+		Label->SetText(Text);
+		Label->SetFont(LamplighterUI::MonoFont(10));
+		Label->SetColorAndOpacity(FSlateColor(Color));
+		return Label;
+	}
+
+	UTextBlock* MakeFurnaceValue(UWidgetTree* Tree, const TCHAR* Name)
+	{
+		UTextBlock* Value = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+		Value->SetFont(LamplighterUI::MonoFont(14));
+		Value->SetColorAndOpacity(FSlateColor(LamplighterUI::Bone()));
+		return Value;
+	}
+
+	UButton* MakeFurnaceButton(UWidgetTree* Tree, const TCHAR* Name, const FText& Text)
+	{
+		UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		Button->SetBackgroundColor(LamplighterUI::Raised());
+		UTextBlock* Label = Tree->ConstructWidget<UTextBlock>();
+		Label->SetText(Text);
+		Label->SetFont(LamplighterUI::MonoFont(11));
+		Label->SetColorAndOpacity(FSlateColor(LamplighterUI::Bone()));
+		Button->AddChild(Label);
+		return Button;
+	}
+}
+
+TSharedRef<SWidget> UFurnaceWidget::RebuildWidget()
+{
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		BuildLayout();
+	}
+	return Super::RebuildWidget();
+}
+
+void UFurnaceWidget::BuildLayout()
+{
+	using namespace LamplighterUI;
+
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+	WidgetTree->RootWidget = Root;
+
+	UBorder* Scrim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Scrim"));
+	Scrim->SetBrushColor(FLinearColor(0.043f, 0.055f, 0.067f, 0.55f));
+	if (UCanvasPanelSlot* ScrimSlot = Root->AddChildToCanvas(Scrim))
+	{
+		ScrimSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		ScrimSlot->SetOffsets(FMargin(0.f));
+	}
+
+	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
+	Panel->SetBrushColor(Surface());
+	Panel->SetPadding(FMargin(32.f, 28.f));
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
+	{
+		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PanelSlot->SetAutoSize(true);
+	}
+
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
+	Panel->SetContent(Box);
+
+	USizeBox* RailSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RailSize"));
+	RailSize->SetHeightOverride(2.f);
+	UBorder* Rail = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Rail"));
+	Rail->SetBrushColor(Sodium());
+	RailSize->SetContent(Rail);
+	Box->AddChildToVerticalBox(RailSize);
+
+	UTextBlock* Kicker = MakeFurnaceLabel(WidgetTree, TEXT("Kicker"),
+		LOCTEXT("FurnaceKicker", "FIELD KIT"), Ash());
+	if (UVerticalBoxSlot* KickerSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(Kicker)))
+	{
+		KickerSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
+	}
+
+	UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Title"));
+	Title->SetText(LOCTEXT("FurnaceTitle", "FOURNAGE"));
+	Title->SetFont(DisplayFont(26, 36));
+	Title->SetColorAndOpacity(FSlateColor(Bone()));
+	Box->AddChildToVerticalBox(Title);
+
+	auto AddRow = [this, Box](const TCHAR* LabelName, const FText& LabelText, TObjectPtr<UTextBlock>& OutValue)
+	{
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(Row)))
+		{
+			RowSlot->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+		}
+		UTextBlock* Label = MakeFurnaceLabel(WidgetTree, LabelName, LabelText, Ash());
+		if (UHorizontalBoxSlot* LabelSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(Label)))
+		{
+			LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			LabelSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		OutValue = MakeFurnaceValue(WidgetTree, *FString::Printf(TEXT("%sValue"), LabelName));
+		if (UHorizontalBoxSlot* ValueSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(OutValue)))
+		{
+			ValueSlot->SetHorizontalAlignment(HAlign_Right);
+			ValueSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	};
+
+	AddRow(TEXT("InputLabel"), LOCTEXT("FurnaceInput", "MINERAI"), InputText);
+	AddRow(TEXT("FuelLabel"), LOCTEXT("FurnaceFuel", "CARBURANT"), FuelText);
+	AddRow(TEXT("OutputLabel"), LOCTEXT("FurnaceOutput", "SORTIE"), OutputText);
+
+	CookBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("CookBar"));
+	CookBar->SetPercent(0.0f);
+	CookBar->SetFillColorAndOpacity(Sodium());
+	if (UVerticalBoxSlot* CookSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(CookBar)))
+	{
+		CookSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
+	}
+
+	StatusText = MakeFurnaceLabel(WidgetTree, TEXT("Status"), FText::GetEmpty(), Ash());
+	if (UVerticalBoxSlot* StatusSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(StatusText)))
+	{
+		StatusSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	}
+
+	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Buttons"));
+	if (UVerticalBoxSlot* ButtonsSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(Buttons)))
+	{
+		ButtonsSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
+	}
+
+	CollectButton = MakeFurnaceButton(WidgetTree, TEXT("CollectButton"), LOCTEXT("FurnaceCollect", "RÉCUPÉRER"));
+	CollectButton->OnClicked.AddDynamic(this, &UFurnaceWidget::HandleCollect);
+	if (UHorizontalBoxSlot* CollectSlot = Cast<UHorizontalBoxSlot>(Buttons->AddChildToHorizontalBox(CollectButton)))
+	{
+		CollectSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+	}
+
+	CloseButton = MakeFurnaceButton(WidgetTree, TEXT("CloseButton"), LOCTEXT("FurnaceClose", "FERMER"));
+	CloseButton->OnClicked.AddDynamic(this, &UFurnaceWidget::HandleClose);
+	Buttons->AddChildToHorizontalBox(CloseButton);
+}
+
+void UFurnaceWidget::ShowFurnace(AWorldGenerator* Generator)
+{
+	FurnaceGenerator = Generator;
+	SetVisibility(ESlateVisibility::Visible);
+	RefreshAccumulator = 0.0f;
+	RefreshFromFurnace();
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(TakeWidget());
+		PC->SetInputMode(Mode);
+		PC->bShowMouseCursor = true;
+	}
+}
+
+void UFurnaceWidget::HideFurnace()
+{
+	SetVisibility(ESlateVisibility::Collapsed);
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		FInputModeGameOnly Mode;
+		PC->SetInputMode(Mode);
+		PC->bShowMouseCursor = false;
+	}
+}
+
+void UFurnaceWidget::NativeTick(const FGeometry& MyGeometry, const float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (!IsVisible())
+	{
+		return;
+	}
+
+	RefreshAccumulator += InDeltaTime;
+	if (RefreshAccumulator >= 0.25f)
+	{
+		RefreshAccumulator = 0.0f;
+		RefreshFromFurnace();
+	}
+}
+
+void UFurnaceWidget::RefreshFromFurnace()
+{
+	AWorldGenerator* Generator = FurnaceGenerator.Get();
+	UCraftingSmeltingSystem* Smelting = Generator ? Generator->CraftingSmeltingSystem : nullptr;
+	if (!Smelting)
+	{
+		if (InputText) InputText->SetText(FText::FromString(TEXT("—")));
+		if (FuelText) FuelText->SetText(FText::FromString(TEXT("—")));
+		if (OutputText) OutputText->SetText(FText::FromString(TEXT("—")));
+		if (StatusText) StatusText->SetText(LOCTEXT("FurnaceNoSystem", "FOUR INDISPONIBLE"));
+		if (CookBar) CookBar->SetPercent(0.0f);
+		return;
+	}
+
+	if (InputText)
+	{
+		InputText->SetText(Smelting->ItemInputCount > 0
+			? ItemStackText(Smelting->ItemInputID, Smelting->ItemInputCount)
+			: LOCTEXT("FurnaceEmpty", "VIDE"));
+	}
+	if (FuelText)
+	{
+		FuelText->SetText(Smelting->ItemFuelCount > 0
+			? ItemStackText(Smelting->ItemFuelID, Smelting->ItemFuelCount)
+			: LOCTEXT("FurnaceEmpty", "VIDE"));
+	}
+	if (OutputText)
+	{
+		OutputText->SetText(Smelting->ItemOutputCount > 0
+			? ItemStackText(Smelting->ItemOutputID, Smelting->ItemOutputCount)
+			: LOCTEXT("FurnaceEmpty", "VIDE"));
+	}
+
+	const float CookTime = FMath::Max(0.1f, Smelting->DefaultCookTimeSeconds);
+	if (CookBar)
+	{
+		CookBar->SetPercent(FMath::Clamp(Smelting->ItemCookProgress / CookTime, 0.0f, 1.0f));
+	}
+	if (StatusText)
+	{
+		if (Smelting->ItemBurnRemaining > 0.0f)
+		{
+			StatusText->SetText(FText::FromString(FString::Printf(
+				TEXT("FLAMME %.0f s  ·  FOURNAISE ACTIVE"),
+				Smelting->ItemBurnRemaining)));
+		}
+		else
+		{
+			StatusText->SetText(LOCTEXT("FurnaceIdle", "FOURNAISE EN ATTENTE DE CARBURANT"));
+		}
+	}
+}
+
+void UFurnaceWidget::HandleCollect()
+{
+	if (AWorldGenerator* Generator = FurnaceGenerator.Get())
+	{
+		Generator->ServiceFurnaceFromInventory(GetOwningPlayerPawn());
+		RefreshFromFurnace();
+	}
+}
+
+void UFurnaceWidget::HandleClose()
+{
+	HideFurnace();
+}
+
+#undef LOCTEXT_NAMESPACE

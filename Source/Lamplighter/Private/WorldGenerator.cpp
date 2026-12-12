@@ -29,6 +29,8 @@
 #include "InputAction.h"
 #include "PlayerVitalSystem.h"
 #include "UI/LoadingScreenManager.h"
+#include "UI/FurnaceWidget.h"
+#include "UI/GameplayPlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Power/PowerRules.h"
@@ -5430,6 +5432,13 @@ bool AWorldGenerator::InteractWithTargetBlock()
 				else if (BlockID == static_cast<uint8>(EBlockType::Furnace) || BlockID == 16)
 				{
 					const bool bServiced = ServiceFurnaceFromInventory(PC->GetPawn());
+					if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+					{
+						if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
+						{
+							Furnace->ShowFurnace(this);
+						}
+					}
 					UE_LOG(LogTemp, Log,
 						TEXT("WorldGenerator: Interacted with Furnace at (%d, %d, %d); native service=%d"),
 						BX, BY, BZ, bServiced ? 1 : 0);

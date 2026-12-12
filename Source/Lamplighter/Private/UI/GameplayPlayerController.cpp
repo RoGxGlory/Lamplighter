@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "PlayerVitalSystem.h"
 #include "UI/CombatFeedbackWidget.h"
+#include "UI/FurnaceWidget.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
@@ -93,6 +94,13 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		InventoryWidget->AddToViewport(40);
 		InventoryWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	FurnaceWidget = CreateWidget<UFurnaceWidget>(this, UFurnaceWidget::StaticClass());
+	if (FurnaceWidget)
+	{
+		FurnaceWidget->AddToViewport(45);
+		FurnaceWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());

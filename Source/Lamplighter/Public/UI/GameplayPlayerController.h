@@ -12,6 +12,7 @@
 
 class UCombatCueSubsystem;
 class UCombatFeedbackWidget;
+class UFurnaceWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 
@@ -57,6 +58,10 @@ public:
 	/** Inventory panel for diagnostics/PIE. */
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UInventoryWidget* GetInventoryWidget() const { return InventoryWidget; }
+
+	/** Item furnace panel. */
+	UFUNCTION(BlueprintPure, Category = "UI")
+	UFurnaceWidget* GetFurnaceWidget() const { return FurnaceWidget; }
 
 	/** Console/debug: toggle the native inventory panel (screenshots/tests). */
 	UFUNCTION(Exec)
@@ -109,6 +114,9 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UCombatFeedbackWidget> CombatFeedbackWidget;
+
+	UPROPERTY()
+	TObjectPtr<UFurnaceWidget> FurnaceWidget;
 
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;
