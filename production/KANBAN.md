@@ -412,6 +412,7 @@ M0 and the current sprint, so the board does not re-open them:
 - VOX-04c - worker-extracted torch/lamp sources, cached light queries and exact direct sky scan; 92/92; mob bench 86 mobs, GT p50 4.47 ms, 0 stuck/falls/errors (ADR-0039) (2026-12-12).
 - ITEM-01a - JSON item registry, item-id quick slots with legacy block mirror, save v3, registry icons/names, `mdw.Items.Give`; 95/95; Iron Ingot inventory screenshot (ADR-0040) (2026-12-12).
 - ITEM-01b - item-id smelting recipes/API (ore→ingot/charcoal, coal/charcoal fuel), `SmeltItemById` + `mdw.Smelt`; legacy BP path unchanged; 96/96 (2026-12-12).
+- ITEM-02a - generic item pickups: ItemID authoritative, icon-proxy mini-cube, merge by item id, non-block drops; 97/97 (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).

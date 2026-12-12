@@ -39,7 +39,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UProceduralMeshComponent* MiniBlockMesh;
 
-	/** ID of the block represented by this pickup (e.g. 5 = Wood Log, 1 = Dirt) */
+	/** Stable item id (authoritative; 1..255 blocks, 1000+ non-block items). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup", meta = (ExposeOnSpawn = true))
+	int32 ItemID = 0;
+
+	/** Display block id (identity for block items, provisional icon proxy for items). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup", meta = (ExposeOnSpawn = true))
 	uint8 BlockID = 1;
 
@@ -76,6 +80,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Pickup")
 	void InitializePickup(uint8 InBlockID, int32 InCount = 1, UMaterialInterface* InMaterial = nullptr);
+
+	/**
+	 * Item-id variant. The identity is ItemID; BlockID becomes the display/icon proxy
+	 * (the item's block id, or its provisional icon block for non-block items).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Pickup")
+	void InitializePickupById(int32 InItemID, int32 InCount = 1, UMaterialInterface* InMaterial = nullptr);
 
 	/** Current 3D velocity while in flight */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pickup|Physics")

@@ -1108,11 +1108,16 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Smelting (ITEM-01b)**: `GetSmeltResultItem` maps 7→1001, 9→1002, 5→1006, 27→1005, 18→21,
   3→4; coal/charcoal 80 s, log 15 s, planks 10 s. `SmeltItemById` + `mdw.Smelt` use the same burn
   timer. The legacy block-id furnace path is unchanged; the BP furnace UI wiring remains.
-- **Not yet**: furnace UI item wiring, item pickups/drop and containers (ITEM-02), legacy HUD
-  showing non-block items.
-- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `Lamplighter.Save.QuickSlotItemID`,
-  `Lamplighter.Crafting.ItemIdRecipes`; suite **96/96**. ADR-0040; evidence
-  `production/evidence/item-01a-registry-2026-12-12.md` and `item-01b-recipes-2026-12-12.md`.
+- **Pickups (ITEM-02a)**: `ABlockItemPickup.ItemID` is authoritative; `BlockID` is the
+  display/icon proxy (block id or provisional icon block). `InitializePickupById` uses the
+  registry for identity/max stack and the proxy texture for the mini-cube; world merge and the
+  inventory grant use ItemID. `DropItemFromInventory` now drops non-block items.
+- **Not yet**: furnace UI item wiring, container records/UI, item view model/drag-drop, authored
+  item meshes/icons, legacy HUD showing non-block items.
+- **Tests**: `Lamplighter.Items.Registry`, `.QuickSlotItemID`, `.PickupInitialization`,
+  `Lamplighter.Save.QuickSlotItemID`, `Lamplighter.Crafting.ItemIdRecipes`; suite **97/97**.
+  ADR-0040; evidence `item-01a-registry-2026-12-12.md`, `item-01b-recipes-2026-12-12.md`,
+  `item-02a-pickups-2026-12-12.md`.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

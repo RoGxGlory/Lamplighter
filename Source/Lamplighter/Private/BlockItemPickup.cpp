@@ -1,6 +1,7 @@
 #include "BlockItemPickup.h"
 #include "WorldGenerator.h"
 #include "QuickSlotsInventorySystem.h"
+#include "Items/ItemRegistry.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UObject/UObjectIterator.h"
@@ -43,7 +44,14 @@ void ABlockItemPickup::BeginPlay()
 
 	if (MiniBlockMesh->GetNumSections() == 0)
 	{
-		InitializePickup(BlockID, ItemCount, nullptr);
+		if (ItemID > 0)
+		{
+			InitializePickupById(ItemID, ItemCount, nullptr);
+		}
+		else
+		{
+			InitializePickup(BlockID, ItemCount, nullptr);
+		}
 	}
 }
 
@@ -199,7 +207,7 @@ void ABlockItemPickup::CheckNearbyStackMerging()
 			continue;
 		}
 
-		if (Other->BlockID != this->BlockID)
+		if (Other->ItemID != this->ItemID)
 		{
 			continue;
 		}
@@ -271,8 +279,21 @@ void ABlockItemPickup::UpdatePileMesh()
 
 void ABlockItemPickup::InitializePickup(uint8 InBlockID, int32 InCount, UMaterialInterface* InMaterial)
 {
-	BlockID = InBlockID;
+	InitializePickupById(static_cast<int32>(InBlockID), InCount, InMaterial);
+}
+
+void ABlockItemPickup::InitializePickupById(int32 InItemID, int32 InCount, UMaterialInterface* InMaterial)
+{
+	ItemID = InItemID;
+
+	const FItemRegistry& Registry = FItemRegistry::Get();
+	const FItemDefinition* Definition = Registry.Find(ItemID);
+	const int32 DisplayBlock = Definition
+		? (Definition->BlockID > 0 ? Definition->BlockID : Definition->IconBlockID)
+		: (ItemID > 0 && ItemID <= 255 ? ItemID : 0);
+	BlockID = static_cast<uint8>(FMath::Clamp(DisplayBlock, 0, 255));
 	ItemCount = InCount;
+	MaxStackSize = Definition ? Definition->MaxStack : 64;
 
 	if (!InMaterial)
 	{
@@ -513,7 +534,8 @@ bool ABlockItemPickup::TryAddToPlayerInventory(AActor* PlayerActor)
 	}
 
 	int32 RemainingCount = ItemCount;
-	const bool bAdded = UQuickSlotsInventorySystem::TryAddItemToPlayerInventory(PlayerActor, BlockID, ItemCount, RemainingCount);
+	const bool bAdded = UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+		PlayerActor, ItemID, ItemCount, RemainingCount);
 
 	if (bAdded)
 	{

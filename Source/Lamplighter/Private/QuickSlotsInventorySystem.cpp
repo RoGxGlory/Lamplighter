@@ -600,20 +600,13 @@ bool UQuickSlotsInventorySystem::DropItemFromInventory(AActor* PlayerActor, int3
 	}
 
 	FQuickSlotData& Slot = GPlayerQuickSlots[TargetSlotIndex];
-	if (Slot.IsEmpty() || Slot.ItemCount <= 0 || Slot.BlockID == 0)
+	if (Slot.IsEmpty() || Slot.ItemCount <= 0 || Slot.ItemID <= 0)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("QuickSlotsInventorySystem: QuickSlot %d is empty, nothing to drop."), TargetSlotIndex + 1);
 		return false;
 	}
 
-	if (Slot.ItemID > 255 || Slot.BlockID == 0)
-	{
-		UE_LOG(LogTemp, Warning,
-			TEXT("QuickSlotsInventorySystem: non-block item %d cannot be dropped yet (ITEM-02 pickup)."),
-			Slot.ItemID);
-		return false;
-	}
-
+	const int32 DroppedItemID = Slot.ItemID;
 	const uint8 DroppedBlockID = Slot.BlockID;
 
 	// Drop exactly 1 item
@@ -720,10 +713,10 @@ bool UQuickSlotsInventorySystem::DropItemFromInventory(AActor* PlayerActor, int3
 
 	if (DroppedPickup)
 	{
-		DroppedPickup->InitializePickup(DroppedBlockID, 1);
+		DroppedPickup->InitializePickupById(DroppedItemID, 1);
 		DroppedPickup->LaunchPickup(LaunchVel, 1.2f);
-		UE_LOG(LogTemp, Log, TEXT("QuickSlotsInventorySystem: Dropped 1 of BlockID %d from slot %d (remaining: %d). Launched 2.5 blocks forward."),
-			DroppedBlockID, TargetSlotIndex + 1, Slot.ItemCount);
+		UE_LOG(LogTemp, Log, TEXT("QuickSlotsInventorySystem: Dropped 1 of ItemID %d (block %d) from slot %d (remaining: %d). Launched 2.5 blocks forward."),
+			DroppedItemID, DroppedBlockID, TargetSlotIndex + 1, Slot.ItemCount);
 	}
 
 	return true;

@@ -122,7 +122,8 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-01a | Item registry + item-id quick slots + save v3 | ITEM | L | **Done** | — | ADR-0040; 95/95; JSON registry, IDs 1000+, BlockID mirror, Iron Ingot screenshot |
 | ITEM-01b | Item-id smelting recipes and API | ITEM | M | **Done (data/API)** | ITEM-01a | 96/96; 7→1001, 9→1002, 5→1006, 27→1005, 18→21, 3→4; `mdw.Smelt`; legacy BP path unchanged, UI wiring remains |
 | ITEM-01 | Item registry + stack/component model | ITEM | XL | **In progress** | ITEM-01a/01b | Furnace UI wiring, 3×3 grid, split/merge property tests |
-| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Item pickup/drop, containers, view model, legacy HUD restyle |
+| ITEM-02a | Generic item pickups + non-block drops | ITEM | M | **Done** | ITEM-01a | 97/97; ItemID identity, icon-proxy mesh, merge by item id; authored visuals/containers remain |
+| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** | ITEM-01 | Container records/UI, view model, drag/drop, legacy HUD restyle |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
