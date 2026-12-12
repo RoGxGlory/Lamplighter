@@ -128,6 +128,34 @@ bool FQuickSlotRemovalTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("unknown item removes nothing"),
 		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 9999, 1), 0);
 
+	// Slot-specific removal (drag/drop source) must not touch other matching slots.
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+	FQuickSlotData SlotA;
+	SlotA.ItemID = 1001;
+	SlotA.ItemCount = 5;
+	UQuickSlotsInventorySystem::SetQuickSlotData(0, SlotA);
+	FQuickSlotData SlotB;
+	SlotB.ItemID = 1001;
+	SlotB.ItemCount = 2;
+	UQuickSlotsInventorySystem::SetQuickSlotData(1, SlotB);
+	FQuickSlotData SlotC;
+	SlotC.ItemID = 4;
+	SlotC.ItemCount = 3;
+	UQuickSlotsInventorySystem::SetQuickSlotData(2, SlotC);
+
+	TestEqual(TEXT("slot removal only removes from the requested slot"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(nullptr, 1, 1001, 1), 1);
+	TestEqual(TEXT("source slot keeps its stack"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(0).ItemCount, 5);
+	TestEqual(TEXT("target slot keeps the remainder"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(1).ItemCount, 1);
+	TestEqual(TEXT("wrong item in a slot removes nothing"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(nullptr, 0, 4, 1), 0);
+	TestEqual(TEXT("slot removal clamps to the stack"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(nullptr, 2, 4, 10), 3);
+	TestEqual(TEXT("empty/out-of-range slots remove nothing"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(nullptr, 8, 1001, 1), 0);
+
 	UQuickSlotsInventorySystem::ClearAllQuickSlots();
 	return true;
 }

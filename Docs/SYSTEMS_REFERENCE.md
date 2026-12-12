@@ -176,6 +176,11 @@ Quickbar inventory management, dynamic opacity, and item drop launching.
   - `ClearHoveredInventorySlot()`, `GetHoveredSlotIndex()`, `IsInInventoryPanel(AActor* PlayerActor)`.
   - `GetQuickSlotData(int32 SlotIndex)`, `SetQuickSlotData(int32 SlotIndex, const FQuickSlotData& InData)`, `GetAllQuickSlots()`.
   - `RemoveItemFromPlayerInventoryById(AActor* PlayerActor, int32 ItemID, int32 Count)`: consumes an exact count across slots, clears empty slots, refreshes the HUD; used by the crafting grid and future slot transactions.
+  - `RemoveItemFromPlayerInventorySlot(AActor* PlayerActor, int32 SlotIndex, int32 ItemID, int32 Count)`: slot-specific removal for drag/drop sources; only the requested slot changes.
+  - `RefreshPlayerQuickSlotHud(AActor* PlayerActor)`: refreshes all nine HUD slots after a direct `SetQuickSlotData` write.
+- **Stack counts (UI-01b)**: `UQuickSlotCountOverlay` draws `×N` over `ImageItem1..9` from the live
+  image geometry (0.2 s refresh, DPI-aware, hit-test invisible). It skips slots whose HUD already
+  provides a count text widget, so a future UI-01 restyle can replace it cleanly.
 
 ---
 
@@ -1199,20 +1204,27 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **API**: `FCraftingRecipeRegistry::Get()`, `FindById`, `Num`, `GetRecipeIds`, `TryMatch`;
   `ValidateRecipe` and `MatchRecipe` are exposed as pure helpers. `mdw.Craft.List` logs the loaded
   catalog in any build.
-- **Panel (CRAFT-01b)**: `UCraftingWidget` (**ÉTABLI**) shows the 3×3 grid, live SORTIE preview,
+- **Panel (CRAFT-01b/c)**: `UCraftingWidget` (**ÉTABLI**) shows the 3×3 grid, live SORTIE preview,
   FABRIQUER/VIDER/FERMER and the nine quick slots. Clicking a quick slot moves one unit into the
   first empty cell; clicking a cell returns it; FABRIQUER consumes one unit per matched cell and
   grants the output; closing returns every grid stack (overflow becomes a pickup). Crafting Table
   interaction opens it and still broadcasts `OnCraftingTableOpened`.
+- **Drag/drop (CRAFT-01c)**: `UCraftSlotWidget` captures the mouse; a 6 px move starts a manual
+  drag with a floating icon/count ghost, a release without movement is a click. Quick slot → grid
+  moves the whole stack (merge up to 64), grid → quick slot moves it into the target/any slot
+  (remainder stays in the grid), grid → grid moves/merges, quick slot → quick slot moves/merges or
+  swaps. Targets are resolved from cached slot geometry; the 0.5 s refresh is skipped while
+  dragging.
 - **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
   eligibility, exact multiset, torch variants) and `.RegistryValidation` (mirror opt-in, malformed
-  recipes), plus `Lamplighter.Items.QuickSlotRemoval` (exact removal across slots). Standalone
-  `mdw.Craft.List` loads 13 recipes; suite **101/101**. Evidence
-  `production/evidence/craft-01-recipes-2026-12-12.md`,
-  `production/evidence/craft-01b-crafting-panel-2026-12-12.md` (screenshots `crafting-panel.png`,
-  `crafting-result.png`); ADR-0042.
-- **Not yet**: drag/drop and split stacks, hand 2×2 grid, recipe book, per-furnace persistence
-  (CRAFT-02).
+  recipes), plus `Lamplighter.Items.QuickSlotRemoval` (exact and slot-specific removal). Standalone
+  `mdw.Craft.List` loads 13 recipes; a real Win32 mouse run validates inventory → grid, grid →
+  inventory and inventory ↔ inventory transfers (`craft-drag-before/mid/after.png`); suite
+  **101/101**. Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
+  `production/evidence/craft-01b-crafting-panel-2026-12-12.md`,
+  `production/evidence/craft-01c-drag-drop-2026-12-12.md`; ADR-0042.
+- **Not yet**: split/half stacks and right-click drag, hand 2×2 grid, recipe book, per-voxel
+  furnace records (CRAFT-02b).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

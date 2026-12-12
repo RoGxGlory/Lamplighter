@@ -129,7 +129,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-02e | Per-stack container take + remaining persistence | ITEM | M | **Done** | ITEM-02d | 98/98; FPOIContainerState, per-row PRENDRE, save v5, v1–v4 readable |
 | ITEM-02f | Non-block items in the legacy quick-slot HUD | ITEM | S | **Done** | ITEM-02e | 98/98; ItemID-aware icon/name, iron ingot screenshot; count text needs UI-01 asset change |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02f) | ITEM-01 | View model/drag-drop, split stacks, containers beyond the chapel, legacy HUD restyle |
-| CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Done** | ITEM-01 | 101/101; `Config/Recipes.json` 13 recipes, trimmed-shape/shapeless matching, strict validation, `mdw.Craft.List`, native ÉTABLI 3×3 panel with craft/return; screenshots; ADR-0042 |
+| CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Done** | ITEM-01 | 101/101; 13 recipes, trimmed-shape/shapeless matching, validation, `mdw.Craft.List`, native ÉTABLI 3×3 panel with craft/return, real drag/drop (inventory ↔ grid, grid ↔ grid, slot ↔ slot); screenshots; ADR-0042 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Done** | CRAFT-01 | 101/101; global item furnace (stacks/burn/cook) in World.dat v6, v1–v5 readable; restore screenshot; per-voxel records remain future work |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
 | LOOT-02 | Chapel container interaction + persisted looted state | LOOT | M | **Done** | POI-02 | ADR-0032; Reliquary PIE 2026-12-12 |
@@ -139,6 +139,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen done 2026-12-12 (UI-01a); HUD restyle remains; `design/ui/ui-direction.md` |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
+| UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |
 | AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
 | PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **In progress** | VOX-01 | VoxelBench; baseline + async A/B recorded 2026-12-12, final pass after VOX-04c |
 | PERF-03 | Height-bounded chunk generation, meshing and light scans | PERF | S | **Done** | — | 84/84; focused PIE soak 2026-12-12; 0 empty/errors |

@@ -67,6 +67,18 @@ public:
 		int32 ItemID,
 		int32 Count);
 
+	/** Remove up to Count items of ItemID from one specific quick slot (drag/drop source). */
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	static int32 RemoveItemFromPlayerInventorySlot(
+		AActor* PlayerActor,
+		int32 SlotIndex,
+		int32 ItemID,
+		int32 Count);
+
+	/** Refresh every quick-slot icon/name/count after a direct SetQuickSlotData write. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	static void RefreshPlayerQuickSlotHud(AActor* PlayerActor);
+
 	/** Maximum items per slot for stackable blocks */
 	static constexpr int32 MAX_STACK_SIZE = 64;
 

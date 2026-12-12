@@ -239,7 +239,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S09 | SAVE-01a | Save v2: world/player/POI/records | L | 7.5 | ENT-03, POI-02 | Versioned header; player transform/vitals, records and POI state round-trip. |
 | S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
 | S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
-| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | HUD readable at 16:9/21:9/4:3; no UI-owned state; screenshot evidence. |
+| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen done; stack counts native overlay done 2026-12-12; full HUD restyle remains. |
 | S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Automated 15-min soak done 2026-12-12 (p95 9.99/p99 11.02, save/continue OK); manual explore/encounter/loot route remains. |
 
 **M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
@@ -256,7 +256,7 @@ M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legibl
 | S13 | ITEM-01b | Stacks + components | L | 7.5 | ITEM-01a | Split/merge, components, conservation property tests. |
 | S14 | ITEM-02a | Authoritative player inventory | L | 7.5 | ITEM-01b | Slot transactions, no UI-owned state, read model exposed. |
 | S15 | ITEM-02b | Containers | L | 7.5 | ITEM-02a | Container records, open/close, validated transfers, save hooks. |
-| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a+01b done 2026-12-12: JSON registry, shaped/shapeless matching, validation, native 3×3 panel; 101/101. |
+| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a+01b+01c done 2026-12-12: JSON registry, matching/validation, native 3×3 panel, real drag/drop; 101/101. |
 | S17 | LOOT-01 | Loot tables + XP pipeline | L | 7.5 | ITEM-01a, COMBAT-03 | Context (killer/tool/explosion); death vs despawn; XP orbs. |
 | S18 | COMBAT-04a | Status effect framework | L | 7.5 | COMBAT-03 | Duration/amplifier, apply/remove, GAS tags, tests. |
 | S19 | COMBAT-04b | Immunity, stacking, persistence | L | 7.5 | COMBAT-04a | Immunity rules, stacking, save round-trip. |
@@ -397,6 +397,7 @@ M0 and the current sprint, so the board does not re-open them:
 - AI-02 — nightly convergence v1 (1 + DayCount/3, cap 6), tagged and counted across reloads (2026-12-12).
 - COMBAT-03 — typed damage context, armor table, non-lethal poison, typed call sites (2026-12-12).
 - UI-01a — native combat feedback widget: damage vignette, low-health pulse, death screen (2026-12-12).
+- UI-01b — native quick-slot stack counts: `UQuickSlotCountOverlay` samples `ImageItem1..9` geometry and draws ×N for stacks 2+, DPI-aware and hit-test invisible; screenshot `hud-item-1001-counts.png`; 101/101 (2026-12-12).
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).
@@ -425,6 +426,7 @@ M0 and the current sprint, so the board does not re-open them:
 - ITEM-02f - non-block items in the legacy HUD: ItemID-aware icon/name (iron ingot screenshot `production/evidence/hud-item-1001.png`); count text needs the UI-01 asset restyle; 98/98 (2026-12-12).
 - CRAFT-01a - JSON recipe registry: 13 shaped/shapeless recipes, trimmed-shape matching, station eligibility, mirror opt-in, strict validation, `mdw.Craft.List`; 100/100 (2026-12-12).
 - CRAFT-01b - native ÉTABLI 3×3 panel: click-to-place/return, live output preview, FABRIQUER consumes exact cells, close returns materials; screenshots `crafting-panel.png`/`crafting-result.png`; 101/101 (2026-12-12).
+- CRAFT-01c - real drag/drop: inventory→grid, grid→inventory, grid→grid, slot→slot swap/merge with a floating icon/count ghost; Win32-driven screenshots `craft-drag-before/mid/after.png`; 101/101 (2026-12-12).
 - CRAFT-02 - item furnace persistence: World.dat v6 stores input/fuel/output stacks plus burn/cook timers, v1–v5 readable; reload screenshot `furnace-restored.png`; 101/101 (2026-12-12).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).

@@ -1,14 +1,18 @@
-// LAMPLIGHTER - native 3x3 crafting table panel (CRAFT-01b).
+// LAMPLIGHTER - native 3x3 crafting table panel with drag/drop (CRAFT-01b/c).
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Crafting/CraftingRecipeRegistry.h"
+#include "Input/Events.h"
+#include "Input/Reply.h"
 #include "CraftingWidget.generated.h"
 
 class AWorldGenerator;
+class UBorder;
 class UButton;
+class UCanvasPanel;
 class UHorizontalBox;
 class UImage;
 class UTextBlock;
@@ -16,27 +20,52 @@ class UVerticalBox;
 class UCraftingWidget;
 
 /**
- * One click proxy per grid/inventory cell; UMG dynamic delegates cannot bind lambdas with an
- * index, so every cell owns a small UObject that forwards its index.
+ * One grid or quick-slot cell. It handles click (place/return one) and manual drag/drop
+ * (move/merge the whole stack) without relying on the UMG drag manager, so a destination can be
+ * resolved from cached geometry deterministically.
  */
 UCLASS()
-class LAMPLIGHTER_API UCraftingSlotProxy : public UObject
+class LAMPLIGHTER_API UCraftSlotWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY()
-	TWeakObjectPtr<UCraftingWidget> Owner;
+	/** Populate before the widget is added to the panel; RebuildWidget creates the frame. */
+	void Setup(
+		UCraftingWidget* InOwner,
+		int32 InIndex,
+		bool bInInventorySlot,
+		int32 InItemID,
+		int32 InItemCount);
 
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void NativeOnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void NativeOnMouseLeave(const FPointerEvent& MouseEvent) override;
+
+	int32 GetSlotIndex() const { return Index; }
+	bool IsInventorySlot() const { return bInventorySlot; }
+
+private:
+	void ApplyBackground(bool bHovered);
+
+	UPROPERTY()
+	TObjectPtr<UBorder> Frame;
+
+	TWeakObjectPtr<UCraftingWidget> Owner;
 	int32 Index = 0;
 	bool bInventorySlot = false;
-
-	UFUNCTION()
-	void HandleClicked();
+	int32 ItemID = 0;
+	int32 ItemCount = 0;
+	bool bPressed = false;
+	bool bDragging = false;
+	FVector2D PressScreenPosition = FVector2D::ZeroVector;
 };
 
 /**
- * Native crafting table panel: a 3x3 grid filled by clicking quick slots, a live recipe preview
+ * Native crafting table panel: a 3x3 grid filled from the quick slots, a live recipe preview
  * and a CRAFT button. It owns only the transient grid contents; the inventory and the recipe
  * registry remain authoritative. Closing returns every grid stack to the player.
  */
@@ -54,10 +83,10 @@ public:
 
 	bool IsCraftingVisible() const { return IsVisible(); }
 
-	/** Cell click entry point used by the proxies. */
+	/** Cell click entry point (one unit). */
 	void HandleSlotClicked(int32 Index, bool bInventorySlot);
 
-	/** Place Count items of ItemID into one grid cell (used by the bench and future drag-drop). */
+	/** Place Count items of ItemID into one grid cell (bench/drag helper). */
 	bool PlaceItemInGrid(int32 CellIndex, int32 ItemID, int32 Count = 1);
 
 	/** Consume the matched grid cells, grant the output and refresh. False when no recipe. */
@@ -67,6 +96,12 @@ public:
 	/** True when the current grid matches a recipe (used by tests/Blueprint). */
 	UFUNCTION(BlueprintPure, Category = "Crafting")
 	bool HasCraftableRecipe() const;
+
+	// -- drag/drop, called by UCraftSlotWidget -----------------------------------------------
+	void BeginDragFromSlot(int32 Index, bool bInventorySlot);
+	void UpdateDrag(const FVector2D& ScreenPosition);
+	void EndDrag(const FVector2D& ScreenPosition);
+	bool IsDragging() const { return DragState.bActive; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -89,22 +124,42 @@ private:
 		bool IsEmpty() const { return ItemID <= 0 || Count <= 0; }
 	};
 
+	struct FDragState
+	{
+		bool bActive = false;
+		int32 ItemID = 0;
+		int32 Count = 0;
+		int32 SourceIndex = 0;
+		bool bFromInventory = false;
+	};
+
 	void BuildLayout();
+	void BuildDragGhost();
 	void RefreshAll();
 	void RefreshGrid();
 	void RefreshInventory();
 	void RefreshOutput();
+	void UpdateDragGhost(const FVector2D& ScreenPosition);
 
-	UButton* MakeSlotButton(int32 Index, bool bInventorySlot, const FGridCell& Cell);
+	UCraftSlotWidget* MakeSlotWidget(int32 Index, bool bInventorySlot, const FGridCell& Cell);
 	void AddSlotToRow(UHorizontalBox* Row, int32 Index, bool bInventorySlot, const FGridCell& Cell);
+	UCraftSlotWidget* FindSlotUnder(const FVector2D& ScreenPosition) const;
 
 	bool BuildMatch(FCraftingMatch& OutMatch) const;
 	uint32 ComputeInventorySignature() const;
 	bool TakeFromInventory(int32 ItemID, int32 Count);
-	void ReturnGridCell(int32 Index);
-	void ReturnAllGridItems();
+	bool TakeFromInventorySlot(int32 SlotIndex, int32 ItemID, int32 Count);
+	void TransferGridToGrid(int32 SourceIndex, int32 TargetIndex);
+	void TransferInventoryToGrid(int32 SourceSlot, int32 TargetCell);
+	void TransferGridToInventory(int32 SourceCell, int32 TargetSlot);
+	void TransferInventoryToInventory(int32 SourceSlot, int32 TargetSlot);
 	void GrantOutput(int32 ItemID, int32 Count);
 	void SpawnOverflow(int32 ItemID, int32 Count);
+	void ReturnGridCell(int32 Index);
+	void ReturnAllGridItems();
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanel> RootCanvas;
 
 	UPROPERTY()
 	TObjectPtr<UVerticalBox> GridBox;
@@ -125,10 +180,23 @@ private:
 	TObjectPtr<UButton> CraftButton;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UCraftingSlotProxy>> SlotProxies;
+	TObjectPtr<UBorder> DragGhost;
+
+	UPROPERTY()
+	TObjectPtr<UImage> DragGhostIcon;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> DragGhostCount;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UCraftSlotWidget>> GridSlots;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UCraftSlotWidget>> InventorySlots;
 
 	TWeakObjectPtr<AWorldGenerator> CraftingGenerator;
 	TArray<FGridCell> GridCells;
+	FDragState DragState;
 	float RefreshAccumulator = 0.0f;
 	uint32 LastInventorySignature = 0;
 };

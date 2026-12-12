@@ -19,6 +19,9 @@
 #include "Components/VerticalBoxSlot.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Input/Events.h"
+#include "Input/Reply.h"
+#include "InputCoreTypes.h"
 #include "Items/ItemRegistry.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/LamplighterUIStyle.h"
@@ -28,6 +31,7 @@ namespace
 {
 	constexpr int32 CraftGridCells = 9;
 	constexpr float CraftSlotPixels = 56.0f;
+	constexpr float DragThresholdPixels = 6.0f;
 
 	FText CellCountText(const int32 Count)
 	{
@@ -49,15 +53,204 @@ namespace
 		Label->SetColorAndOpacity(FSlateColor(Color));
 		return Label;
 	}
+
+	FLinearColor SlotHoverColor()
+	{
+		return LamplighterUI::Raised() * 0.65f + LamplighterUI::Sodium() * 0.35f;
+	}
+
+	FLinearColor SlotPressedColor()
+	{
+		return LamplighterUI::Raised() * 0.45f + LamplighterUI::Sodium() * 0.55f;
+	}
 }
 
-void UCraftingSlotProxy::HandleClicked()
+// ============================ UCraftSlotWidget ============================
+
+void UCraftSlotWidget::Setup(
+	UCraftingWidget* InOwner,
+	const int32 InIndex,
+	const bool bInInventorySlot,
+	const int32 InItemID,
+	const int32 InItemCount)
 {
-	if (Owner.IsValid())
+	Owner = InOwner;
+	Index = InIndex;
+	bInventorySlot = bInInventorySlot;
+	ItemID = InItemID;
+	ItemCount = InItemCount;
+	SetVisibility(ESlateVisibility::Visible);
+}
+
+TSharedRef<SWidget> UCraftSlotWidget::RebuildWidget()
+{
+	if (!WidgetTree)
+	{
+		Initialize();
+	}
+
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		using namespace LamplighterUI;
+
+		Frame = WidgetTree->ConstructWidget<UBorder>(
+			UBorder::StaticClass(), TEXT("SlotFrame"));
+		Frame->SetBrushColor(Raised());
+		Frame->SetPadding(FMargin(2.f));
+
+		UOverlay* Overlay = WidgetTree->ConstructWidget<UOverlay>();
+		Overlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Frame->SetContent(Overlay);
+
+		if (ItemID > 0 && ItemCount > 0)
+		{
+			UImage* Icon = WidgetTree->ConstructWidget<UImage>();
+			if (UTexture2D* Texture = FItemRegistry::Get().GetIcon(ItemID))
+			{
+				Icon->SetBrushFromTexture(Texture, false);
+			}
+			Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+			USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
+			IconSize->SetWidthOverride(32.f);
+			IconSize->SetHeightOverride(32.f);
+			IconSize->SetContent(Icon);
+			if (UOverlaySlot* IconSlot = Overlay->AddChildToOverlay(IconSize))
+			{
+				IconSlot->SetHorizontalAlignment(HAlign_Center);
+				IconSlot->SetVerticalAlignment(VAlign_Center);
+			}
+
+			if (ItemCount > 1)
+			{
+				UTextBlock* CountText = WidgetTree->ConstructWidget<UTextBlock>();
+				CountText->SetText(CellCountText(ItemCount));
+				CountText->SetFont(MonoFont(10));
+				CountText->SetColorAndOpacity(FSlateColor(Sodium()));
+				CountText->SetJustification(ETextJustify::Right);
+				CountText->SetVisibility(ESlateVisibility::HitTestInvisible);
+				if (UOverlaySlot* CountSlot = Overlay->AddChildToOverlay(CountText))
+				{
+					CountSlot->SetHorizontalAlignment(HAlign_Right);
+					CountSlot->SetVerticalAlignment(VAlign_Bottom);
+					CountSlot->SetPadding(FMargin(0.f, 0.f, 4.f, 2.f));
+				}
+			}
+		}
+		else
+		{
+			UTextBlock* EmptyMark = WidgetTree->ConstructWidget<UTextBlock>();
+			EmptyMark->SetText(FText::FromString(TEXT("·")));
+			EmptyMark->SetFont(MonoFont(18));
+			EmptyMark->SetColorAndOpacity(FSlateColor(Ash()));
+			EmptyMark->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (UOverlaySlot* EmptySlot = Overlay->AddChildToOverlay(EmptyMark))
+			{
+				EmptySlot->SetHorizontalAlignment(HAlign_Center);
+				EmptySlot->SetVerticalAlignment(VAlign_Center);
+			}
+		}
+
+		WidgetTree->RootWidget = Frame;
+	}
+
+	return Super::RebuildWidget();
+}
+
+void UCraftSlotWidget::ApplyBackground(const bool bHovered)
+{
+	if (Frame)
+	{
+		Frame->SetBrushColor(bHovered ? SlotHoverColor() : LamplighterUI::Raised());
+	}
+}
+
+FReply UCraftSlotWidget::NativeOnMouseButtonDown(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return FReply::Unhandled();
+	}
+
+	bPressed = true;
+	bDragging = false;
+	PressScreenPosition = MouseEvent.GetScreenSpacePosition();
+	if (Frame)
+	{
+		Frame->SetBrushColor(SlotPressedColor());
+	}
+	return FReply::Handled().CaptureMouse(TakeWidget());
+}
+
+FReply UCraftSlotWidget::NativeOnMouseMove(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		return FReply::Unhandled();
+	}
+
+	if (!bDragging
+		&& FVector2D::Distance(PressScreenPosition, MouseEvent.GetScreenSpacePosition())
+			> DragThresholdPixels)
+	{
+		bDragging = true;
+		if (Owner.IsValid())
+		{
+			Owner->BeginDragFromSlot(Index, bInventorySlot);
+		}
+	}
+
+	if (bDragging && Owner.IsValid())
+	{
+		Owner->UpdateDrag(MouseEvent.GetScreenSpacePosition());
+	}
+	return FReply::Handled();
+}
+
+FReply UCraftSlotWidget::NativeOnMouseButtonUp(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !bPressed)
+	{
+		return FReply::Unhandled();
+	}
+
+	bPressed = false;
+	ApplyBackground(true);
+	if (bDragging)
+	{
+		bDragging = false;
+		if (Owner.IsValid())
+		{
+			Owner->EndDrag(MouseEvent.GetScreenSpacePosition());
+		}
+	}
+	else if (Owner.IsValid())
 	{
 		Owner->HandleSlotClicked(Index, bInventorySlot);
 	}
+	return FReply::Handled().ReleaseMouseCapture();
 }
+
+void UCraftSlotWidget::NativeOnMouseEnter(
+	const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		ApplyBackground(true);
+	}
+}
+
+void UCraftSlotWidget::NativeOnMouseLeave(const FPointerEvent& MouseEvent)
+{
+	if (!bPressed)
+	{
+		ApplyBackground(false);
+	}
+}
+
+// ============================= UCraftingWidget ===========================
 
 TSharedRef<SWidget> UCraftingWidget::RebuildWidget()
 {
@@ -65,6 +258,7 @@ TSharedRef<SWidget> UCraftingWidget::RebuildWidget()
 	{
 		GridCells.Init(FGridCell(), CraftGridCells);
 		BuildLayout();
+		BuildDragGhost();
 	}
 	return Super::RebuildWidget();
 }
@@ -73,12 +267,13 @@ void UCraftingWidget::BuildLayout()
 {
 	using namespace LamplighterUI;
 
-	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
-	WidgetTree->RootWidget = Root;
+	RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(
+		UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+	WidgetTree->RootWidget = RootCanvas;
 
 	UBorder* Scrim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Scrim"));
 	Scrim->SetBrushColor(FLinearColor(0.043f, 0.055f, 0.067f, 0.55f));
-	if (UCanvasPanelSlot* ScrimSlot = Root->AddChildToCanvas(Scrim))
+	if (UCanvasPanelSlot* ScrimSlot = RootCanvas->AddChildToCanvas(Scrim))
 	{
 		ScrimSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 		ScrimSlot->SetOffsets(FMargin(0.f));
@@ -87,7 +282,7 @@ void UCraftingWidget::BuildLayout()
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	Panel->SetBrushColor(Surface());
 	Panel->SetPadding(FMargin(30.f, 24.f));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
+	if (UCanvasPanelSlot* PanelSlot = RootCanvas->AddChildToCanvas(Panel))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -126,10 +321,12 @@ void UCraftingWidget::BuildLayout()
 		SubtitleSlot->SetPadding(FMargin(0.f, 2.f, 0.f, 12.f));
 	}
 
-	UHorizontalBox* MainRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MainRow"));
+	UHorizontalBox* MainRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("MainRow"));
 	Box->AddChildToVerticalBox(MainRow);
 
-	UVerticalBox* GridColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("GridColumn"));
+	UVerticalBox* GridColumn = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("GridColumn"));
 	if (UHorizontalBoxSlot* GridColumnSlot = Cast<UHorizontalBoxSlot>(MainRow->AddChildToHorizontalBox(GridColumn)))
 	{
 		GridColumnSlot->SetPadding(FMargin(0.f, 0.f, 26.f, 0.f));
@@ -145,7 +342,8 @@ void UCraftingWidget::BuildLayout()
 		GridBoxSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 	}
 
-	UVerticalBox* OutputColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("OutputColumn"));
+	UVerticalBox* OutputColumn = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("OutputColumn"));
 	if (UHorizontalBoxSlot* OutputColumnSlot = Cast<UHorizontalBoxSlot>(MainRow->AddChildToHorizontalBox(OutputColumn)))
 	{
 		OutputColumnSlot->SetVerticalAlignment(VAlign_Top);
@@ -187,7 +385,8 @@ void UCraftingWidget::BuildLayout()
 		InventoryLabelSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
 	}
 
-	InventoryBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InventoryBox"));
+	InventoryBox = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("InventoryBox"));
 	if (UVerticalBoxSlot* InventoryBoxSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(InventoryBox)))
 	{
 		InventoryBoxSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
@@ -196,7 +395,7 @@ void UCraftingWidget::BuildLayout()
 	StatusText = MakeLabel(
 		WidgetTree,
 		TEXT("Status"),
-		LOCTEXT("CraftHint", "CLIQUEZ UN OBJET POUR LE PLACER"),
+		LOCTEXT("CraftHint", "CLIQUEZ OU GLISSEZ UN OBJET"),
 		MonoFont(10),
 		Ash());
 	if (UVerticalBoxSlot* StatusSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(StatusText)))
@@ -204,7 +403,8 @@ void UCraftingWidget::BuildLayout()
 		StatusSlot->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));
 	}
 
-	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Buttons"));
+	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("Buttons"));
 	if (UVerticalBoxSlot* ButtonsSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(Buttons)))
 	{
 		ButtonsSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
@@ -230,67 +430,64 @@ void UCraftingWidget::BuildLayout()
 	Buttons->AddChildToHorizontalBox(CloseButton);
 }
 
-UButton* UCraftingWidget::MakeSlotButton(
+void UCraftingWidget::BuildDragGhost()
+{
+	using namespace LamplighterUI;
+
+	DragGhost = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DragGhost"));
+	DragGhost->SetBrushColor(Surface());
+	DragGhost->SetPadding(FMargin(4.f));
+	DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+
+	UOverlay* GhostOverlay = WidgetTree->ConstructWidget<UOverlay>();
+	GhostOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+	DragGhost->SetContent(GhostOverlay);
+
+	USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
+	IconSize->SetWidthOverride(34.f);
+	IconSize->SetHeightOverride(34.f);
+	DragGhostIcon = WidgetTree->ConstructWidget<UImage>();
+	if (UOverlaySlot* IconSlot = GhostOverlay->AddChildToOverlay(IconSize))
+	{
+		IconSlot->SetHorizontalAlignment(HAlign_Center);
+		IconSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	IconSize->SetContent(DragGhostIcon);
+
+	DragGhostCount = MakeLabel(WidgetTree, NAME_None, FText::GetEmpty(), MonoFont(10), Sodium());
+	DragGhostCount->SetShadowOffset(FVector2D(1.f, 1.f));
+	DragGhostCount->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+	if (UOverlaySlot* CountSlot = GhostOverlay->AddChildToOverlay(DragGhostCount))
+	{
+		CountSlot->SetHorizontalAlignment(HAlign_Right);
+		CountSlot->SetVerticalAlignment(VAlign_Bottom);
+	}
+
+	if (UCanvasPanelSlot* GhostSlot = RootCanvas->AddChildToCanvas(DragGhost))
+	{
+		GhostSlot->SetSize(FVector2D(52.f, 52.f));
+		GhostSlot->SetAutoSize(false);
+		GhostSlot->SetZOrder(100);
+	}
+}
+
+UCraftSlotWidget* UCraftingWidget::MakeSlotWidget(
 	const int32 Index,
 	const bool bInventorySlot,
 	const FGridCell& Cell)
 {
-	using namespace LamplighterUI;
+	UCraftSlotWidget* CellWidget = WidgetTree->ConstructWidget<UCraftSlotWidget>();
+	CellWidget->Setup(this, Index, bInventorySlot, Cell.ItemID, Cell.Count);
 
-	UButton* Button = WidgetTree->ConstructWidget<UButton>();
-	Button->SetBackgroundColor(Raised());
-
-	UOverlay* Overlay = WidgetTree->ConstructWidget<UOverlay>();
-	Button->AddChild(Overlay);
-
-	if (!Cell.IsEmpty())
+	if (bInventorySlot)
 	{
-		UImage* Icon = WidgetTree->ConstructWidget<UImage>();
-		if (UTexture2D* Texture = FItemRegistry::Get().GetIcon(Cell.ItemID))
-		{
-			Icon->SetBrushFromTexture(Texture, false);
-		}
-		USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
-		IconSize->SetWidthOverride(32.f);
-		IconSize->SetHeightOverride(32.f);
-		IconSize->SetContent(Icon);
-		if (UOverlaySlot* IconSlot = Overlay->AddChildToOverlay(IconSize))
-		{
-			IconSlot->SetHorizontalAlignment(HAlign_Center);
-			IconSlot->SetVerticalAlignment(VAlign_Center);
-		}
-
-		if (Cell.Count > 1)
-		{
-			UTextBlock* CountText = MakeLabel(
-				WidgetTree, NAME_None, CellCountText(Cell.Count), MonoFont(10), Sodium());
-			CountText->SetJustification(ETextJustify::Right);
-			if (UOverlaySlot* CountSlot = Overlay->AddChildToOverlay(CountText))
-			{
-				CountSlot->SetHorizontalAlignment(HAlign_Right);
-				CountSlot->SetVerticalAlignment(VAlign_Bottom);
-				CountSlot->SetPadding(FMargin(0.f, 0.f, 4.f, 2.f));
-			}
-		}
+		InventorySlots.Add(CellWidget);
 	}
 	else
 	{
-		UTextBlock* EmptyMark = MakeLabel(
-			WidgetTree, NAME_None, FText::FromString(TEXT("·")), MonoFont(18), Ash());
-		if (UOverlaySlot* EmptySlot = Overlay->AddChildToOverlay(EmptyMark))
-		{
-			EmptySlot->SetHorizontalAlignment(HAlign_Center);
-			EmptySlot->SetVerticalAlignment(VAlign_Center);
-		}
+		GridSlots.Add(CellWidget);
 	}
-
-	UCraftingSlotProxy* Proxy = NewObject<UCraftingSlotProxy>(this);
-	Proxy->Owner = this;
-	Proxy->Index = Index;
-	Proxy->bInventorySlot = bInventorySlot;
-	SlotProxies.Add(Proxy);
-	Button->OnClicked.AddDynamic(Proxy, &UCraftingSlotProxy::HandleClicked);
-	return Button;
+	return CellWidget;
 }
 
 void UCraftingWidget::AddSlotToRow(
@@ -302,7 +499,7 @@ void UCraftingWidget::AddSlotToRow(
 	USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>();
 	Size->SetWidthOverride(CraftSlotPixels);
 	Size->SetHeightOverride(CraftSlotPixels);
-	Size->SetContent(MakeSlotButton(Index, bInventorySlot, Cell));
+	Size->SetContent(MakeSlotWidget(Index, bInventorySlot, Cell));
 	if (UHorizontalBoxSlot* SizeSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(Size)))
 	{
 		SizeSlot->SetPadding(FMargin(2.f));
@@ -317,6 +514,7 @@ void UCraftingWidget::RefreshGrid()
 	}
 
 	GridBox->ClearChildren();
+	GridSlots.Reset();
 	for (int32 RowIndex = 0; RowIndex < 3; ++RowIndex)
 	{
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -337,6 +535,7 @@ void UCraftingWidget::RefreshInventory()
 	}
 
 	InventoryBox->ClearChildren();
+	InventorySlots.Reset();
 	for (int32 SlotIndex = 0; SlotIndex < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++SlotIndex)
 	{
 		const FQuickSlotData QuickSlot = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
@@ -390,7 +589,12 @@ void UCraftingWidget::RefreshOutput()
 
 void UCraftingWidget::RefreshAll()
 {
-	// Destroy the old buttons before releasing their proxies, then rebuild both grids.
+	if (DragState.bActive)
+	{
+		return;
+	}
+
+	// Destroy the old widgets before rebuilding both grids.
 	if (GridBox)
 	{
 		GridBox->ClearChildren();
@@ -399,7 +603,6 @@ void UCraftingWidget::RefreshAll()
 	{
 		InventoryBox->ClearChildren();
 	}
-	SlotProxies.Reset();
 	if (GridCells.Num() != CraftGridCells)
 	{
 		GridCells.Init(FGridCell(), CraftGridCells);
@@ -439,6 +642,36 @@ bool UCraftingWidget::HasCraftableRecipe() const
 	return BuildMatch(Match);
 }
 
+bool UCraftingWidget::PlaceItemInGrid(
+	const int32 CellIndex,
+	const int32 ItemID,
+	const int32 Count)
+{
+	if (!GridCells.IsValidIndex(CellIndex) || ItemID <= 0 || Count <= 0)
+	{
+		return false;
+	}
+
+	FGridCell& Cell = GridCells[CellIndex];
+	if (!Cell.IsEmpty() && Cell.ItemID != ItemID)
+	{
+		return false;
+	}
+	if (!TakeFromInventory(ItemID, Count))
+	{
+		return false;
+	}
+
+	if (Cell.IsEmpty())
+	{
+		Cell.ItemID = ItemID;
+		Cell.Count = 0;
+	}
+	Cell.Count += Count;
+	RefreshAll();
+	return true;
+}
+
 bool UCraftingWidget::TakeFromInventory(const int32 ItemID, const int32 Count)
 {
 	AActor* Pawn = GetOwningPlayerPawn();
@@ -448,6 +681,19 @@ bool UCraftingWidget::TakeFromInventory(const int32 ItemID, const int32 Count)
 	}
 	const int32 Removed = UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(
 		Pawn, ItemID, Count);
+	return Removed >= Count;
+}
+
+bool UCraftingWidget::TakeFromInventorySlot(
+	const int32 SlotIndex, const int32 ItemID, const int32 Count)
+{
+	AActor* Pawn = GetOwningPlayerPawn();
+	if (!Pawn || ItemID <= 0 || Count <= 0)
+	{
+		return false;
+	}
+	const int32 Removed = UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(
+		Pawn, SlotIndex, ItemID, Count);
 	return Removed >= Count;
 }
 
@@ -508,36 +754,6 @@ void UCraftingWidget::ReturnAllGridItems()
 	}
 }
 
-bool UCraftingWidget::PlaceItemInGrid(
-	const int32 CellIndex,
-	const int32 ItemID,
-	const int32 Count)
-{
-	if (!GridCells.IsValidIndex(CellIndex) || ItemID <= 0 || Count <= 0)
-	{
-		return false;
-	}
-
-	FGridCell& Cell = GridCells[CellIndex];
-	if (!Cell.IsEmpty() && Cell.ItemID != ItemID)
-	{
-		return false;
-	}
-	if (!TakeFromInventory(ItemID, Count))
-	{
-		return false;
-	}
-
-	if (Cell.IsEmpty())
-	{
-		Cell.ItemID = ItemID;
-		Cell.Count = 0;
-	}
-	Cell.Count += Count;
-	RefreshAll();
-	return true;
-}
-
 void UCraftingWidget::HandleSlotClicked(const int32 Index, const bool bInventorySlot)
 {
 	if (bInventorySlot)
@@ -566,7 +782,7 @@ void UCraftingWidget::HandleSlotClicked(const int32 Index, const bool bInventory
 			return;
 		}
 
-		if (!PlaceItemInGrid(EmptyCell, QuickSlot.ItemID, 1))
+		if (!TakeFromInventorySlot(Index, QuickSlot.ItemID, 1))
 		{
 			if (StatusText)
 			{
@@ -575,10 +791,13 @@ void UCraftingWidget::HandleSlotClicked(const int32 Index, const bool bInventory
 			return;
 		}
 
+		GridCells[EmptyCell].ItemID = QuickSlot.ItemID;
+		GridCells[EmptyCell].Count = 1;
 		if (StatusText)
 		{
 			StatusText->SetText(LOCTEXT("CraftPlaced", "OBJET PLACÉ"));
 		}
+		RefreshAll();
 		return;
 	}
 
@@ -594,6 +813,327 @@ void UCraftingWidget::HandleSlotClicked(const int32 Index, const bool bInventory
 	}
 	RefreshAll();
 }
+
+// ------------------------------- drag/drop --------------------------------
+
+void UCraftingWidget::BeginDragFromSlot(const int32 Index, const bool bInventorySlot)
+{
+	FDragState NewState;
+	if (bInventorySlot)
+	{
+		const FQuickSlotData QuickSlot = UQuickSlotsInventorySystem::GetQuickSlotData(Index);
+		if (QuickSlot.IsEmpty())
+		{
+			return;
+		}
+		NewState.bActive = true;
+		NewState.ItemID = QuickSlot.ItemID;
+		NewState.Count = QuickSlot.ItemCount;
+		NewState.SourceIndex = Index;
+		NewState.bFromInventory = true;
+	}
+	else
+	{
+		if (!GridCells.IsValidIndex(Index) || GridCells[Index].IsEmpty())
+		{
+			return;
+		}
+		NewState.bActive = true;
+		NewState.ItemID = GridCells[Index].ItemID;
+		NewState.Count = GridCells[Index].Count;
+		NewState.SourceIndex = Index;
+		NewState.bFromInventory = false;
+	}
+
+	DragState = NewState;
+	if (DragGhost)
+	{
+		if (DragGhostIcon)
+		{
+			DragGhostIcon->SetBrushFromTexture(
+				FItemRegistry::Get().GetIcon(DragState.ItemID), false);
+		}
+		if (DragGhostCount)
+		{
+			DragGhostCount->SetText(CellCountText(DragState.Count));
+		}
+		DragGhost->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
+
+void UCraftingWidget::UpdateDragGhost(const FVector2D& ScreenPosition)
+{
+	if (!DragGhost || !RootCanvas)
+	{
+		return;
+	}
+
+	const FGeometry& RootGeometry = RootCanvas->GetCachedGeometry();
+	if (RootGeometry.GetAbsoluteSize().X <= 0.f)
+	{
+		return;
+	}
+	const FVector2D LocalPosition = RootGeometry.AbsoluteToLocal(ScreenPosition);
+	if (UCanvasPanelSlot* GhostSlot = Cast<UCanvasPanelSlot>(DragGhost->Slot))
+	{
+		GhostSlot->SetPosition(LocalPosition - FVector2D(26.f, 26.f));
+	}
+}
+
+void UCraftingWidget::UpdateDrag(const FVector2D& ScreenPosition)
+{
+	if (DragState.bActive)
+	{
+		UpdateDragGhost(ScreenPosition);
+	}
+}
+
+UCraftSlotWidget* UCraftingWidget::FindSlotUnder(const FVector2D& ScreenPosition) const
+{
+	for (UCraftSlotWidget* CellWidget : GridSlots)
+	{
+		if (CellWidget && CellWidget->GetCachedGeometry().IsUnderLocation(ScreenPosition))
+		{
+			return CellWidget;
+		}
+	}
+	for (UCraftSlotWidget* CellWidget : InventorySlots)
+	{
+		if (CellWidget && CellWidget->GetCachedGeometry().IsUnderLocation(ScreenPosition))
+		{
+			return CellWidget;
+		}
+	}
+	return nullptr;
+}
+
+void UCraftingWidget::TransferGridToGrid(const int32 SourceIndex, const int32 TargetIndex)
+{
+	if (!GridCells.IsValidIndex(SourceIndex) || !GridCells.IsValidIndex(TargetIndex)
+		|| SourceIndex == TargetIndex)
+	{
+		return;
+	}
+
+	FGridCell& Source = GridCells[SourceIndex];
+	FGridCell& Target = GridCells[TargetIndex];
+	if (Source.IsEmpty() || (!Target.IsEmpty() && Target.ItemID != Source.ItemID))
+	{
+		return;
+	}
+
+	int32 Move = Source.Count;
+	if (!Target.IsEmpty())
+	{
+		Move = FMath::Min(Move, 64 - Target.Count);
+	}
+	if (Move <= 0)
+	{
+		return;
+	}
+
+	if (Target.IsEmpty())
+	{
+		Target.ItemID = Source.ItemID;
+		Target.Count = 0;
+	}
+	Target.Count += Move;
+	Source.Count -= Move;
+	if (Source.Count <= 0)
+	{
+		Source = FGridCell();
+	}
+}
+
+void UCraftingWidget::TransferInventoryToGrid(const int32 SourceSlot, const int32 TargetCell)
+{
+	if (!GridCells.IsValidIndex(TargetCell))
+	{
+		return;
+	}
+
+	const FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SourceSlot);
+	if (Source.IsEmpty())
+	{
+		return;
+	}
+
+	FGridCell& Target = GridCells[TargetCell];
+	if (!Target.IsEmpty() && Target.ItemID != Source.ItemID)
+	{
+		return;
+	}
+
+	int32 Move = Source.ItemCount;
+	if (!Target.IsEmpty())
+	{
+		Move = FMath::Min(Move, 64 - Target.Count);
+	}
+	if (Move <= 0 || !TakeFromInventorySlot(SourceSlot, Source.ItemID, Move))
+	{
+		return;
+	}
+
+	if (Target.IsEmpty())
+	{
+		Target.ItemID = Source.ItemID;
+		Target.Count = 0;
+	}
+	Target.Count += Move;
+}
+
+void UCraftingWidget::TransferGridToInventory(const int32 SourceCell, const int32 TargetSlot)
+{
+	if (!GridCells.IsValidIndex(SourceCell) || GridCells[SourceCell].IsEmpty())
+	{
+		return;
+	}
+
+	FGridCell& Source = GridCells[SourceCell];
+	const FQuickSlotData Target = UQuickSlotsInventorySystem::GetQuickSlotData(TargetSlot);
+	const bool bTargetFits = Target.IsEmpty()
+		|| (Target.ItemID == Source.ItemID && Target.ItemCount < 64);
+	if (!bTargetFits)
+	{
+		// Dropped on a different stack: try any slot, but keep the remainder in the grid.
+		AActor* Pawn = GetOwningPlayerPawn();
+		if (!Pawn)
+		{
+			return;
+		}
+		int32 Remaining = 0;
+		UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+			Pawn, Source.ItemID, Source.Count, Remaining);
+		const int32 Moved = Source.Count - Remaining;
+		if (Moved > 0)
+		{
+			Source.Count -= Moved;
+			if (Source.Count <= 0)
+			{
+				Source = FGridCell();
+			}
+		}
+		return;
+	}
+
+	const int32 Capacity = Target.IsEmpty() ? 64 : 64 - Target.ItemCount;
+	const int32 Move = FMath::Min(Source.Count, Capacity);
+	if (Move <= 0)
+	{
+		return;
+	}
+
+	FQuickSlotData NewTarget = Target;
+	if (NewTarget.IsEmpty())
+	{
+		NewTarget.ItemID = Source.ItemID;
+		NewTarget.BlockID = static_cast<uint8>(
+			FMath::Clamp(FItemRegistry::Get().GetBlockID(Source.ItemID), 0, 255));
+		NewTarget.ItemCount = 0;
+		NewTarget.MaxStackSize = 64;
+	}
+	NewTarget.ItemCount += Move;
+	UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, NewTarget);
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(GetOwningPlayerPawn());
+
+	Source.Count -= Move;
+	if (Source.Count <= 0)
+	{
+		Source = FGridCell();
+	}
+}
+
+void UCraftingWidget::TransferInventoryToInventory(const int32 SourceSlot, const int32 TargetSlot)
+{
+	if (SourceSlot == TargetSlot)
+	{
+		return;
+	}
+
+	FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(SourceSlot);
+	FQuickSlotData Target = UQuickSlotsInventorySystem::GetQuickSlotData(TargetSlot);
+	if (Source.IsEmpty())
+	{
+		return;
+	}
+
+	if (Target.IsEmpty())
+	{
+		UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, Source);
+		FQuickSlotData Empty;
+		Empty.MaxStackSize = 64;
+		UQuickSlotsInventorySystem::SetQuickSlotData(SourceSlot, Empty);
+	}
+	else if (Target.ItemID == Source.ItemID)
+	{
+		const int32 Move = FMath::Min(Source.ItemCount, 64 - Target.ItemCount);
+		if (Move <= 0)
+		{
+			return;
+		}
+		Target.ItemCount += Move;
+		Source.ItemCount -= Move;
+		if (Source.ItemCount <= 0)
+		{
+			Source = FQuickSlotData();
+			Source.MaxStackSize = 64;
+		}
+		UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, Target);
+		UQuickSlotsInventorySystem::SetQuickSlotData(SourceSlot, Source);
+	}
+	else
+	{
+		UQuickSlotsInventorySystem::SetQuickSlotData(TargetSlot, Source);
+		UQuickSlotsInventorySystem::SetQuickSlotData(SourceSlot, Target);
+	}
+
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(GetOwningPlayerPawn());
+}
+
+void UCraftingWidget::EndDrag(const FVector2D& ScreenPosition)
+{
+	if (!DragState.bActive)
+	{
+		return;
+	}
+
+	const FDragState Drag = DragState;
+	DragState = FDragState();
+	if (DragGhost)
+	{
+		DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UCraftSlotWidget* Target = FindSlotUnder(ScreenPosition);
+	if (!Target
+		|| (Target->IsInventorySlot() == Drag.bFromInventory
+			&& Target->GetSlotIndex() == Drag.SourceIndex))
+	{
+		RefreshAll();
+		return;
+	}
+
+	if (!Drag.bFromInventory && Target->IsInventorySlot())
+	{
+		TransferGridToInventory(Drag.SourceIndex, Target->GetSlotIndex());
+	}
+	else if (Drag.bFromInventory && !Target->IsInventorySlot())
+	{
+		TransferInventoryToGrid(Drag.SourceIndex, Target->GetSlotIndex());
+	}
+	else if (!Drag.bFromInventory && !Target->IsInventorySlot())
+	{
+		TransferGridToGrid(Drag.SourceIndex, Target->GetSlotIndex());
+	}
+	else
+	{
+		TransferInventoryToInventory(Drag.SourceIndex, Target->GetSlotIndex());
+	}
+
+	RefreshAll();
+}
+
+// ------------------------------- crafting ---------------------------------
 
 bool UCraftingWidget::CraftCurrentRecipe()
 {
@@ -639,7 +1179,10 @@ void UCraftingWidget::HandleCraft()
 
 void UCraftingWidget::HandleClear()
 {
-	ReturnAllGridItems();
+	for (int32 Index = 0; Index < GridCells.Num(); ++Index)
+	{
+		ReturnGridCell(Index);
+	}
 	if (StatusText)
 	{
 		StatusText->SetText(LOCTEXT("CraftCleared", "GRILLE VIDÉE"));
@@ -666,7 +1209,7 @@ void UCraftingWidget::ShowCraftingTable(AWorldGenerator* Generator)
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		FInputModeUIOnly Mode;
-		Mode.SetWidgetToFocus(TakeWidget());
+		Mode.SetWidgetToFocus(CraftButton ? CraftButton->TakeWidget() : TakeWidget());
 		PC->SetInputMode(Mode);
 		PC->bShowMouseCursor = true;
 	}
@@ -674,6 +1217,14 @@ void UCraftingWidget::ShowCraftingTable(AWorldGenerator* Generator)
 
 void UCraftingWidget::HideCraftingTable()
 {
+	if (DragState.bActive)
+	{
+		DragState = FDragState();
+		if (DragGhost)
+		{
+			DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
 	ReturnAllGridItems();
 	RefreshAll();
 	SetVisibility(ESlateVisibility::Collapsed);
@@ -689,7 +1240,7 @@ void UCraftingWidget::NativeTick(const FGeometry& MyGeometry, const float InDelt
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
-	if (!IsVisible())
+	if (!IsVisible() || DragState.bActive)
 	{
 		return;
 	}
@@ -699,7 +1250,7 @@ void UCraftingWidget::NativeTick(const FGeometry& MyGeometry, const float InDelt
 	{
 		RefreshAccumulator = 0.0f;
 		// Only rebuild when the inventory actually changed; rebuilding every 0.5 s would
-		// destroy the button under the cursor and can swallow a click.
+		// destroy the widget under the cursor.
 		if (ComputeInventorySignature() != LastInventorySignature)
 		{
 			RefreshAll();

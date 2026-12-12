@@ -146,9 +146,11 @@ Goal: replace the remaining block-proxy systems and make the economy legible.
 
 Scope:
 
-- Item registry, stacks, components, authoritative player/container inventories.
-- Data-driven recipe registry + native 3×3 crafting panel (CRAFT-01, 2026-12-12), item furnace
-  persistence in save v6 (CRAFT-02, 2026-12-12), per-voxel furnace records remain future work.
+- Item registry, stacks, components, authoritative player/container inventories; native HUD stack
+  counts (UI-01b, 2026-12-12).
+- Data-driven recipe registry + native 3×3 crafting panel with drag/drop (CRAFT-01, 2026-12-12),
+  item furnace persistence in save v6 (CRAFT-02, 2026-12-12), per-voxel furnace records remain
+  future work.
 - Loot tables with context (killer, tool, explosion), XP pipeline, death vs despawn distinction.
 - Generic status effects (duration/amplifier/immunity/stacking) on top of GAS.
 - Save schema v3: inventories, effects, furnaces, POI state; async save I/O foundation.

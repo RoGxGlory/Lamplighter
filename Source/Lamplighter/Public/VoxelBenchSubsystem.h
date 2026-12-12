@@ -143,6 +143,9 @@ private:
 	/** Place four planks in the crafting grid and capture the panel. */
 	bool bBenchCraftTest = false;
 
+	/** Open the crafting panel and capture before/after a real mouse drag (external input). */
+	bool bBenchCraftDrag = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 
