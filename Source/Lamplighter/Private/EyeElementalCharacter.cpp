@@ -695,7 +695,9 @@ void AEyeElementalCharacter::TickFiring(const float DeltaSeconds)
 
 	if (UPlayerVitalSystem* PlayerVitals = Target->FindComponentByClass<UPlayerVitalSystem>())
 	{
-		PlayerVitals->ApplyDamage(MobDefinition.AttackDamage, this);
+		FDamageContext Context(MobDefinition.AttackDamage, EDamageType::Magic, this);
+		Context.Source = this;
+		PlayerVitals->ApplyDamageContext(Context);
 	}
 }
 

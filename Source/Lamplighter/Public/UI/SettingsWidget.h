@@ -9,6 +9,9 @@
 #include "UI/GameSettingsSubsystem.h"
 #include "SettingsWidget.generated.h"
 
+class UBorder;
+class UButton;
+
 UCLASS()
 class LAMPLIGHTER_API USettingsWidget : public UUserWidget
 {

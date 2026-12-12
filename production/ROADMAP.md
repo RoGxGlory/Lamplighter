@@ -19,7 +19,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **65/65 Success** (2026-12-12) |
+| Automation | **68/68 Success** (2026-12-12) |
 | Working tree | Uncommitted validation pass (SAVE-01, furnace, ENT-03, Angel fixes, docs) |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
@@ -36,7 +36,7 @@ What is already playable:
   save/load;
 - world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
   with Continue and corruption fallback;
-- 65 automation tests and a deterministic simulation foundation in shadow mode.
+- 68 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
@@ -82,7 +82,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 65 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
+- [x] 68 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
@@ -99,7 +99,7 @@ Scope:
      (2026-12-12 evidence).
    - [x] First Angel nest at an authored POI; dormancy/activation through entity records
      (chapel, 2 Angels, 2026-12-12).
-   - [ ] Basic convergence behavior at night.
+   - [x] Basic convergence behavior at night (v1: 1 + DayCount/3, cap 6, 2026-12-12).
 2. **First POI**
    - [x] Authoring brief for one POI type (`design/levels/poi-01-abandoned-chapel.md`).
    - [x] Section-local POI index and deterministic placement for one authored POI type.
@@ -110,7 +110,9 @@ Scope:
    - [ ] Darkness still gates Angel movement; powered light is a real resource sink.
 4. **Combat feedback**
    - [ ] Hit VFX/SFX, damage vignette, death screen, respawn feedback.
-   - [ ] Damage types v1 (melee, projectile, explosion, fire, fall) and one death pipeline.
+   - [x] Damage types v1 (melee, projectile, explosion, fire, fall, poison, contact, magic)
+     and typed armor/lethality rules (ADR-0028).
+   - [ ] One death pipeline (COMBAT-05).
 5. **Save/load v2**
    - [x] World, chunks, entity records, player position/vitals, time/weather, quick slots, POIs
      (2026-12-12, ADR-0026/0027).

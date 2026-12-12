@@ -374,29 +374,53 @@ void AMobCharacter::Tick(float DeltaTime)
 
 float AMobCharacter::ApplyMobDamage(float DamageAmount, AActor* DamageSource, const bool bIgnoreArmor)
 {
-	if (!bIsAlive || DamageAmount <= 0.0f || MobDefinition.bInvulnerable)
+	FDamageContext Context(DamageAmount, EDamageType::Generic, DamageSource);
+	Context.Source = DamageSource;
+	Context.bIgnoreArmor = bIgnoreArmor;
+	return ApplyMobDamageContext(Context);
+}
+
+float AMobCharacter::ApplyMobDamageContext(const FDamageContext& InContext)
+{
+	if (!bIsAlive || InContext.Amount <= 0.0f || MobDefinition.bInvulnerable)
 	{
 		return 0.0f;
 	}
 
-	// Armor lives in GAS; the definition seeds it and effects may change it later.
-	const float MitigatedDamage = (!bIgnoreArmor && AttributeSet)
-		? UCharacterAttributeSet::ComputeDamageAfterArmor(DamageAmount, AttributeSet->GetArmor())
-		: DamageAmount;
+	const bool bUseArmor = !InContext.bIgnoreArmor && LamplighterCombat::UsesArmor(InContext.Type);
+	const bool bCanKill = InContext.bCanKill && LamplighterCombat::CanKill(InContext.Type);
+
+	float DamageAmount = InContext.Amount;
+	if (bUseArmor && AttributeSet)
+	{
+		DamageAmount = UCharacterAttributeSet::ComputeDamageAfterArmor(
+			DamageAmount, AttributeSet->GetArmor());
+	}
+	if (!bCanKill)
+	{
+		const float CurrentForFloor = (bAbilitySystemInitialized && AttributeSet)
+			? AttributeSet->GetHealth()
+			: CurrentHealth;
+		DamageAmount = FMath::Min(DamageAmount, FMath::Max(0.0f, CurrentForFloor - 1.0f));
+	}
+	if (DamageAmount <= 0.0f)
+	{
+		return 0.0f;
+	}
 
 	float ActualDamage = 0.0f;
 	if (bAbilitySystemInitialized && AbilitySystemComponent && AttributeSet)
 	{
 		const float HealthBefore = AttributeSet->GetHealth();
-		PendingDamageInstigator = DamageSource;
-		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, MitigatedDamage);
+		PendingDamageInstigator = InContext.Instigator;
+		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, DamageAmount);
 		PendingDamageInstigator.Reset();
 		CurrentHealth = AttributeSet->GetHealth();
 		ActualDamage = FMath::Max(0.0f, HealthBefore - CurrentHealth);
 	}
 	else
 	{
-		ActualDamage = FMath::Min(MitigatedDamage, CurrentHealth);
+		ActualDamage = FMath::Min(DamageAmount, CurrentHealth);
 		CurrentHealth -= ActualDamage;
 	}
 
@@ -406,9 +430,9 @@ float AMobCharacter::ApplyMobDamage(float DamageAmount, AActor* DamageSource, co
 	}
 
 	// Retaliate: the player (or another pawn) that damaged this mob becomes its target.
-	if (DamageSource)
+	if (InContext.Instigator)
 	{
-		if (APawn* SourcePawn = Cast<APawn>(DamageSource))
+		if (APawn* SourcePawn = Cast<APawn>(InContext.Instigator))
 		{
 			CurrentTarget = SourcePawn;
 			if (UWorld* World = GetWorld())
@@ -427,20 +451,21 @@ float AMobCharacter::ApplyMobDamage(float DamageAmount, AActor* DamageSource, co
 	}
 
 	// Knockback
-	if (DamageSource && bIsAlive)
+	if (InContext.Instigator && bIsAlive)
 	{
-		const FVector KnockDir = (GetActorLocation() - DamageSource->GetActorLocation()).GetSafeNormal2D();
+		const FVector KnockDir = (GetActorLocation() - InContext.Instigator->GetActorLocation()).GetSafeNormal2D();
 		LastKnockbackVelocity = KnockDir * 400.0f + FVector(0, 0, 200.0f);
 		LaunchCharacter(LastKnockbackVelocity, false, false);
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("Mob %s took %.1f damage (%.1f raw, HP: %.1f/%.1f)"),
-		*GetName(), ActualDamage, DamageAmount, CurrentHealth,
+	UE_LOG(LogTemp, Log, TEXT("Mob %s took %.1f %s damage (%.1f raw, HP: %.1f/%.1f)"),
+		*GetName(), ActualDamage, *LamplighterCombat::GetDamageTag(InContext.Type).ToString(),
+		InContext.Amount, CurrentHealth,
 		AttributeSet ? AttributeSet->GetMaxHealth() : MobDefinition.MaxHealth);
 
 	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
-		HandleDeath(DamageSource);
+		HandleDeath(InContext.Instigator);
 	}
 
 	return ActualDamage;
@@ -577,7 +602,7 @@ void AMobCharacter::UpdateSunlightBurnState()
 	else
 	{
 		// Legacy fallback for mobs without a GAS.
-		ApplyMobDamage(1.0f, nullptr, true);
+		ApplyMobDamageContext(FDamageContext(1.0f, EDamageType::Fire));
 	}
 }
 
@@ -1114,7 +1139,9 @@ void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
 		UPlayerVitalSystem* PlayerVitals = Target->FindComponentByClass<UPlayerVitalSystem>();
 		if (PlayerVitals)
 		{
-			PlayerVitals->ApplyDamage(MobDefinition.AttackDamage, this);
+			FDamageContext Context(MobDefinition.AttackDamage, EDamageType::Melee, this);
+			Context.Source = this;
+			PlayerVitals->ApplyDamageContext(Context);
 
 			if (PlayerVitals->bIsAlive)
 			{
@@ -1170,7 +1197,9 @@ void AMobCharacter::ProcessExplosion(float DeltaTime, AActor* Target)
 			{
 				const float Dist = FVector::Dist(GetActorLocation(), Target->GetActorLocation());
 				const float DamageScale = FMath::Clamp(1.0f - (Dist / 500.0f), 0.1f, 1.0f);
-				PlayerVitals->ApplyDamage(43.0f * DamageScale, this); // Creeper max damage
+				FDamageContext Context(43.0f * DamageScale, EDamageType::Explosion, this);
+				Context.Source = this;
+				PlayerVitals->ApplyDamageContext(Context);
 			}
 		}
 

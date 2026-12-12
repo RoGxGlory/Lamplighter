@@ -265,26 +265,64 @@ void UPlayerVitalSystem::OnMoveSpeedAttributeChanged(const FOnAttributeChangeDat
 
 float UPlayerVitalSystem::ApplyDamage(float DamageAmount, AActor* DamageSource)
 {
-	if (!bIsAlive || DamageAmount <= 0.0f)
+	FDamageContext Context(DamageAmount, EDamageType::Generic, DamageSource);
+	Context.Source = DamageSource;
+	return ApplyDamageContext(Context);
+}
+
+float UPlayerVitalSystem::ApplyDamageContext(const FDamageContext& InContext)
+{
+	if (!bIsAlive || InContext.Amount <= 0.0f)
 	{
 		return 0.0f;
 	}
 
+	const bool bUseArmor = !InContext.bIgnoreArmor && LamplighterCombat::UsesArmor(InContext.Type);
+	const bool bCanKill = InContext.bCanKill && LamplighterCombat::CanKill(InContext.Type);
+	float DamageAmount = InContext.Amount;
+
 	if (bGASInitialized && AbilitySystemComponent && AttributeSet)
 	{
-		const float MitigatedDamage = UCharacterAttributeSet::ComputeDamageAfterArmor(
-			DamageAmount, AttributeSet->GetArmor());
+		float MitigatedDamage = DamageAmount;
+		if (bUseArmor)
+		{
+			MitigatedDamage = UCharacterAttributeSet::ComputeDamageAfterArmor(
+				MitigatedDamage, AttributeSet->GetArmor());
+		}
+		if (!bCanKill)
+		{
+			MitigatedDamage = FMath::Min(
+				MitigatedDamage,
+				FMath::Max(0.0f, AttributeSet->GetHealth() - 1.0f));
+		}
+		if (MitigatedDamage <= 0.0f)
+		{
+			return 0.0f;
+		}
+
 		const float HealthBefore = AttributeSet->GetHealth();
-
 		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, MitigatedDamage);
-
 		const float ActualDamage = FMath::Max(0.0f, HealthBefore - AttributeSet->GetHealth());
 
-		UE_LOG(LogTemp, Log, TEXT("PlayerVitals: Took %.1f damage (%.1f raw, HP: %.1f/%.1f) Source: %s"),
-			ActualDamage, DamageAmount, CurrentHealth, MaxHealth,
-			DamageSource ? *DamageSource->GetName() : TEXT("None"));
+		UE_LOG(LogTemp, Log,
+			TEXT("PlayerVitals: Took %.1f %s damage (%.1f raw, HP: %.1f/%.1f) Source: %s"),
+			ActualDamage,
+			*LamplighterCombat::GetDamageTag(InContext.Type).ToString(),
+			DamageAmount,
+			CurrentHealth,
+			MaxHealth,
+			InContext.Instigator ? *InContext.Instigator->GetName() : TEXT("None"));
 
 		return ActualDamage;
+	}
+
+	if (bUseArmor)
+	{
+		DamageAmount = UCharacterAttributeSet::ComputeDamageAfterArmor(DamageAmount, Armor);
+	}
+	if (!bCanKill)
+	{
+		DamageAmount = FMath::Min(DamageAmount, FMath::Max(0.0f, CurrentHealth - 1.0f));
 	}
 
 	const float ActualDamage = FMath::Min(DamageAmount, CurrentHealth);
@@ -292,9 +330,13 @@ float UPlayerVitalSystem::ApplyDamage(float DamageAmount, AActor* DamageSource)
 
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth, ActualDamage);
 
-	UE_LOG(LogTemp, Log, TEXT("PlayerVitals: Took %.1f damage (HP: %.1f/%.1f) Source: %s"),
-		ActualDamage, CurrentHealth, MaxHealth,
-		DamageSource ? *DamageSource->GetName() : TEXT("None"));
+	UE_LOG(LogTemp, Log,
+		TEXT("PlayerVitals: Took %.1f %s damage (HP: %.1f/%.1f) Source: %s"),
+		ActualDamage,
+		*LamplighterCombat::GetDamageTag(InContext.Type).ToString(),
+		CurrentHealth,
+		MaxHealth,
+		InContext.Instigator ? *InContext.Instigator->GetName() : TEXT("None"));
 
 	if (CurrentHealth <= 0.0f)
 	{
@@ -802,7 +844,12 @@ bool UPlayerVitalSystem::TryMeleeAttack()
 	}
 	Damage += FMath::Max(0.0f, GetAttackPowerValue() - 1.0f);
 
-	const float Dealt = Mob->ApplyMobDamage(Damage, PlayerPawn, false);
+	const float Dealt = [&]()
+	{
+		FDamageContext Context(Damage, EDamageType::Melee, PlayerPawn);
+		Context.Source = PlayerPawn;
+		return Mob->ApplyMobDamageContext(Context);
+	}();
 
 	for (TActorIterator<APlayerViewModel> It(World); It; ++It)
 	{

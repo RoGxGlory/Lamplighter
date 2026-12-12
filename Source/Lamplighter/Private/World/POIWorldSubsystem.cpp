@@ -1,5 +1,8 @@
 #include "World/POIWorldSubsystem.h"
 
+#include "AI/ConvergenceRules.h"
+#include "DayNightCycleSystem.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -65,7 +68,9 @@ void UPOIWorldSubsystem::StopNestTimer()
 
 void UPOIWorldSubsystem::OnNestTimer()
 {
-	UpdateNests(ResolveWorldGenerator());
+	AWorldGenerator* WorldGenerator = ResolveWorldGenerator();
+	UpdateNests(WorldGenerator);
+	UpdateConvergence(WorldGenerator);
 }
 
 AWorldGenerator* UPOIWorldSubsystem::ResolveWorldGenerator()
@@ -431,4 +436,171 @@ void UPOIWorldSubsystem::UpdateNests(AWorldGenerator* WorldGenerator)
 
 		SpawnNestAngels(Instance, WorldGenerator);
 	}
+}
+
+void UPOIWorldSubsystem::UpdateConvergence(AWorldGenerator* WorldGenerator)
+{
+	if (!WorldGenerator)
+	{
+		return;
+	}
+	UDayNightCycleSystem* DayNight = WorldGenerator->FindComponentByClass<UDayNightCycleSystem>();
+	if (!DayNight)
+	{
+		return;
+	}
+
+	const bool bNight = !DayNight->IsDay();
+	if (!bNight)
+	{
+		bWasNight = false;
+		return;
+	}
+
+	// Spawn on the day -> night transition, once per night.
+	if (bWasNight)
+	{
+		return;
+	}
+	bWasNight = true;
+
+	const int32 NightIndex = DayNight->GetDayCount();
+	if (NightIndex == LastConvergenceNight)
+	{
+		return;
+	}
+	LastConvergenceNight = NightIndex;
+
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	if (!Player)
+	{
+		return;
+	}
+
+	UMobSpawnerSystem* Spawner = WorldGenerator->FindComponentByClass<UMobSpawnerSystem>();
+	if (!Spawner)
+	{
+		return;
+	}
+
+	TSubclassOf<AMobCharacter> AngelClass = Spawner->MobClasses.FindRef(EMobType::WeepingAngel);
+	if (!AngelClass)
+	{
+		AngelClass = LoadClass<AMobCharacter>(
+			nullptr,
+			TEXT("/Game/Blueprints/Mobs/BP_WeepingAngel.BP_WeepingAngel_C"));
+	}
+	if (!AngelClass)
+	{
+		return;
+	}
+
+	// Count existing convergence Angels first: they are tagged so a reload does not duplicate
+	// the whole night wave.
+	ConvergenceAngels.RemoveAll([](const TWeakObjectPtr<AMobCharacter>& Mob)
+	{
+		return !Mob.IsValid() || !Mob->bIsAlive;
+	});
+	TSet<AMobCharacter*> Known;
+	for (const TWeakObjectPtr<AMobCharacter>& Mob : ConvergenceAngels)
+	{
+		if (Mob.IsValid())
+		{
+			Known.Add(Mob.Get());
+		}
+	}
+	for (TActorIterator<AMobCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->bIsAlive
+			&& It->NestId == LamplighterConvergence::GetConvergenceNestId()
+			&& !Known.Contains(*It))
+		{
+			ConvergenceAngels.Add(*It);
+			Known.Add(*It);
+		}
+	}
+
+	const int32 Strength = LamplighterConvergence::ComputeConvergenceStrength(NightIndex);
+	int32 ToSpawn = FMath::Max(0, Strength - ConvergenceAngels.Num());
+	if (ToSpawn <= 0)
+	{
+		return;
+	}
+
+	const float Scale = ResolveBlockScale(WorldGenerator);
+	const FVector PlayerLocation = Player->GetActorLocation();
+	FRandomStream Stream(WorldGenerator->WorldSeed ^ (NightIndex * 7919));
+	UEntityRecordSubsystem* Records = GetWorld()
+		? GetWorld()->GetSubsystem<UEntityRecordSubsystem>()
+		: nullptr;
+
+	for (int32 Spawned = 0; Spawned < ToSpawn; ++Spawned)
+	{
+		bool bFound = false;
+		FIntVector FloorVoxel = FIntVector::ZeroValue;
+
+		for (int32 Attempt = 0; Attempt < 32 && !bFound; ++Attempt)
+		{
+			const float Angle = Stream.FRandRange(0.0f, 2.0f * PI);
+			const float Distance = Stream.FRandRange(
+				LamplighterConvergence::MinSpawnRadiusBlocks * Scale,
+				LamplighterConvergence::SpawnRadiusBlocks * Scale);
+			const float WorldX = PlayerLocation.X + FMath::Cos(Angle) * Distance;
+			const float WorldY = PlayerLocation.Y + FMath::Sin(Angle) * Distance;
+
+			if (!WorldGenerator->IsWorldLocationEntityTicking(FVector(WorldX, WorldY, PlayerLocation.Z)))
+			{
+				continue;
+			}
+
+			const int32 VoxelX = FMath::FloorToInt(WorldX / Scale);
+			const int32 VoxelY = FMath::FloorToInt(WorldY / Scale);
+			for (int32 VoxelZ = WorldGenerator->ChunkHeight - 2; VoxelZ >= 2; --VoxelZ)
+			{
+				if (!Spawner->IsValidSpawnSurface(VoxelX, VoxelY, VoxelZ))
+				{
+					continue;
+				}
+				if (Spawner->CalculateLightLevel(FIntVector(VoxelX, VoxelY, VoxelZ + 1)) > 6)
+				{
+					break;
+				}
+				FloorVoxel = FIntVector(VoxelX, VoxelY, VoxelZ);
+				bFound = true;
+				break;
+			}
+		}
+
+		if (!bFound)
+		{
+			continue;
+		}
+
+		const FVector SpawnLocation(
+			(static_cast<float>(FloorVoxel.X) + 0.5f) * Scale,
+			(static_cast<float>(FloorVoxel.Y) + 0.5f) * Scale,
+			static_cast<float>(FloorVoxel.Z + 1) * Scale + 95.0f);
+
+		AMobCharacter* Mob = Spawner->SpawnMob(AngelClass, SpawnLocation);
+		if (!Mob)
+		{
+			continue;
+		}
+
+		Mob->NestId = LamplighterConvergence::GetConvergenceNestId();
+		Mob->POIRegion = FIntPoint::ZeroValue;
+		Mob->bPersistent = false;
+		ConvergenceAngels.Add(Mob);
+		if (Records)
+		{
+			Records->UpdateRecordFromActor(Mob);
+		}
+	}
+
+	UE_LOG(LogTemp, Log,
+		TEXT("POI: night %d convergence strength %d, %d Angel(s) near the player."),
+		NightIndex,
+		Strength,
+		ConvergenceAngels.Num());
 }

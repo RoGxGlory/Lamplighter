@@ -46,10 +46,10 @@ next. Update status on the board, not here, so there is one source of truth.
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
 | VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | **Critical blocker** |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
-| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; Angel PIE validated 2026-12-12; chapel nest v1 done; convergence next |
+| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
-| SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done 2026-12-12; other POI families next |
-| COMBAT | GAS stats, damage, effects, death, feedback | v1 done; damage types/cues next |
+| SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done; convergence v1 done; other POI families next |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage done; death pipeline/cues next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
@@ -76,7 +76,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ARCH-01 | Correct engine/project paths to `F:` and remove false `D:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
 | ARCH-02 | Refresh ADR index/status (0026 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
 | ARCH-03 | Publish `ROADMAP.md` and `BACKLOG.md` | ARCH | S | **Done** | — | this file |
-| QA-01 | Full automation suite green at 65/65 | QA | S | **Done** | — | 2026-12-12 run |
+| QA-01 | Full automation suite green at 68/68 | QA | S | **Done** | — | 2026-12-12 run |
 | QA-02 | PIE combat/spawn/movement/grounding/respawn smoke | QA | M | **Done** | — | EngineWire session |
 | AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **Done** | — | `production/evidence/ai-01-angel-pie-2026-12-12.md` |
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
@@ -104,10 +104,10 @@ next. Update status on the board, not here, so there is one source of truth.
 | ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
 | POI-02 | Section-local POI index | POI | L | **Done** | POI-01 | Gap register §13 |
 | SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Done** | POI-02, ENT-03 | Gap register §7 |
-| AI-02 | Angel nests + convergence | AI | XL | **Next (nest v1 done; convergence pending)** | POI-02, SPWN-02 | `weeping-angels.md` |
+| AI-02 | Angel nests + convergence | AI | XL | **Done (v1: chapel nest + nightly convergence)** | POI-02, SPWN-02 | `weeping-angels.md` |
 | AI-03 | Brain activities + typed sensors | AI | XL | **Later** | AI-02 | Gap register §5 |
 | NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |
-| COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Next** | COMBAT-01 | Gap register §11 |
+| COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Done** | COMBAT-01 | Gap register §11 |
 | COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
 | COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Next** | COMBAT-03 | Gap register §11 |
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Next** | — | ADR-0023 follow-up |
@@ -193,6 +193,26 @@ next. Update status on the board, not here, so there is one source of truth.
 - `FEntityRecord` v2 and `World.dat` v2 round-trip the nest membership and POI record.
 - PIE evidence: `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`.
 - Remaining: other POI families, looted-container gameplay, convergence (`AI-02`).
+
+### AI-02 — Chapel nest + nightly convergence (Done v1, 2026-12-12)
+
+- Chapel nest: two persistent Angels, `NestId`/`POIRegion`, death lowers `AngelNestRemaining`,
+  zero clears permanently (POI-02/SPWN-02).
+- Convergence: on the day→night transition, spawn `clamp(1 + DayCount/3, 1, 6)` non-persistent
+  Angels tagged `Convergence` at 36–80 blocks on a dark valid floor in an entity-ticking chunk.
+- Tag counting prevents duplicate waves across reloads.
+- Evidence: `production/evidence/ai-02-convergence-2026-12-12.md`.
+- Remaining (AI-02b): base-path corridor, multi-nest ecology, full 250-block convergence.
+
+### COMBAT-03 — Typed damage context (Done 2026-12-12)
+
+- `EDamageType` + `FDamageContext` shared by player and mobs; legacy APIs forward as `Generic`.
+- Armor applies to Generic/Melee/Projectile/Explosion/Contact/Magic; Fire/Fall/Poison/Drowning
+  bypass it.
+- Poison/Drowning floor at 1 HP; every other type can kill.
+- Call sites typed: player melee, mob melee, projectile, creeper, eye beam, sunlight.
+- ADR-0028; tests `Lamplighter.Combat.DamageTypeRules`, `Lamplighter.Combat.PlayerDamageContext`.
+- Remaining: COMBAT-04 status effects, COMBAT-05 one death pipeline/screen, COMBAT-06 cues.
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 

@@ -1,6 +1,7 @@
 #include "MobProjectile.h"
 
 #include "PlayerVitalSystem.h"
+#include "Combat/DamageTypes.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -47,7 +48,11 @@ void AMobProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPr
 	{
 		if (UPlayerVitalSystem* Vitals = OtherActor->FindComponentByClass<UPlayerVitalSystem>())
 		{
-			Vitals->ApplyDamage(Damage, GetInstigator());
+			FDamageContext Context(Damage, EDamageType::Projectile, GetInstigator());
+			Context.Source = this;
+			Context.HitLocation = Hit.ImpactPoint;
+			Context.HitNormal = Hit.ImpactNormal;
+			Vitals->ApplyDamageContext(Context);
 
 			if (Vitals->bIsAlive)
 			{

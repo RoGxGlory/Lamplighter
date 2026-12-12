@@ -54,6 +54,9 @@ public:
 	/** Run one nest activation/count pass. Called by the timer and by tests. */
 	void UpdateNests(AWorldGenerator* WorldGenerator);
 
+	/** Run one nightly convergence pass. Public for tests and debug. */
+	void UpdateConvergence(AWorldGenerator* WorldGenerator);
+
 private:
 	void StartNestTimer();
 	void StopNestTimer();
@@ -68,4 +71,9 @@ private:
 	TMap<FChunkCoord, TSet<FIntPoint>> ChunkIndex;
 	TWeakObjectPtr<AWorldGenerator> CachedWorldGenerator;
 	FTimerHandle NestTimerHandle;
+
+	/** Convergence state: one transition spawn per night, counted by tag on reload. */
+	bool bWasNight = false;
+	int32 LastConvergenceNight = INDEX_NONE;
+	TArray<TWeakObjectPtr<class AMobCharacter>> ConvergenceAngels;
 };

@@ -692,7 +692,28 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `Lamplighter.POI.ChunkIndex`; PIE evidence in
   `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`.
 - **ADR**: `Docs/architecture/adr-0027-region-poi-chapel.md`.
-- **Not yet implemented**: other POI families, looted-container gameplay, convergence (`AI-02`).
+- **Not yet implemented**: other POI families, looted-container gameplay, full convergence.
+
+### 18. Typed damage and convergence (`FDamageContext`, `LamplighterConvergence`)
+
+- **Damage context**: `EDamageType` + `FDamageContext` (amount, type, instigator, source, hit
+  normal, armor override, can-kill, cue tag). `ApplyDamage`/`ApplyMobDamage` remain as
+  `Generic` compatibility wrappers; `ApplyDamageContext`/`ApplyMobDamageContext` are the
+  authoritative evaluators.
+- **Armor table**: `Generic`, `Melee`, `Projectile`, `Explosion`, `Contact`, `Magic` use the
+  armor formula; `Fire`, `Fall`, `Poison`, `Drowning` bypass it.
+- **Lethality**: `Poison` and `Drowning` floor the target at 1 HP; every other type can kill.
+- **Call sites**: player melee = Melee; mob projectile = Projectile; creeper = Explosion; eye
+  beam = Magic; mob melee = Melee; sunlight = Fire.
+- **Convergence v1**: on the day→night transition, `UPOIWorldSubsystem` spawns
+  `clamp(1 + DayCount/3, 1, 6)` non-persistent Angels tagged `Convergence` at 36–80 blocks on a
+  dark, valid floor in an entity-ticking chunk. They count themselves across reloads by tag.
+- **Tests**: `Lamplighter.Combat.DamageTypeRules`, `Lamplighter.Combat.PlayerDamageContext`,
+  `Lamplighter.AI.ConvergenceStrength`; PIE evidence in
+  `production/evidence/ai-02-convergence-2026-12-12.md`.
+- **ADR**: `Docs/architecture/adr-0028-typed-damage.md`.
+- **Not yet implemented**: generic status effects (`COMBAT-04`), one cross-actor death screen
+  (`COMBAT-05`), hit VFX/SFX (`COMBAT-06`), multi-nest convergence (`AI-02b`).
 
 ## Sky and Time-of-Day (Celestial Vault)
 

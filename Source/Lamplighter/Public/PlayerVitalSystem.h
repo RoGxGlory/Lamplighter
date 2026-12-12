@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Combat/DamageTypes.h"
 #include "Simulation/SimulationCadenceReceiver.h"
 #include "PlayerVitalSystem.generated.h"
 
@@ -180,6 +181,10 @@ public:
 	/** Apply damage to the player. Returns actual damage dealt after armor. */
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
 	float ApplyDamage(float DamageAmount, AActor* DamageSource = nullptr);
+
+	/** Apply a typed damage event. Armor and poison lethality follow the category. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
+	float ApplyDamageContext(const FDamageContext& Context);
 
 	/** Heal the player by the given amount. Returns actual health restored. */
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")

@@ -6,6 +6,7 @@
 #include "AbilitySystemInterface.h"
 #include "ActiveGameplayEffectHandle.h"
 #include "GameFramework/Character.h"
+#include "Combat/DamageTypes.h"
 #include "MobTypes.h"
 #include "MobCharacter.generated.h"
 
@@ -229,6 +230,10 @@ public:
 	/** Apply damage to this mob. Environmental sources can bypass armor. */
 	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
 	float ApplyMobDamage(float DamageAmount, AActor* DamageSource = nullptr, bool bIgnoreArmor = false);
+
+	/** Apply a typed damage event. Armor and poison lethality follow the category. */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
+	float ApplyMobDamageContext(const FDamageContext& Context);
 
 	/** Apply or refresh a burning DOT through GAS. */
 	UFUNCTION(BlueprintCallable, Category = "Mob|Health")

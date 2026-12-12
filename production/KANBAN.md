@@ -35,7 +35,7 @@
 ### Definition of Done
 
 - Code builds (`LamplighterEditor`).
-- Full automation suite green (currently **65/65**).
+- Full automation suite green (currently **68/68**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
 - No P0/P1 regression.
@@ -172,13 +172,16 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 
 | Backlog | Ready | In Progress | Verify | Done |
 |---|---|---|---|---|
-| **AI-02** — Angel nest convergence (v1 nest already done) · XL · split | **COMBAT-03** — typed damage context | — | — | **POI-02** — region-grid chapel, deterministic layout, chunk index · Done 2026-12-12 |
-| **SAVE-02** — async snapshot encode + atomic replace · L | **VOX-02** — heightmaps · L | | | **SPWN-02** — chapel nest tickets, persistent `NestId`, save/load · Done 2026-12-12 |
+| **COMBAT-05** — one death pipeline + death screen · M | **SAVE-02** — async snapshot encode + atomic replace · L | — | — | **AI-02** — chapel nest + nightly convergence v1 · Done 2026-12-12 |
+| **VOX-02** — heightmaps · L | | | | **COMBAT-03** — typed damage context (ADR-0028) · Done 2026-12-12 |
+| | | | | **POI-02** — region-grid chapel, deterministic layout, chunk index · Done 2026-12-12 |
+| | | | | **SPWN-02** — chapel nest tickets, persistent `NestId`, save/load · Done 2026-12-12 |
 | | | | | **SAVE-01** — POI section added; full v2 world/chunks/records/player/POI · Done 2026-12-12 |
-| | | | | **QA-01** — full suite **65/65** · Done 2026-12-12 |
+| | | | | **QA-01** — full suite **68/68** · Done 2026-12-12 |
 
-**Next action:** `AI-02` convergence on top of the chapel nest, then `COMBAT-03` typed damage.
-The evidence for the chapel/nest is `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`.
+**Next action:** `COMBAT-05` death pipeline/screen, then `LIGHT-01`. Evidence:
+`production/evidence/poi-02-spwn-02-pie-2026-12-12.md` and
+`production/evidence/ai-02-convergence-2026-12-12.md`.
 
 ---
 
@@ -347,7 +350,7 @@ M5 gate: **~2029-08**. Goal: beta, certification, launch.
 M0 and the current sprint, so the board does not re-open them:
 
 - ARCH-01/02/03 — paths to `F:`, ADR index 0001–0026, roadmap and backlog.
-- QA-01 — full suite **65/65** (2026-12-12).
+- QA-01 — full suite **68/68** (2026-12-12).
 - QA-02 — PIE combat/spawn/movement/grounding/respawn smoke.
 - AI-01 — Angel stalk/latch/contact/breach/dormancy PIE evidence (2026-12-12).
 - CONTENT-01 — `BP_Mob_*` CDOs re-synced and saved (2026-12-12).
@@ -358,6 +361,8 @@ M0 and the current sprint, so the board does not re-open them:
 - POI-02 — region-grid chapel layout, chunk index, `FPOIInstance` (2026-12-12).
 - SPWN-02 — two-Angel chapel nest, persistent `NestId`, death accounting (2026-12-12).
 - SAVE-01 — POI section in `World.dat` v2; record v2 `NestId`/`POIRegion` (2026-12-12).
+- AI-02 — nightly convergence v1 (1 + DayCount/3, cap 6), tagged and counted across reloads (2026-12-12).
+- COMBAT-03 — typed damage context, armor table, non-lethal poison, typed call sites (2026-12-12).
 - REL-01 — historical release-note banners.
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.
