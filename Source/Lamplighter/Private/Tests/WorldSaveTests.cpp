@@ -49,6 +49,22 @@ namespace
 			Slot.MaxStackSize = 64;
 			Data.QuickSlots.Add(Slot);
 		}
+
+		FPOIInstance POI;
+		POI.RegionCoord = FIntPoint(1, -2);
+		POI.Type = EPOIType::Chapel;
+		POI.PadOrigin = FIntVector(1200, -1900, 78);
+		POI.NestId = FName(TEXT("POI_1_-2"));
+		POI.AngelNestRemaining = 1;
+		POI.bNestSpawned = true;
+		POI.bNestCleared = false;
+		POI.bDiscovered = true;
+		POI.bVillageLit = false;
+		POI.AngelAnchors.Add(FIntVector(1220, -1878, 73));
+		POI.AngelAnchors.Add(FIntVector(1210, -1888, 73));
+		POI.LootedContainers.Add(FName(TEXT("Reliquary")));
+		Data.POIs.Add(POI);
+
 		return Data;
 	}
 }
@@ -111,6 +127,26 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Summary reads"), LamplighterSave::ReadWorldSummary(Directory, SummaryName, SummarySeed));
 	TestEqual(TEXT("Summary name"), SummaryName, Expected.WorldName);
 	TestEqual(TEXT("Summary seed"), SummarySeed, Expected.WorldSeed);
+
+	TestEqual(TEXT("POI count"), Loaded.POIs.Num(), Expected.POIs.Num());
+	if (Loaded.POIs.Num() == Expected.POIs.Num() && Loaded.POIs.Num() > 0)
+	{
+		const FPOIInstance& P = Loaded.POIs[0];
+		TestTrue(TEXT("POI region"), P.RegionCoord == FIntPoint(1, -2));
+		TestEqual(TEXT("POI type"), static_cast<int32>(P.Type), static_cast<int32>(EPOIType::Chapel));
+		TestTrue(TEXT("POI pad origin"), P.PadOrigin == FIntVector(1200, -1900, 78));
+		TestEqual(TEXT("POI nest id"), P.NestId, FName(TEXT("POI_1_-2")));
+		TestEqual(TEXT("POI nest remaining"), P.AngelNestRemaining, 1);
+		TestTrue(TEXT("POI nest spawned"), P.bNestSpawned);
+		TestFalse(TEXT("POI nest not cleared"), P.bNestCleared);
+		TestTrue(TEXT("POI discovered"), P.bDiscovered);
+		TestEqual(TEXT("POI anchors"), P.AngelAnchors.Num(), 2);
+		TestEqual(TEXT("POI loot count"), P.LootedContainers.Num(), 1);
+		if (P.LootedContainers.Num() == 1)
+		{
+			TestEqual(TEXT("POI loot id"), P.LootedContainers[0], FName(TEXT("Reliquary")));
+		}
+	}
 
 	IFileManager::Get().DeleteDirectory(*Directory, false, true);
 	return true;

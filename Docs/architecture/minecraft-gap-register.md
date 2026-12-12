@@ -179,12 +179,13 @@ Blocks: cave navigation, POI traversal, Angel entry selection, and 20+ mob scala
 
 ### 7. Spawn ecology and POIs
 
-Status: **Partial — spawn v1 + soft despawn implemented**
+Status: **Partial — spawn v1 + soft despawn + chapel nest implemented**
 Reference: `NaturalSpawner.java`, `LocalMobCapCalculator.java`, `SpawnPlacements.java`,
 `SpawnPlacementTypes.java`, `MobSpawnSettings.java`, `MobCategory.java`,
 `PoiManager.java`, `PoiSection.java`
 Current code: solo spawn distribution with deterministic RNG, caps, physical floor validation,
-movement/controller activation, and Minecraft-style soft despawn.
+movement/controller activation, Minecraft-style soft despawn, and a deterministic chapel Angel
+nest. See ADR-0025/0027.
 
 Implemented:
 
@@ -196,7 +197,9 @@ Implemented:
 - weighted types and mob Blueprint resolution;
 - runtime AI controller spawn and `bRunPhysicsWithNoController` so mobs wander and chase;
 - soft despawn at 32 blocks / 30 s idle with per-entity jitter; persistent POI/boss/Angel records;
-- hard despawn at 128 blocks.
+- hard despawn at 128 blocks;
+- chapel nest tickets: two persistent Angels anchored in the crypt, `NestId`-tagged, finite and
+  saved across chunk unload/reload (ADR-0027).
 
 Still missing:
 
@@ -206,8 +209,7 @@ Still missing:
 - name-tag/difficulty persistence exceptions;
 - multi-player local caps;
 - worker candidate generation over snapshots;
-- POI nests, Angel nests, and convergence;
-- authored POI population.
+- Angel convergence and authored POI population beyond the chapel.
 
 Blocks: a world that feels inhabited beyond the player's immediate radius, and the entire Angel
 phase-2 pressure loop.
@@ -312,19 +314,19 @@ Missing:
 
 ### 13. Biomes, structures, POIs, and NPC schedules
 
-Status: **Partial / absent**
+Status: **Partial — chapel v1 implemented**
 Reference: `world/level/biome/`, `world/level/levelgen/structure/`, `structure/pools/`,
 `PoiManager.java`, `PoiSection.java`, `Villager.java`, `world/entity/schedule/`
-Current code: basic biome noise and authored POI planning; no POI index, structure pools, or NPC
-schedules.
+Current code: biome noise, deterministic region-grid chapel layout, chunk-local POI index,
+two-Angel nest and save round-trip (ADR-0027). Other POI families, structure pools and NPC
+schedules are absent.
 
 Missing:
 
-- section-local POI index;
-- deterministic structure placement and pools;
+- other POI families and structure pools;
 - NPC activity schedules and memories;
 - colonist jobs, observation staffing, and power dependencies;
-- POI/NPC persistence and activation.
+- POI/NPC activation beyond the chapel nest.
 
 ### 14. Weeping Angel production loop
 
@@ -416,10 +418,10 @@ enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player m
 with Started+Ongoing consumption, mob retaliation, mutual knockback, spider poison, mob grounding,
 solo spawn distribution, and timed player death/respawn. See ADR-0023. Mob persistence/soft despawn
 v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs idle beyond 32 blocks for 30 s despawn;
-POI/boss/Angel records persist. Full suite **62/62** on 2026-12-12 (including the day/night
-start test). Save v2 now stores player transform/vitals, time/weather and quick slots in an
-atomic `World.dat` (ADR-0026); entity records have a chunk spatial index; the furnace has slots
-and a time gate. POI instance state still waits on the POI index.
+POI/boss/Angel records persist. Full suite **65/65** on 2026-12-12 (including the day/night
+start test). Save v2 now stores player transform/vitals, time/weather, quick slots and POI
+instances in an atomic `World.dat` (ADR-0026/0027); entity records have a chunk spatial index
+and v2 nest membership; the furnace has slots and a time gate.
 
 Next package: the async voxel pipeline, because entity records now need a world that can stream
 and simulate chunks without synchronous generation/remesh stalls. No async pipeline or POI

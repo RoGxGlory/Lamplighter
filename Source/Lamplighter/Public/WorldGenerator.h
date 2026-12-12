@@ -14,6 +14,7 @@
 #include "MobSpawnerSystem.h"
 #include "World/ChunkSimulationDomains.h"
 #include "World/WorldSaveSystem.h"
+#include "World/POILayout.h"
 #include "WorldGenerator.generated.h"
 
 class AChunkActor;
@@ -249,6 +250,14 @@ public:
 	/** Enable biome-specific trees and foliage */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Features")
 	bool bEnableTrees = true;
+
+	/** Enable authored POIs (region grid, deterministic chapel). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|POI")
+	bool bEnablePOIs = true;
+
+	/** Authoring/debug override: every eligible region becomes a chapel. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|POI")
+	bool bForceChapelPOI = false;
 
 	/** Frequency for base continental terrain noise */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Noise")
@@ -798,6 +807,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Placement")
 	FIntVector ResolveVoxelFromWorld(const FVector& WorldLocation) const;
 
+	/** All registered POI instances, for debug and UI. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|POI")
+	TArray<FPOIInstance> GetPOIs() const;
+
 	/**
 	 * Placement voxel derived from a crosshair hit (§4.2): recover the hit voxel by stepping
 	 * 0.25 blocks inward, then step one full voxel along the dominant axis of the normal.
@@ -919,6 +932,7 @@ private:
 
 	AChunkActor* SpawnChunk(const FChunkCoord& Coord);
 	void GenerateChunkData(AChunkActor* Chunk);
+	void StampPOIInChunk(AChunkActor* Chunk);
 	void UpdateNeighborChunkMeshes(const FChunkCoord& CenterCoord);
 
 	EBiomeType GetBiomeAt(int32 WorldX, int32 WorldY) const;

@@ -17,7 +17,8 @@
 namespace
 {
 	constexpr uint32 EntityRecordMagic = 0x454E5459; // 'ENTY'
-	constexpr int32 EntityRecordVersion = 1;
+	constexpr int32 EntityRecordVersion = 2;
+	constexpr int32 MinEntityRecordVersion = 1;
 	constexpr int32 MaxEntityRecords = 1000000;
 	constexpr int32 MaxActivationsPerPass = 8;
 	constexpr float ActivationIntervalSeconds = 0.5f;
@@ -67,6 +68,8 @@ FEntityRecord UEntityRecordSubsystem::RegisterActor(AMobCharacter* Mob)
 	Record.Health = Mob->CurrentHealth;
 	Record.bAlive = Mob->bIsAlive;
 	Record.bPersistent = Mob->bPersistent;
+	Record.NestId = Mob->NestId;
+	Record.POIRegion = Mob->POIRegion;
 	ActiveActors.Add(Mob->EntityId, Mob);
 	IndexRecord(Record);
 	return Record;
@@ -98,6 +101,8 @@ void UEntityRecordSubsystem::RegisterActiveActor(AMobCharacter* Mob)
 	Record.Health = Mob->CurrentHealth;
 	Record.bAlive = Mob->bIsAlive;
 	Record.bPersistent = Mob->bPersistent;
+	Record.NestId = Mob->NestId;
+	Record.POIRegion = Mob->POIRegion;
 	ActiveActors.Add(Mob->EntityId, Mob);
 	IndexRecord(Record);
 }
@@ -149,6 +154,8 @@ void UEntityRecordSubsystem::UpdateRecordFromActor(AMobCharacter* Mob)
 	Record->Health = Mob->CurrentHealth;
 	Record->bAlive = Mob->bIsAlive;
 	Record->bPersistent = Mob->bPersistent;
+	Record->NestId = Mob->NestId;
+	Record->POIRegion = Mob->POIRegion;
 	const FChunkCoord NewChunk = ComputeChunkForLocation(Record->Location);
 	MoveRecordInIndex(Mob->EntityId, OldChunk, NewChunk);
 }
@@ -217,6 +224,8 @@ AMobCharacter* UEntityRecordSubsystem::ActivateRecord(
 
 	Mob->InitializeMob(SavedRecord.MobType, WorldGenerator);
 	Mob->bPersistent = SavedRecord.bPersistent;
+	Mob->NestId = SavedRecord.NestId;
+	Mob->POIRegion = SavedRecord.POIRegion;
 	Mob->SetHealthValue(SavedRecord.Health);
 	Mob->bIsAlive = SavedRecord.bAlive && Mob->CurrentHealth > 0.0f;
 	Mob->SetActorLocationAndRotation(SavedRecord.Location, FRotator(0.0f, SavedRecord.Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
@@ -318,6 +327,8 @@ bool UEntityRecordSubsystem::SaveRecords(const AWorldGenerator* WorldGenerator)
 		float Health = Record.Health;
 		bool bAlive = Record.bAlive;
 		bool bPersistent = Record.bPersistent;
+		FName NestId = Record.NestId;
+		FIntPoint POIRegion = Record.POIRegion;
 		Archive << EntityId;
 		Archive << MobType;
 		Archive << Location;
@@ -325,6 +336,8 @@ bool UEntityRecordSubsystem::SaveRecords(const AWorldGenerator* WorldGenerator)
 		Archive << Health;
 		Archive << bAlive;
 		Archive << bPersistent;
+		Archive << NestId;
+		Archive << POIRegion;
 	}
 
 	return FFileHelper::SaveArrayToFile(Archive, *FilePath);
@@ -350,7 +363,7 @@ bool UEntityRecordSubsystem::LoadRecords(AWorldGenerator* WorldGenerator)
 	uint64 LoadedNextId = 1;
 	Reader << Magic;
 	Reader << Version;
-	if (Magic != EntityRecordMagic || Version != EntityRecordVersion)
+	if (Magic != EntityRecordMagic || Version < MinEntityRecordVersion || Version > EntityRecordVersion)
 	{
 		return false;
 	}
@@ -377,6 +390,11 @@ bool UEntityRecordSubsystem::LoadRecords(AWorldGenerator* WorldGenerator)
 		Reader << Record.Health;
 		Reader << Record.bAlive;
 		Reader << Record.bPersistent;
+		if (Version >= 2)
+		{
+			Reader << Record.NestId;
+			Reader << Record.POIRegion;
+		}
 		Record.MobType = static_cast<EMobType>(MobType);
 		if (!Reader.IsError() && Record.EntityId != 0)
 		{

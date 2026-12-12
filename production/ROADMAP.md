@@ -19,7 +19,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **62/62 Success** (2026-12-12) |
+| Automation | **65/65 Success** (2026-12-12) |
 | Working tree | Uncommitted validation pass (SAVE-01, furnace, ENT-03, Angel fixes, docs) |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
@@ -32,17 +32,19 @@ What is already playable:
 - four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
 - GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn;
 - entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
-- world save v2: player transform/vitals, time/weather, quick slots, chunks and records, with
-  Continue and corruption fallback;
-- 62 automation tests and a deterministic simulation foundation in shadow mode.
+- one deterministic authored POI (abandoned chapel) with a two-Angel nest, persisted across
+  save/load;
+- world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
+  with Continue and corruption fallback;
+- 65 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
-- Angels have validated stalk/breach behavior but no authored nests or convergence;
-- POIs are authored/planned but not indexed/populated;
+- Angels have validated stalk/breach behavior and a chapel nest, but no convergence;
+- only one POI family exists; loot/evidence containers are authored but not lootable yet;
 - light/power infrastructure and cameras are not implemented;
 - items are still block proxies, so loot/crafting depth is limited;
-- save/load does not yet carry POI instance state or active effects;
+- save/load does not yet carry active effects or per-furnace state;
 - performance at large render distances and 192-block height is unproven.
 
 ---
@@ -80,7 +82,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 62 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
+- [x] 65 automation tests green (2026-12-12); deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: `LogTemp` usage, no automated PIE runner. Blueprint CDO drift and
@@ -95,13 +97,14 @@ Scope:
 1. **Angel runtime loop**
    - [x] PIE-verify stalk, observation latch, contact kill, breach, and invulnerability
      (2026-12-12 evidence).
-   - [ ] First Angel nest at an authored POI; dormancy/activation through entity records.
+   - [x] First Angel nest at an authored POI; dormancy/activation through entity records
+     (chapel, 2 Angels, 2026-12-12).
    - [ ] Basic convergence behavior at night.
 2. **First POI**
    - [x] Authoring brief for one POI type (`design/levels/poi-01-abandoned-chapel.md`).
-   - [ ] Section-local POI index and deterministic placement for one authored POI type.
-   - [ ] Loot/evidence props and a functional Angel nest.
-   - [ ] POI persisted and restored across save/load.
+   - [x] Section-local POI index and deterministic placement for one authored POI type.
+   - [x] Loot/evidence props and a functional Angel nest (props authored; looting UI pending).
+   - [x] POI persisted and restored across save/load.
 3. **Light and power v1**
    - [ ] Torch/fuel budget, first generator, first powered light.
    - [ ] Darkness still gates Angel movement; powered light is a real resource sink.
@@ -109,9 +112,9 @@ Scope:
    - [ ] Hit VFX/SFX, damage vignette, death screen, respawn feedback.
    - [ ] Damage types v1 (melee, projectile, explosion, fire, fall) and one death pipeline.
 5. **Save/load v2**
-   - [x] World, chunks, entity records, player position/vitals, time/weather, quick slots
-     (2026-12-12, ADR-0026).
-   - [ ] POI state (blocked on POI-02); active effects remain COMBAT-04.
+   - [x] World, chunks, entity records, player position/vitals, time/weather, quick slots, POIs
+     (2026-12-12, ADR-0026/0027).
+   - [ ] Active effects remain COMBAT-04.
    - [x] Continue button loads the saved state; corruption fallback.
 6. **Performance gate**
    - 60 FPS target on the reference machine; gameplay systems under 4 ms.

@@ -17,6 +17,9 @@ namespace
 	constexpr int32 MaxSavedXP = 100000000;
 	constexpr int32 MaxSavedLevel = 100000;
 	constexpr int32 MaxQuickSlotCount = 1000000;
+	constexpr int32 MaxSavedPOIs = 4096;
+	constexpr int32 MaxSavedPOIAnchors = 64;
+	constexpr int32 MaxSavedLootedContainers = 256;
 
 	bool WriteBoundedString(FArchive& Archive, const FString& Value)
 	{
@@ -78,6 +81,23 @@ namespace
 				Slot.BlockID = 0;
 				Slot.ItemCount = 0;
 			}
+		}
+
+		Data.POIs.SetNum(FMath::Min(Data.POIs.Num(), MaxSavedPOIs));
+		for (FPOIInstance& POI : Data.POIs)
+		{
+			if (static_cast<uint8>(POI.Type) > static_cast<uint8>(EPOIType::Chapel))
+			{
+				POI.Type = EPOIType::None;
+			}
+			POI.PadOrigin.Z = FMath::Clamp(POI.PadOrigin.Z, 0, 4096);
+			POI.AngelNestRemaining = FMath::Clamp(POI.AngelNestRemaining, 0, 1024);
+			POI.AngelAnchors.SetNum(FMath::Min(POI.AngelAnchors.Num(), MaxSavedPOIAnchors));
+			for (FIntVector& Anchor : POI.AngelAnchors)
+			{
+				Anchor.Z = FMath::Clamp(Anchor.Z, 0, 4096);
+			}
+			POI.LootedContainers.SetNum(FMath::Min(POI.LootedContainers.Num(), MaxSavedLootedContainers));
 		}
 	}
 }
@@ -160,6 +180,52 @@ bool LamplighterSave::SaveWorldState(
 		Archive << MaxStackSize;
 	}
 
+	int32 POICount = Sanitized.POIs.Num();
+	Archive << POICount;
+	for (const FPOIInstance& POI : Sanitized.POIs)
+	{
+		int32 RegionX = POI.RegionCoord.X;
+		int32 RegionY = POI.RegionCoord.Y;
+		uint8 Type = static_cast<uint8>(POI.Type);
+		int32 PadX = POI.PadOrigin.X;
+		int32 PadY = POI.PadOrigin.Y;
+		int32 PadZ = POI.PadOrigin.Z;
+		Archive << RegionX;
+		Archive << RegionY;
+		Archive << Type;
+		Archive << PadX;
+		Archive << PadY;
+		Archive << PadZ;
+		WriteBoundedString(Archive, POI.NestId.ToString());
+
+		int32 NestRemaining = POI.AngelNestRemaining;
+		uint8 Flags = (POI.bNestSpawned ? 1 : 0)
+			| (POI.bNestCleared ? 2 : 0)
+			| (POI.bDiscovered ? 4 : 0)
+			| (POI.bVillageLit ? 8 : 0);
+		Archive << NestRemaining;
+		Archive << Flags;
+
+		int32 AnchorCount = POI.AngelAnchors.Num();
+		Archive << AnchorCount;
+		for (const FIntVector& Anchor : POI.AngelAnchors)
+		{
+			int32 X = Anchor.X;
+			int32 Y = Anchor.Y;
+			int32 Z = Anchor.Z;
+			Archive << X;
+			Archive << Y;
+			Archive << Z;
+		}
+
+		int32 LootCount = POI.LootedContainers.Num();
+		Archive << LootCount;
+		for (const FName& Looted : POI.LootedContainers)
+		{
+			WriteBoundedString(Archive, Looted.ToString());
+		}
+	}
+
 	const FString FinalPath = GetWorldSaveFilePath(WorldDirectory);
 	const FString TempPath = FinalPath + TEXT(".tmp");
 
@@ -218,11 +284,12 @@ bool LamplighterSave::LoadWorldState(
 		return false;
 	}
 
-	if (Version != WorldSaveVersion)
+	if (Version < MinWorldSaveVersion || Version > WorldSaveVersion)
 	{
 		OutError = FString::Printf(
-			TEXT("Unsupported world save version %d (expected %d)."),
+			TEXT("Unsupported world save version %d (supported %d..%d)."),
 			Version,
+			MinWorldSaveVersion,
 			WorldSaveVersion);
 		return false;
 	}
@@ -279,6 +346,100 @@ bool LamplighterSave::LoadWorldState(
 		Reader << Slot.BlockID;
 		Reader << Slot.ItemCount;
 		Reader << Slot.MaxStackSize;
+	}
+
+	if (Version >= 2)
+	{
+		int32 POICount = 0;
+		Reader << POICount;
+		if (POICount < 0 || POICount > MaxSavedPOIs)
+		{
+			OutError = TEXT("The POI count is out of range.");
+			return false;
+		}
+
+		Data.POIs.SetNum(POICount);
+		for (FPOIInstance& POI : Data.POIs)
+		{
+			int32 RegionX = 0;
+			int32 RegionY = 0;
+			uint8 Type = 0;
+			int32 PadX = 0;
+			int32 PadY = 0;
+			int32 PadZ = 0;
+			Reader << RegionX;
+			Reader << RegionY;
+			Reader << Type;
+			Reader << PadX;
+			Reader << PadY;
+			Reader << PadZ;
+
+			FString NestId;
+			if (!ReadBoundedString(Reader, NestId))
+			{
+				OutError = TEXT("The POI nest id is corrupted.");
+				return false;
+			}
+
+			int32 NestRemaining = 0;
+			uint8 Flags = 0;
+			Reader << NestRemaining;
+			Reader << Flags;
+
+			int32 AnchorCount = 0;
+			Reader << AnchorCount;
+			if (AnchorCount < 0 || AnchorCount > MaxSavedPOIAnchors)
+			{
+				OutError = TEXT("The POI anchor count is out of range.");
+				return false;
+			}
+
+			TArray<FIntVector> Anchors;
+			Anchors.SetNum(AnchorCount);
+			for (FIntVector& Anchor : Anchors)
+			{
+				int32 X = 0;
+				int32 Y = 0;
+				int32 Z = 0;
+				Reader << X;
+				Reader << Y;
+				Reader << Z;
+				Anchor = FIntVector(X, Y, Z);
+			}
+
+			int32 LootCount = 0;
+			Reader << LootCount;
+			if (LootCount < 0 || LootCount > MaxSavedLootedContainers)
+			{
+				OutError = TEXT("The POI loot count is out of range.");
+				return false;
+			}
+
+			TArray<FName> Looted;
+			Looted.Reserve(LootCount);
+			for (int32 Index = 0; Index < LootCount; ++Index)
+			{
+				FString ContainerId;
+				if (!ReadBoundedString(Reader, ContainerId))
+				{
+					OutError = TEXT("The POI loot id is corrupted.");
+					return false;
+				}
+				Looted.Add(FName(*ContainerId));
+			}
+
+			POI.RegionCoord = FIntPoint(RegionX, RegionY);
+			POI.Type = static_cast<EPOIType>(FMath::Clamp<int32>(Type, 0, static_cast<int32>(EPOIType::Chapel)));
+			POI.PadOrigin = FIntVector(PadX, PadY, PadZ);
+			POI.NestId = FName(*NestId);
+			POI.AngelNestRemaining = NestRemaining;
+			POI.bNestSpawned = (Flags & 1) != 0;
+			POI.bNestCleared = (Flags & 2) != 0;
+			POI.bDiscovered = (Flags & 4) != 0;
+			POI.bVillageLit = (Flags & 8) != 0;
+			POI.AngelAnchors = MoveTemp(Anchors);
+			POI.LootedContainers = MoveTemp(Looted);
+		}
 	}
 
 	if (Reader.IsError())

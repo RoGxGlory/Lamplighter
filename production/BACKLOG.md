@@ -32,9 +32,9 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 ## 2. Current Sprint Focus
 
-The live board is `production/KANBAN.md` §4. S01 closed on 2026-12-12 with `AI-01`,
-`CONTENT-01`, `POI-01`, `QA-03`, `SAVE-01a/b` and `ENT-03` Done; S02 starts with `POI-02`
-and `SPWN-02`. Update status on the board, not here, so there is one source of truth.
+The live board is `production/KANBAN.md` §4. S01 closed on 2026-12-12 and S02 has started:
+`POI-02` (chapel index/layout) and `SPWN-02` (nest tickets) are Done; `AI-02` convergence is
+next. Update status on the board, not here, so there is one source of truth.
 
 ---
 
@@ -46,15 +46,15 @@ and `SPWN-02`. Update status on the board, not here, so there is one source of t
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
 | VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | **Critical blocker** |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
-| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; Angel PIE validated 2026-12-12; nests/convergence next |
+| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; Angel PIE validated 2026-12-12; chapel nest v1 done; convergence next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
-| SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; POI/nests next |
+| SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done 2026-12-12; other POI families next |
 | COMBAT | GAS stats, damage, effects, death, feedback | v1 done; damage types/cues next |
 | ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
 | CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
 | LOOT | Loot tables, XP, context | Partial/hardcoded |
-| SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks; POI state pending POI-02; async pending SAVE-02 |
-| POI | POI index, placement, structures, nests | Design only |
+| SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks + POI state; async pending SAVE-02 |
+| POI | POI index, placement, structures, nests | Chapel v1 done 2026-12-12 (region grid, deterministic layout, chunk index, two-Angel nest); other families next |
 | LIGHT | Torches, generators, powered lights, power budget | Design only/partial |
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
@@ -76,7 +76,7 @@ and `SPWN-02`. Update status on the board, not here, so there is one source of t
 | ARCH-01 | Correct engine/project paths to `F:` and remove false `D:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
 | ARCH-02 | Refresh ADR index/status (0026 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
 | ARCH-03 | Publish `ROADMAP.md` and `BACKLOG.md` | ARCH | S | **Done** | — | this file |
-| QA-01 | Full automation suite green at 62/62 | QA | S | **Done** | — | 2026-12-12 run |
+| QA-01 | Full automation suite green at 65/65 | QA | S | **Done** | — | 2026-12-12 run |
 | QA-02 | PIE combat/spawn/movement/grounding/respawn smoke | QA | M | **Done** | — | EngineWire session |
 | AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **Done** | — | `production/evidence/ai-01-angel-pie-2026-12-12.md` |
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
@@ -102,9 +102,9 @@ and `SPWN-02`. Update status on the board, not here, so there is one source of t
 | VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
 | VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
 | ENT-03 | Section/chunk spatial index for records | ENT | L | **Done** | ENT-01 | ADR-0022 |
-| POI-02 | Section-local POI index | POI | L | **Next** | POI-01 | Gap register §13 |
-| SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Later** | POI-02, ENT-03 | Gap register §7 |
-| AI-02 | Angel nests + convergence | AI | XL | **Later** | POI-02, SPWN-02 | `weeping-angels.md` |
+| POI-02 | Section-local POI index | POI | L | **Done** | POI-01 | Gap register §13 |
+| SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Done** | POI-02, ENT-03 | Gap register §7 |
+| AI-02 | Angel nests + convergence | AI | XL | **Next (nest v1 done; convergence pending)** | POI-02, SPWN-02 | `weeping-angels.md` |
 | AI-03 | Brain activities + typed sensors | AI | XL | **Later** | AI-02 | Gap register §5 |
 | NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |
 | COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Next** | COMBAT-01 | Gap register §11 |
@@ -116,7 +116,7 @@ and `SPWN-02`. Update status on the board, not here, so there is one source of t
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
 | CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
-| SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done (world/player/time/weather/inventory; POI section blocked on POI-02)** | ENT-03, POI-02 | Gap register §12, ADR-0026 |
+| SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Later** | — | `light-and-power.md` |
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Later** | COMBAT-05 | `design/ui/ui-direction.md` |
@@ -180,6 +180,19 @@ and `SPWN-02`. Update status on the board, not here, so there is one source of t
 - Brief: `design/levels/poi-01-abandoned-chapel.md` (32×32 chapel, spire landmark, two nest
   anchors, loot/evidence, `FPOIInstance` save state, acceptance shots).
 - It is the input to `POI-02`; no POI geometry is implemented yet.
+
+### POI-02 / SPWN-02 — Chapel index and Angel nest (Done 2026-12-12)
+
+- `LamplighterPOI::BuildLayout` is deterministic and value-only; the chapel pad, walls, spire,
+  crypt, containers and two anchors are produced from the seed + samplers.
+- Placement rejects steep corners, insufficient depth and over-height landmarks.
+- `AWorldGenerator::StampPOIInChunk` runs before `LoadChunkDelta`; player edits win.
+- `UPOIWorldSubsystem` indexes the pad by chunk and exposes location/chunk queries.
+- The chapel nest spawns two persistent Angels with `NestId`/`POIRegion`; death lowers
+  `AngelNestRemaining`; the nest never respawns once cleared.
+- `FEntityRecord` v2 and `World.dat` v2 round-trip the nest membership and POI record.
+- PIE evidence: `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`.
+- Remaining: other POI families, looted-container gameplay, convergence (`AI-02`).
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 

@@ -82,6 +82,8 @@ bool FEntityRecordPersistenceTest::RunTest(const FString& Parameters)
 	World->WorldSeed = TestSeed;
 	Mob->MobType = EMobType::Spider;
 	Mob->CurrentHealth = 11.0f;
+	Mob->NestId = FName(TEXT("POI_7_-3"));
+	Mob->POIRegion = FIntPoint(7, -3);
 	const FEntityRecord Saved = Records->RegisterActor(Mob);
 
 	TestTrue(TEXT("records save to disk"), Records->SaveRecords(World));
@@ -92,6 +94,8 @@ bool FEntityRecordPersistenceTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("saved record is restored"), Records->GetRecord(Saved.EntityId, Loaded));
 	TestEqual(TEXT("restored type"), Loaded.MobType, EMobType::Spider);
 	TestEqual(TEXT("restored health"), Loaded.Health, 11.0f, 0.001f);
+	TestEqual(TEXT("restored nest id"), Loaded.NestId, FName(TEXT("POI_7_-3")));
+	TestTrue(TEXT("restored POI region"), Loaded.POIRegion == FIntPoint(7, -3));
 	TestTrue(TEXT("next id advances past the restored record"),
 		Records->GetNextEntityId() > Saved.EntityId);
 

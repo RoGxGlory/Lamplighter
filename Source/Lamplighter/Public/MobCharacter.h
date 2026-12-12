@@ -47,6 +47,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob")
 	FMobDefinition MobDefinition;
 
+	/** Stable id of the POI nest this mob belongs to (empty for natural spawns). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Nest")
+	FName NestId;
+
+	/** Region of the POI nest this mob belongs to. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Nest")
+	FIntPoint POIRegion = FIntPoint::ZeroValue;
+
 	/**
 	 * Yaw applied to the inherited mesh so its authored forward axis matches the actor's +X.
 	 * The current Blender mob exports face +Y, hence the -90 default.

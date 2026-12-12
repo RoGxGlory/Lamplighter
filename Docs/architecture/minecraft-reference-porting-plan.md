@@ -2,7 +2,7 @@
 
 Status: **Active**
 Created: 2026-12-07
-Last verified: 2026-12-12 (62/62 automation tests)
+Last verified: 2026-12-12 (65/65 automation tests)
 Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`
 
 ## Objective
@@ -401,7 +401,8 @@ Foundation packages completed by 2026-12-09:
 - [x] Celestial Vault sky integration (ADR-0024).
 - [x] World save v2: player/time/weather/quick slots, atomic `World.dat`, Continue, corruption fallback (ADR-0026).
 - [x] Furnace slots, 8 s cook time, carry-over burn, and output-full pause (block proxies).
-- [x] Full automation suite: **62/62 Success**.
+- [x] Region-grid chapel, chunk POI index, two-Angel nest, POI save section (ADR-0027).
+- [x] Full automation suite: **65/65 Success**.
 
 Next package: **Workstream 3, async voxel pipeline** — paletted section storage, heightmaps,
 immutable snapshots, worker generation/light/meshing/collision, revision-validated publication, and

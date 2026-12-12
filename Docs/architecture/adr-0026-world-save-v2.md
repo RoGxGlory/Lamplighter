@@ -34,15 +34,17 @@ fallback when the file is unreadable.
 ## Decision
 
 1. **One plain-data `FWorldSaveData` per world.** It carries the world name and seed, player
-   transform, vitals snapshot, tool tier, time/day/weather state, and up to 9 quick slots.
-   The type has no UObject references, so it is unit-testable and can later move to a worker.
+   transform, vitals snapshot, tool tier, time/day/weather state, up to 9 quick slots, and the
+   POI instance array. The type has no UObject references, so it is unit-testable and can later
+   move to a worker.
 2. **`World.dat` lives in the world directory** next to `Entities.dat` and `Chunk_*.dat`.
    The world directory remains `Saved/SaveGames/World_<seed>`.
-3. **Version 1 format** is explicitly encoded (`WorldSaveVersion = 1`):
+3. **Version 2 format** is explicitly encoded (`WorldSaveVersion = 2`, version 1 still
+   readable):
    `uint32 'LAMP' | int32 version | bounded UTF-8 name | seed | player flag | transform |
-   vitals | tool tier | time/weather | slot count | slots`.
-   The world name is length-prefixed and bounded to 256 bytes; the slot count is bounded to 64
-   before allocation; all floats/ints are clamped on load.
+   vitals | tool tier | time/weather | slot count | slots | POI count | POI records`.
+   The world name is length-prefixed and bounded to 256 bytes; the slot and POI tables are
+   bounded before allocation; all floats/ints are clamped on load.
 4. **Writes are atomic.** The encode goes to `World.dat.tmp`, then `IFileManager::Move`
    replaces `World.dat`. A crash leaves the previous complete file, never a half-written one.
 5. **Corrupt files are rejected as a whole.** A bad magic/version, truncated table, or
@@ -90,22 +92,20 @@ fallback when the file is unreadable.
 
 ### Negative / limits
 
-- POI instance state is not included yet: the POI system (`POI-02`) does not exist. When it
-  lands, `FWorldSaveData` gains a POI section and the version increments.
 - Active gameplay effects (burning/poison) and per-furnace state are not saved. They are
   `COMBAT-04`/`CRAFT-02`; the world save is the transport, not the owner.
 - The save is synchronous. `SAVE-02` moves encode/write to a worker and keeps the atomic
   replace.
-- `World.dat` grows with the quick-slot table and future POI/inventory sections; the current
-  file is ~200 bytes.
+- `World.dat` grows with the quick-slot and POI tables; the current file is a few hundred bytes
+  for a small world.
 
 ## Validation
 
-- `Lamplighter.Save.WorldStateRoundTrip`: all fields and 9 slots round-trip.
+- `Lamplighter.Save.WorldStateRoundTrip`: all fields, 9 slots and the POI array round-trip.
 - `Lamplighter.Save.CorruptFileFallsBack`: a 5-byte garbage file is rejected; a valid save
   then replaces it.
 - `Lamplighter.Save.LatestWorldSelection`: the newest `World.dat` timestamp wins.
-- Full suite: **62/62 Success** on 2026-12-12.
+- Full suite: **65/65 Success** on 2026-12-12.
 - PIE: a saved session resumed location, rotation, health, XP/level, time and quick slot 3;
   `EndPlay` now preserves the last player snapshot when the pawn is already gone. Evidence:
   `production/evidence/save-01-pie-2026-12-12.md`.

@@ -1,0 +1,139 @@
+#include "CoreMinimal.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "World/POILayout.h"
+#include "World/POIWorldSubsystem.h"
+
+namespace
+{
+	FPOILayout BuildFlatChapel(const int32 Seed = 1337)
+	{
+		return LamplighterPOI::BuildLayout(
+			FIntPoint(0, 0),
+			Seed,
+			192,
+			[](int32, int32) { return 80; },
+			[](int32, int32) { return EBiomeType::Plains; },
+			true);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPOILayoutDeterminismTest,
+	"Lamplighter.POI.LayoutDeterministic",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPOILayoutDeterminismTest::RunTest(const FString& Parameters)
+{
+	const FPOILayout First = BuildFlatChapel();
+	const FPOILayout Second = BuildFlatChapel();
+
+	TestTrue(TEXT("chapel layout is valid"), First.IsValid());
+	TestEqual(TEXT("layout type"), static_cast<int32>(First.Type), static_cast<int32>(EPOIType::Chapel));
+	TestEqual(TEXT("pad height"), First.PadZ, 80);
+	TestEqual(TEXT("footprint"), First.Footprint, 32);
+	TestTrue(TEXT("pad origin is stable"), First.PadOrigin == Second.PadOrigin);
+	TestEqual(TEXT("block count is stable"), First.Blocks.Num(), Second.Blocks.Num());
+	TestTrue(TEXT("layout has structural blocks"), First.Blocks.Num() > 1000);
+	TestEqual(TEXT("two Angel anchors"), First.AngelAnchors.Num(), 2);
+	TestEqual(TEXT("four containers"), First.Containers.Num(), 4);
+
+	const FName FirstNest = First.AngelAnchors[0].Id;
+	TestEqual(TEXT("first anchor id"), FirstNest, FName(TEXT("Nest_A")));
+	TestTrue(TEXT("anchors are below the pad"), First.AngelAnchors[0].Voxel.Z < First.PadZ);
+	TestTrue(TEXT("anchors are not in the entrance"), First.AngelAnchors[0].Voxel.Y > First.PadOrigin.Y + 8);
+
+	// A different seed must be allowed to choose a different jitter/pad, but the same seed is
+	// required to be stable. The block list must at least differ or match deterministically.
+	const FPOILayout OtherSeed = BuildFlatChapel(4242);
+	TestTrue(TEXT("other seed still produces a chapel"), OtherSeed.IsValid());
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPOIPlacementConstraintTest,
+	"Lamplighter.POI.RejectsSteepTerrain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPOIPlacementConstraintTest::RunTest(const FString& Parameters)
+{
+	const FPOILayout Flat = LamplighterPOI::BuildLayout(
+		FIntPoint(2, 3),
+		1337,
+		192,
+		[](int32, int32) { return 80; },
+		[](int32, int32) { return EBiomeType::Plains; },
+		true);
+	TestTrue(TEXT("flat reference layout is valid"), Flat.IsValid());
+
+	const int32 CutX = Flat.PadOrigin.X + 16;
+	const FPOILayout Steep = LamplighterPOI::BuildLayout(
+		FIntPoint(2, 3),
+		1337,
+		192,
+		[CutX](const int32 X, int32)
+		{
+			return X < CutX ? 80 : 92; // 12-block corner difference
+		},
+		[](int32, int32) { return EBiomeType::Plains; },
+		true);
+
+	TestFalse(TEXT("steep terrain is rejected"), Steep.IsValid());
+
+	const FPOILayout Low = LamplighterPOI::BuildLayout(
+		FIntPoint(4, 5),
+		1337,
+		64,
+		[](int32, int32) { return 60; },
+		[](int32, int32) { return EBiomeType::Plains; },
+		true);
+	TestFalse(TEXT("no room for the crypt/landmark is rejected"), Low.IsValid());
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPOIChunkIndexTest,
+	"Lamplighter.POI.ChunkIndex",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPOIChunkIndexTest::RunTest(const FString& Parameters)
+{
+	const FPOILayout Layout = BuildFlatChapel();
+	UPOIWorldSubsystem* POI = NewObject<UPOIWorldSubsystem>(GetTransientPackage());
+	TestNotNull(TEXT("POI subsystem created"), POI);
+	if (!POI)
+	{
+		return false;
+	}
+
+	POI->RegisterLayout(Layout, nullptr);
+	TestEqual(TEXT("one instance"), POI->GetInstances().Num(), 1);
+	const FChunkCoord PadChunk(Layout.PadOrigin.X / CHUNK_SIZE_X, Layout.PadOrigin.Y / CHUNK_SIZE_Y);
+	TestEqual(TEXT("pad chunk indexes the POI"), POI->GetInstanceCountInChunk(PadChunk), 1);
+	TestEqual(TEXT("neighbour chunk indexes the POI"),
+		POI->GetInstanceCountInChunk(FChunkCoord(PadChunk.X + 1, PadChunk.Y + 1)), 1);
+	TestEqual(TEXT("unrelated chunk is empty"),
+		POI->GetInstanceCountInChunk(FChunkCoord(PadChunk.X + 8, PadChunk.Y + 8)), 0);
+
+	const FVector Center(
+		(static_cast<float>(Layout.PadOrigin.X) + 16.0f) * 100.0f,
+		(static_cast<float>(Layout.PadOrigin.Y) + 16.0f) * 100.0f,
+		(static_cast<float>(Layout.PadZ) + 1.0f) * 100.0f);
+	TestNotNull(TEXT("location query finds the chapel"), POI->FindInstanceAtLocation(Center));
+
+	FPOIInstance Found;
+	TestTrue(TEXT("blueprint query finds the chapel"), POI->GetPOIAtLocation(Center, Found));
+	TestEqual(TEXT("query returns the chapel"), static_cast<int32>(Found.Type), static_cast<int32>(EPOIType::Chapel));
+	TestEqual(TEXT("query returns two anchors"), Found.AngelAnchors.Num(), 2);
+
+	const FVector FarAway = Center + FVector(5000.0f, 5000.0f, 0.0f);
+	TestNull(TEXT("far location has no POI"), POI->FindInstanceAtLocation(FarAway));
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

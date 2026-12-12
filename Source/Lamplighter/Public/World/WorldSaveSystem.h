@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "World/POITypes.h"
 
 /**
  * One quick-slot entry inside a world save.
@@ -50,18 +51,24 @@ struct LAMPLIGHTER_API FWorldSaveData
 
 	/** Up to UQuickSlotsInventorySystem::NUM_QUICK_SLOTS entries; missing slots are empty. */
 	TArray<FSavedQuickSlot> QuickSlots;
+
+	/** POI instance records. Geometry is regenerated; only these small records are stored. */
+	TArray<FPOIInstance> POIs;
 };
 
 /**
  * Versioned, atomic world-state persistence.
  *
- * File layout, version 1:
+ * File layout, version 2:
  *   uint32 Magic 'LAMP' | int32 Version | FString WorldName (length-prefixed UTF-8) |
  *   int32 Seed | uint8 HasPlayerState | FVector Location | FRotator Rotation |
  *   float Health | float Stamina | float Armor | int32 XP | int32 Level | int32 XPToNextLevel |
  *   uint8 ToolTier | float TimeOfDay | int32 DayCount | int32 CurrentWeather |
  *   int32 TargetWeather | float TransitionAlpha | float TimeRemaining |
- *   int32 SlotCount | SlotCount * (uint8 BlockID, int32 Count, int32 MaxStack)
+ *   int32 SlotCount | SlotCount * (uint8 BlockID, int32 Count, int32 MaxStack) |
+ *   int32 POICount | POICount * (region, type, pad, nest id, nest state, anchors, looted ids)
+ *
+ * Version 1 (no POI section) is still readable; version 2 adds POIs.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -69,7 +76,10 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 1;
+	inline constexpr int32 WorldSaveVersion = 2;
+
+	/** Oldest schema still readable (v1 has no POI section). */
+	inline constexpr int32 MinWorldSaveVersion = 1;
 
 	/** Maximum accepted world-name length in UTF-8 bytes. */
 	inline constexpr int32 MaxWorldNameBytes = 256;

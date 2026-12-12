@@ -24,6 +24,7 @@
 #include "UI/WorldDescriptorSubsystem.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "World/EntityRecordSubsystem.h"
+#include "World/POIWorldSubsystem.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "PlayerVitalSystem.h"
@@ -1690,8 +1691,146 @@ void AWorldGenerator::GenerateChunkData(AChunkActor* Chunk)
 		}
 	}
 
+	// Authored POIs stamp after terrain/flora/village and before saved player deltas, so player
+	// edits always win.
+	StampPOIInChunk(Chunk);
+
 	// Load persistent player modifications from disk
 	LoadChunkDelta(Chunk);
+}
+
+void AWorldGenerator::StampPOIInChunk(AChunkActor* Chunk)
+{
+	if (!bEnablePOIs || !Chunk)
+	{
+		return;
+	}
+
+	const FChunkCoord Coord = Chunk->ChunkCoord;
+	const int32 BaseX = Coord.X * CHUNK_SIZE_X;
+	const int32 BaseY = Coord.Y * CHUNK_SIZE_Y;
+	const FIntPoint Region = LamplighterPOI::RegionForWorldColumn(BaseX, BaseY);
+
+	// Cheap rejection before building the block list: most chunks in a POI region are far from
+	// the actual pad. This keeps layout construction proportional to the POI footprint, not to
+	// every chunk in the 1024-block region.
+	int32 CandidateX = 0;
+	int32 CandidateY = 0;
+	LamplighterPOI::ComputeCandidate(Region, WorldSeed, CandidateX, CandidateY);
+	constexpr int32 Half = LamplighterPOI::ChapelFootprint / 2;
+	const int32 Reach = Half + LamplighterPOI::ChapelFeather;
+	if (BaseX + CHUNK_SIZE_X - 1 < CandidateX - Reach
+		|| BaseX > CandidateX + Reach
+		|| BaseY + CHUNK_SIZE_Y - 1 < CandidateY - Reach
+		|| BaseY > CandidateY + Reach)
+	{
+		return;
+	}
+
+	const FPOILayout Layout = LamplighterPOI::BuildLayout(
+		Region,
+		WorldSeed,
+		ChunkHeight,
+		[this](const int32 X, const int32 Y) { return GetPredictedTerrainHeight(X, Y); },
+		[this](const int32 X, const int32 Y) { return GetBiomeAt(X, Y); },
+		bForceChapelPOI);
+
+	if (!Layout.IsValid())
+	{
+		return;
+	}
+
+	// The generation pass currently runs on the game thread; registration is a UObject write.
+	// When async generation lands, move this call to the Game Thread publication step.
+	if (UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr)
+	{
+		POI->RegisterLayout(Layout, this);
+	}
+
+	const int32 MaxX = Layout.PadOrigin.X + Layout.Footprint - 1;
+	const int32 MaxY = Layout.PadOrigin.Y + Layout.Footprint - 1;
+	const int32 Feather = Layout.Feather;
+	if (BaseX + CHUNK_SIZE_X - 1 < Layout.PadOrigin.X - Feather
+		|| BaseX > MaxX + Feather
+		|| BaseY + CHUNK_SIZE_Y - 1 < Layout.PadOrigin.Y - Feather
+		|| BaseY > MaxY + Feather)
+	{
+		return;
+	}
+
+	// Flatten the pad and feather the edge into the surrounding terrain.
+	for (int32 LocalX = 0; LocalX < CHUNK_SIZE_X; ++LocalX)
+	{
+		for (int32 LocalY = 0; LocalY < CHUNK_SIZE_Y; ++LocalY)
+		{
+			const int32 WorldX = BaseX + LocalX;
+			const int32 WorldY = BaseY + LocalY;
+
+			const int32 Dx = FMath::Max(FMath::Max(Layout.PadOrigin.X - WorldX, WorldX - MaxX), 0);
+			const int32 Dy = FMath::Max(FMath::Max(Layout.PadOrigin.Y - WorldY, WorldY - MaxY), 0);
+			const int32 Distance = FMath::Max(Dx, Dy);
+			if (Distance > Feather)
+			{
+				continue;
+			}
+
+			const bool bInsidePad = Distance == 0;
+			int32 TargetZ = Layout.PadZ;
+			if (!bInsidePad)
+			{
+				const int32 TerrainZ = GetPredictedTerrainHeight(WorldX, WorldY);
+				const float T = static_cast<float>(Distance) / static_cast<float>(Feather + 1);
+				const float Smooth = T * T * (3.0f - 2.0f * T);
+				TargetZ = FMath::RoundToInt(FMath::Lerp(static_cast<float>(Layout.PadZ), static_cast<float>(TerrainZ), Smooth));
+			}
+
+			const int32 ClearTop = FMath::Min(ChunkHeight - 1, FMath::Max(Layout.PadZ, TargetZ) + 24);
+			for (int32 Z = TargetZ + 1; Z <= ClearTop; ++Z)
+			{
+				if (Chunk->GetBlock(LocalX, LocalY, Z) != static_cast<uint8>(EBlockType::Bedrock))
+				{
+					Chunk->SetBlockGenerated(LocalX, LocalY, Z, static_cast<uint8>(EBlockType::Air));
+				}
+			}
+
+			const EBiomeType Biome = GetBiomeAt(WorldX, WorldY);
+			const uint8 SurfaceBlock = bInsidePad
+				? static_cast<uint8>(EBlockType::Stone)
+				: (Biome == EBiomeType::Desert
+					? static_cast<uint8>(EBlockType::Sand)
+					: (Biome == EBiomeType::Mountains && TargetZ > static_cast<int32>(ChunkHeight * 0.65f)
+						? static_cast<uint8>(EBlockType::Stone)
+						: static_cast<uint8>(EBlockType::Grass)));
+			const uint8 SubsoilBlock = bInsidePad
+				? static_cast<uint8>(EBlockType::Cobblestone)
+				: (Biome == EBiomeType::Desert
+					? static_cast<uint8>(EBlockType::Sand)
+					: static_cast<uint8>(EBlockType::Dirt));
+
+			const int32 Bottom = FMath::Max(1, TargetZ - 8);
+			for (int32 Z = TargetZ; Z >= Bottom; --Z)
+			{
+				Chunk->SetBlockGenerated(LocalX, LocalY, Z,
+					Z == TargetZ ? SurfaceBlock : SubsoilBlock);
+			}
+		}
+	}
+
+	// Structural blocks, crypt air and containers, restricted to this chunk.
+	for (const FPOIBlock& Block : Layout.Blocks)
+	{
+		const int32 LocalX = Block.Voxel.X - BaseX;
+		const int32 LocalY = Block.Voxel.Y - BaseY;
+		if (LocalX < 0 || LocalX >= CHUNK_SIZE_X || LocalY < 0 || LocalY >= CHUNK_SIZE_Y)
+		{
+			continue;
+		}
+		if (Block.Voxel.Z < 0 || Block.Voxel.Z >= ChunkHeight)
+		{
+			continue;
+		}
+		Chunk->SetBlockGenerated(LocalX, LocalY, Block.Voxel.Z, Block.BlockID);
+	}
 }
 
 bool AWorldGenerator::BreakBlockAtVoxel(int32 VoxelX, int32 VoxelY, int32 VoxelZ, uint8& OutDroppedBlockID)
@@ -2178,6 +2317,15 @@ FIntVector AWorldGenerator::ResolveVoxelFromWorld(const FVector& WorldLocation) 
 		FMath::FloorToInt(Scaled.X),
 		FMath::FloorToInt(Scaled.Y),
 		FMath::FloorToInt(Scaled.Z));
+}
+
+TArray<FPOIInstance> AWorldGenerator::GetPOIs() const
+{
+	if (const UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr)
+	{
+		return POI->GetInstancesArray();
+	}
+	return {};
 }
 
 FIntVector AWorldGenerator::ResolvePlacementVoxel(const FVector& ImpactPoint, const FVector& ImpactNormal) const
@@ -2687,6 +2835,14 @@ bool AWorldGenerator::LoadWorldState()
 		UQuickSlotsInventorySystem::SetQuickSlotData(SlotIndex, SlotData);
 	}
 
+	if (UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr)
+	{
+		if (Data.POIs.Num() > 0)
+		{
+			POI->SetInstances(Data.POIs, this);
+		}
+	}
+
 	if (Data.ToolTier <= static_cast<uint8>(EToolTier::Obsidian))
 	{
 		CurrentToolTier = static_cast<EToolTier>(Data.ToolTier);
@@ -2813,6 +2969,11 @@ bool AWorldGenerator::SaveWorldState()
 		Saved.ItemCount = Slot.ItemCount;
 		Saved.MaxStackSize = Slot.MaxStackSize;
 		Data.QuickSlots.Add(Saved);
+	}
+
+	if (UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr)
+	{
+		Data.POIs = POI->GetInstancesArray();
 	}
 
 	FString Error;

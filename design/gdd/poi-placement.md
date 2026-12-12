@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-11-09) — **not implemented** (only a per-chunk house exists) |
+| Status | Draft (2026-11-09) — **chapel v1 implemented 2026-12-12** (region grid, deterministic layout, chunk index, nest records; other POI families pending) |
 | System owner | game-designer / level-designer / gameplay-programmer |
 | Related | `design/levels/LEVEL_DESIGN_FRAMEWORK.md` §6–7, `design/levels/biome-grammar.md` §6, `design/gdd/angels.md` §3.8, `design/gdd/items.md`, `design/gdd/save-load.md` |
 
@@ -15,11 +15,17 @@ how an authored POI (village, hospital, police station, relay, chapel) is chosen
 reconciled with the terrain, and carved into a chunk that is generated independently of its
 neighbours.
 
-The current code does the opposite of this document: `AWorldGenerator::GenerateChunkContent`
-places **one village house per chunk** whenever `VHash % 7 == 0` in Plains or Desert
-(`WorldGenerator.cpp:1055-1071`). That is roughly one house every 112 blocks, confined to a
-single 16×16 chunk, with no square, no road, no inhabitants and no relation to any landmark.
-**It is replaced, not extended** (user decision).
+> **Implementation note (2026-12-12).** The region grid, deterministic chapel layout, chunk
+> index and Angel nest records are implemented (`UPOIWorldSubsystem`, `LamplighterPOI`,
+> `AWorldGenerator::StampPOIInChunk`). The legacy per-chunk village house still exists for
+> non-POI chunks; it is overwritten by the chapel pad when a region chooses a chapel and will be
+> removed when the remaining POI families land.
+
+The old code did the opposite of this document: `AWorldGenerator::GenerateChunkContent`
+placed **one village house per chunk** whenever `VHash % 7 == 0` in Plains or Desert. That was
+roughly one house every 112 blocks, confined to a single 16×16 chunk, with no square, no road,
+no inhabitants and no relation to any landmark. **It is replaced, not extended** (user
+decision).
 
 The replacement is a **region grid with jitter**: one POI decision per 1024×1024-block
 region, deterministic from the world seed, with no state to save. The algorithm never

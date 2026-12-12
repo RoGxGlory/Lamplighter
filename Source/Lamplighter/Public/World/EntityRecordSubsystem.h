@@ -21,6 +21,10 @@ struct LAMPLIGHTER_API FEntityRecord
 	bool bAlive = true;
 	bool bPersistent = true;
 
+	/** POI nest membership; empty for natural spawns. */
+	FName NestId;
+	FIntPoint POIRegion = FIntPoint::ZeroValue;
+
 	bool operator==(const FEntityRecord& Other) const = default;
 };
 

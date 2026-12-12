@@ -1,0 +1,71 @@
+// LAMPLIGHTER - POI instance index, deterministic registration, and Angel nests.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "VoxelDataTypes.h"
+#include "World/POITypes.h"
+#include "POIWorldSubsystem.generated.h"
+
+class AWorldGenerator;
+
+/**
+ * Owns the runtime POI records and their chunk index.
+ *
+ * Geometry comes from `LamplighterPOI::BuildLayout`; this subsystem stores the small per-POI
+ * state (nest remaining, looted containers, discovery) and drives the chapel Angel nest.
+ */
+UCLASS()
+class LAMPLIGHTER_API UPOIWorldSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+
+	/** Create or refresh the record for a layout. Preserves runtime nest/loot state. */
+	void RegisterLayout(const FPOILayout& Layout, AWorldGenerator* WorldGenerator);
+
+	/** Replace all records (save load). Rebuilds the chunk index. */
+	void SetInstances(const TArray<FPOIInstance>& InInstances, AWorldGenerator* WorldGenerator);
+
+	const TMap<FIntPoint, FPOIInstance>& GetInstances() const { return Instances; }
+	TArray<FPOIInstance> GetInstancesArray() const;
+
+	/** All registered POIs, for debug and UI. */
+	UFUNCTION(BlueprintPure, Category = "POI")
+	TArray<FPOIInstance> GetAllPOIs() const { return GetInstancesArray(); }
+
+	/** POI whose pad (plus feather) contains the location, or null. */
+	FPOIInstance* FindInstanceAtLocation(const FVector& WorldLocation) const;
+
+	/** Blueprint-friendly query. */
+	UFUNCTION(BlueprintPure, Category = "POI")
+	bool GetPOIAtLocation(const FVector& WorldLocation, FPOIInstance& OutInstance) const;
+
+	UFUNCTION(BlueprintPure, Category = "POI")
+	int32 GetInstanceCountInChunk(const FChunkCoord& Coord) const;
+
+	void GetInstancesInChunk(const FChunkCoord& Coord, TArray<FPOIInstance>& OutInstances) const;
+
+	/** Run one nest activation/count pass. Called by the timer and by tests. */
+	void UpdateNests(AWorldGenerator* WorldGenerator);
+
+private:
+	void StartNestTimer();
+	void StopNestTimer();
+	void OnNestTimer();
+	void RebuildChunkIndex();
+	void IndexInstance(const FPOIInstance& Instance, AWorldGenerator* WorldGenerator);
+	int32 CountNestAngels(const FPOIInstance& Instance) const;
+	void SpawnNestAngels(FPOIInstance& Instance, AWorldGenerator* WorldGenerator);
+	AWorldGenerator* ResolveWorldGenerator();
+
+	TMap<FIntPoint, FPOIInstance> Instances;
+	TMap<FChunkCoord, TSet<FIntPoint>> ChunkIndex;
+	TWeakObjectPtr<AWorldGenerator> CachedWorldGenerator;
+	FTimerHandle NestTimerHandle;
+};

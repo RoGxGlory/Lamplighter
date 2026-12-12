@@ -621,24 +621,28 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 
 - **Files**: `Saved/SaveGames/World_<seed>/World.dat` (world/player/time/weather/quick slots),
   `Entities.dat` (mob records), `Chunk_<x>_<y>.dat` (modified chunk deltas).
-- **Format**: magic `LAMP`, version `1`, bounded UTF-8 world name, seed, player transform,
-  health/stamina/armor/XP/level/tool tier, time/day/weather, 9 quick slots. All values are
-  clamped and the slot table is size-checked before allocation.
+- **Format**: magic `LAMP`, version `2` (version 1 still readable), bounded UTF-8 world name,
+  seed, player transform, health/stamina/armor/XP/level/tool tier, time/day/weather, 9 quick
+  slots, and the POI instance array. All values are clamped and every table is size-checked
+  before allocation.
 - **Atomic write**: encode to `World.dat.tmp`, then `Move` over `World.dat`. A truncated or
   corrupt file is rejected as a whole; the game logs the reason and starts a fresh world.
-- **Restore**: `AWorldGenerator::LoadWorldState` applies time/weather/quick slots immediately
-  and defers the player transform/vitals to the first tick with a valid pawn, after GAS is
-  initialized. `UPlayerVitalSystem::RestoreSaveState` clamps health to `[1, MaxHealth]`.
+- **Restore**: `AWorldGenerator::LoadWorldState` applies time/weather/quick slots and restores
+  the POI instances immediately, and defers the player transform/vitals to the first tick with a
+  valid pawn, after GAS is initialized. `UPlayerVitalSystem::RestoreSaveState` clamps health to
+  `[1, MaxHealth]`.
+- **EndPlay**: if the pawn is already destroyed, the last captured/loaded player snapshot is
+  preserved instead of writing an empty player record.
 - **Continue**: `LamplighterSave::FindLatestWorldDirectory` selects the newest valid world
   (World.dat timestamp, then directory timestamp); `ReadWorldSummary` supplies the authored
   name and seed.
 - **New world**: without `World.dat`, quick slots are cleared instead of inheriting the static
   array from a previous world.
-- **Tests**: `Lamplighter.Save.WorldStateRoundTrip`, `Lamplighter.Save.CorruptFileFallsBack`,
-  `Lamplighter.Save.LatestWorldSelection`.
+- **Tests**: `Lamplighter.Save.WorldStateRoundTrip` (including POIs),
+  `Lamplighter.Save.CorruptFileFallsBack`, `Lamplighter.Save.LatestWorldSelection`, plus the
+  PIE resume evidence in `production/evidence/save-01-pie-2026-12-12.md`.
 - **ADR**: `Docs/architecture/adr-0026-world-save-v2.md`.
-- **Not yet saved**: POI instance state (POI-02), active gameplay effects (COMBAT-04), and
-  per-furnace state (CRAFT-02).
+- **Not yet saved**: active gameplay effects (COMBAT-04) and per-furnace state (CRAFT-02).
 
 ### 16. Crafting and furnace (`UCraftingSmeltingSystem`)
 
@@ -660,6 +664,35 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Tests**: `Lamplighter.Crafting.RecipeAndFuelTable`,
   `Lamplighter.Crafting.FurnaceTimeGate`, `Lamplighter.Crafting.FurnacePausesWhenOutputFull`,
   `Lamplighter.Crafting.FurnaceCarriesPartialBurn`.
+
+### 17. POIs and Angel nests (`UPOIWorldSubsystem`, `LamplighterPOI`)
+
+- **Region grid**: one candidate per 1024×1024 region, jittered ±192 blocks; chapel footprint
+  32×32, so it never crosses a region boundary. Chapel weight: Plains 5%, Forest 10%,
+  Horror Forest 30%.
+- **Layout**: `LamplighterPOI::BuildLayout` is a pure value builder (seed + height/biome
+  samplers). It produces the pad, nave walls, spire, crypt, containers and two Angel anchors.
+  Placement rejects a corner slope > 3, insufficient crypt depth, or an over-height landmark.
+- **Stamping**: `AWorldGenerator::StampPOIInChunk` flattens the pad, feathers 3 blocks, clears
+  above it, and writes only intersecting layout blocks. It runs before `LoadChunkDelta`, so
+  player edits always win. Far chunks are rejected from the candidate before building the list.
+- **Records/index**: `FPOIInstance` stores region, type, pad, nest id/remaining/spawn/cleared,
+  anchors, discovery, and looted container ids. `UPOIWorldSubsystem` indexes instances by every
+  chunk the pad touches and exposes `GetPOIAtLocation`, `GetInstanceCountInChunk`,
+  `GetAllPOIs` (and `AWorldGenerator::GetPOIs` to Blueprint/Python).
+- **Nest**: a chapel has 2 anchors and starts at 2 Angels. When the anchor chunks are
+  entity-ticking, the subsystem spawns one Angel per anchor through `UMobSpawnerSystem`, tags
+  them with `NestId`/`POIRegion`, and counts live records. A death lowers
+  `AngelNestRemaining`; zero clears the nest permanently.
+- **Record v2**: `FEntityRecord` carries `NestId` and `POIRegion`; `Entities.dat` is version 2
+  and still reads version 1 (empty membership).
+- **Debug**: `bForceChapelPOI` bypasses the biome roll for PIE/content review but still applies
+  the terrain constraints.
+- **Tests**: `Lamplighter.POI.LayoutDeterministic`, `Lamplighter.POI.RejectsSteepTerrain`,
+  `Lamplighter.POI.ChunkIndex`; PIE evidence in
+  `production/evidence/poi-02-spwn-02-pie-2026-12-12.md`.
+- **ADR**: `Docs/architecture/adr-0027-region-poi-chapel.md`.
+- **Not yet implemented**: other POI families, looted-container gameplay, convergence (`AI-02`).
 
 ## Sky and Time-of-Day (Celestial Vault)
 
