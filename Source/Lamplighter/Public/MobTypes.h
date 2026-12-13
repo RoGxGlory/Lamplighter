@@ -273,6 +273,14 @@ namespace LamplighterMobRules
 		return !IsDayNeutral(Type) || bIsNight;
 	}
 
+	FORCEINLINE bool IsAggressiveOrProvoked(
+		const EMobType Type,
+		const bool bIsNight,
+		const bool bProvoked)
+	{
+		return bProvoked || IsAggressive(Type, bIsNight);
+	}
+
 	FORCEINLINE bool IsNightOnlySpawn(const EMobType Type)
 	{
 		return Type == EMobType::EyeElemental;

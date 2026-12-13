@@ -31,16 +31,16 @@ The fourth pre-release is the first one shipped as a standalone executable, not 
 | **Configuration** | Shipping, Win64, cooked + staged + pak |
 | **Launcher** | `Saved/Builds/v0.4.0-alpha/Windows/Lamplighter.exe` |
 | **Archive** | `Saved/Builds/v0.4.0-alpha/Lamplighter-v0.4.0-alpha-Windows.zip` |
-| **Installed size** | 820,284,129 bytes (≈ 0.76 GB, 80 files) |
-| **Zip size** | 571,823,190 bytes (≈ 0.53 GB) |
+| **Installed size** | 820,283,105 bytes (≈ 0.76 GB, 80 files) |
+| **Zip size** | 571,823,536 bytes (≈ 0.53 GB) |
 | **Symbols** | `Saved/Builds/v0.4.0-alpha/Symbols/Lamplighter-Win64-Shipping.pdb` |
 
 SHA-256:
 
 ```text
 9690C13A05B4C7CACBAEA696A0D6A50A6E9865ECCD3C1B3902C9C1B97B44E7BC  Lamplighter.exe
-F39561ABDFBC9AAD695D9E13A40A8416165E44BF71126E4C969827D7A7FC65BD  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
-8D5C23FE0B6301ABD176B40EF4C8DC95CEE1C1E2B9B5DA61E1FD32ED51FF5795  Lamplighter-v0.4.0-alpha-Windows.zip
+091159412BA9CBD8AD994FB9E3D93F79CDD84D7F29C3311F99F91857F6BDB252  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
+1D3D3033CD09925C63766F9DAF339976A138FE45BDDC093DADAD0551B384AD03  Lamplighter-v0.4.0-alpha-Windows.zip
 ```
 
 **Run:** unzip anywhere and launch `Lamplighter.exe`. No Unreal Engine install is required. The build is unsigned, so Windows SmartScreen may ask for confirmation. The VC++ x64 redistributable is staged under `Engine/Extras/Redist/en-us/` if the machine needs it.

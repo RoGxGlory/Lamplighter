@@ -19,8 +19,9 @@ spawner and the tests:
 | Creeper | 20 | 250 | 0 (explodes) | aggressive | aggressive |
 
 - `AMobCharacter::IsAggressionAllowed()` reads the day/night cycle; Rock/Spider clear target
-  memory and stop attacking during the day. Retaliation is gated by the same rule, so hitting
-  a boulder in daylight does not turn it hostile.
+  memory and stop attacking during the day. Retaliation is gated by the same rule, but a hit
+  during the day provokes the mob for a 10 s window (neutral does not mean inert); at night the
+  gate opens permanently.
 - Worlds/tests without a `UDayNightCycleSystem` keep the previous behaviour (aggressive), so
   the rule only applies when there is a clock to read.
 - `UMobSpawnerSystem::BuildAllowedTypeWeights` removes the Eye Elemental from the day table;
@@ -101,6 +102,9 @@ pawn for deterministic captures; the damage test above is the authoritative no-l
   the loop below 22%, keeps it until 30% (hysteresis), and fades out on recovery or death.
 - The loop volume follows `ComputeLowStaminaBreathVolume`: silent at 25%, 0.44 at 5% stamina,
   0.55 at empty. It is intentionally subtle.
+- The inventory's `STAMINA` line now reads `GetSprintMeterPercent() * MaxStamina`, so the panel,
+  the breath loop and the actual Blueprint sprint resource show the same value. GAS stamina is
+  still the fallback when the BP meter is absent.
 - Runtime log below confirms the loop activates at 5% and stops at 100%.
 
 ```text

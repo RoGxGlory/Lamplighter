@@ -1374,9 +1374,12 @@ void UInventoryWidget::RefreshVitals()
 	}
 	if (StaminaText)
 	{
+		// The actual sprint resource lives on the Blueprint character; GAS stamina is the
+		// fallback when the BP does not expose a meter.
+		const float StaminaPercent = Vitals->GetSprintMeterPercent();
 		StaminaText->SetText(FText::Format(
 			LOCTEXT("InventoryStamina", "STAMINA {0} / {1}"),
-			FText::AsNumber(FMath::RoundToInt(Vitals->CurrentStamina)),
+			FText::AsNumber(FMath::RoundToInt(StaminaPercent * Vitals->MaxStamina)),
 			FText::AsNumber(FMath::RoundToInt(Vitals->MaxStamina))));
 	}
 	if (ArmorText)

@@ -22,6 +22,8 @@ bool FMobEcologyRulesTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("rock elemental is passive during the day"),
 		LamplighterMobRules::IsAggressive(EMobType::RockElemental, false));
+	TestTrue(TEXT("a provoked rock retaliates during the day"),
+		LamplighterMobRules::IsAggressiveOrProvoked(EMobType::RockElemental, false, true));
 	TestTrue(TEXT("rock elemental is aggressive at night"),
 		LamplighterMobRules::IsAggressive(EMobType::RockElemental, true));
 	TestFalse(TEXT("spider is passive during the day"),

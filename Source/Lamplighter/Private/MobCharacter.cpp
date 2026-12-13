@@ -281,6 +281,7 @@ void AMobCharacter::InitializeMob(EMobType InType, AWorldGenerator* InWorldGen)
 	MobDefinition = FMobDefinition::GetDefaultDefinition(InType);
 	bPersistent = MobDefinition.bPersistent;
 	NoActionTime = 0.0f;
+	ProvokedUntilSeconds = 0.0;
 	InitializeAbilitySystem();
 	InitializeGASAttributes();
 	CurrentHealth = AttributeSet ? AttributeSet->GetHealth() : MobDefinition.MaxHealth;
@@ -433,6 +434,15 @@ float AMobCharacter::ApplyMobDamageContext(const FDamageContext& InContext)
 	}
 
 	// Retaliate: the player (or another pawn) that damaged this mob becomes its target.
+	if (InContext.Instigator)
+	{
+		if (const UDayNightCycleSystem* DayNight = GetDayNightCycle();
+			LamplighterMobRules::IsDayNeutral(MobType) && DayNight && DayNight->IsDay())
+		{
+			// Neutral does not mean inert: a hit wakes the boulder/spider for a short window.
+			ProvokedUntilSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() + 10.0 : 0.0;
+		}
+	}
 	if (InContext.Instigator && IsAggressionAllowed())
 	{
 		if (APawn* SourcePawn = Cast<APawn>(InContext.Instigator))
@@ -575,7 +585,14 @@ bool AMobCharacter::IsAggressionAllowed() const
 		// rule only applies when there is an actual clock to read.
 		return true;
 	}
-	return LamplighterMobRules::IsAggressive(MobType, DayNight->IsNight());
+	return LamplighterMobRules::IsAggressiveOrProvoked(
+		MobType, DayNight->IsNight(), IsProvoked());
+}
+
+bool AMobCharacter::IsProvoked() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < ProvokedUntilSeconds;
 }
 
 bool AMobCharacter::IsSunlightBurning() const

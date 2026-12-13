@@ -323,6 +323,11 @@ private:
 
 	bool bAbilitySystemInitialized = false;
 
+	/** Game-time until a day-neutral mob remembers a hit and retaliates. */
+	double ProvokedUntilSeconds = 0.0;
+
+	bool IsProvoked() const;
+
 	/** Handle sunlight burning (legacy per-frame; retained for compatibility) */
 	void ProcessSunlightBurning(float DeltaTime);
 
