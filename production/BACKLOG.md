@@ -138,7 +138,9 @@ there is one source of truth.
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
-| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen, stack counts, inventory drag/split, held stack, click-to-select and 21:9/4:3 layout validation done; full HUD restyle remains; `design/ui/ui-direction.md` |
+| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Done** | COMBAT-05 | Native hotbar/reticle/block tooltip, icon set, count/drag/split/held/click selection, damage vignette/death screen, no health bar (D10), 21:9/4:3 layout checks; follow-ups UI-01i; `design/ui/ui-direction.md` |
+| UI-01h | Native reticle + block tooltip; retire WB_HUD | UI | M | **Done** | UI-01g | 107/107; 4px dot, 120ms dwell/150ms fade, icon/name/durability, WB_HUD at opacity 0; ADR-0047 |
+| UI-01i | HUD follow-ups: crosshair fade, light/fuel arc, subtitles | UI | S | **Later** | UI-01h | `ui-direction.md` §3.6 |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |

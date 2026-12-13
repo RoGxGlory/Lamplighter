@@ -5,6 +5,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/QuickSlotsWidget.h"
+#include "UI/ReticleWidget.h"
 #include "QuickSlotsInventorySystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -35,6 +36,27 @@ bool FQuickSlotHudContractTest::RunTest(const FString& Parameters)
 	}
 
 	TestEqual(TEXT("nine quick slots"), UQuickSlotsInventorySystem::NUM_QUICK_SLOTS, 9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FReticleHudContractTest,
+	"Lamplighter.UI.ReticleHudContract",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FReticleHudContractTest::RunTest(const FString& Parameters)
+{
+	UClass* WidgetClass = UReticleWidget::StaticClass();
+	TestNotNull(TEXT("reticle widget class"), WidgetClass);
+
+	const UReticleWidget* Defaults = GetDefault<UReticleWidget>();
+	TestNotNull(TEXT("reticle default object"), Defaults);
+	if (Defaults)
+	{
+		TestEqual(TEXT("reticle never blocks gameplay clicks"),
+			static_cast<int32>(Defaults->GetVisibility()),
+			static_cast<int32>(ESlateVisibility::HitTestInvisible));
+	}
 	return true;
 }
 

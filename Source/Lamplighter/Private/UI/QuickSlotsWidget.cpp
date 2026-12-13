@@ -330,30 +330,32 @@ void UQuickSlotsWidget::ScanLegacyHud()
 		{
 			continue;
 		}
-		if (!Widget->GetClass()->GetName().Contains(TEXT("WB_QuickSlots")))
+
+		const FString ClassName = Widget->GetClass()->GetName();
+
+		// Keep the Blueprint HUD alive for whatever input graph it owns, but hide its pixels:
+		// the native HUD owns the reticle, block tooltip, item name and hotbar now.
+		if (ClassName.Contains(TEXT("WB_HUD")) || ClassName.Contains(TEXT("WB_QuickSlots")))
 		{
-			// Legacy horror HUD: D10 removes the persistent health/stamina bar. This widget
-			// contains only that bar (SafeZone > Border > ProgressBar), so collapse it whole.
-			if (Widget->GetClass()->GetName().Contains(TEXT("UI_Horror")))
+			Widget->SetRenderOpacity(0.0f);
+			if (!bLegacyHudHidden)
 			{
-				Widget->SetVisibility(ESlateVisibility::Collapsed);
-				if (!bHorrorHudHidden)
-				{
-					bHorrorHudHidden = true;
-					UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy UI_Horror bar hidden."));
-				}
-				continue;
+				bLegacyHudHidden = true;
+				UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy WB_HUD/WB_QuickSlots hidden."));
 			}
 			continue;
 		}
 
-		// Keep the Blueprint alive for its input/selection graph, but hide its visuals: the
-		// native HUD owns the hotbar now.
-		Widget->SetRenderOpacity(0.0f);
-		if (!bLegacyHudHidden)
+		// Legacy horror HUD: D10 removes the persistent health/stamina bar. This widget
+		// contains only that bar (SafeZone > Border > ProgressBar), so collapse it whole.
+		if (ClassName.Contains(TEXT("UI_Horror")))
 		{
-			bLegacyHudHidden = true;
-			UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy WB_QuickSlots hidden."));
+			Widget->SetVisibility(ESlateVisibility::Collapsed);
+			if (!bHorrorHudHidden)
+			{
+				bHorrorHudHidden = true;
+				UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy UI_Horror bar hidden."));
+			}
 		}
 	}
 }

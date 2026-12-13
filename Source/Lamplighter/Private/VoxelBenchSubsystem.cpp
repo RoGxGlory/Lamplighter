@@ -27,6 +27,7 @@
 #include "QuickSlotsInventorySystem.h"
 #include "UI/ContainerWidget.h"
 #include "UI/CraftingWidget.h"
+#include "UI/FurnaceWidget.h"
 #include "UI/GameplayPlayerController.h"
 #include "UI/QuickSlotsWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -780,7 +781,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Rows.Num() == 240)
+	if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Rows.Num() == 300)
 	{
 		FScreenshotRequest::RequestScreenshot(
 			bBenchIconGalleryBlocks ? TEXT("icon-gallery-blocks-hud") : TEXT("icon-gallery-hud"),

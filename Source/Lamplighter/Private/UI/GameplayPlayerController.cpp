@@ -15,6 +15,7 @@
 #include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
 #include "UI/QuickSlotsWidget.h"
+#include "UI/ReticleWidget.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
@@ -127,6 +128,12 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		// Above the world and the legacy Blueprint HUD, below the interactive panels.
 		QuickSlotsWidget->AddToViewport(30);
+	}
+
+	ReticleWidget = CreateWidget<UReticleWidget>(this, UReticleWidget::StaticClass());
+	if (ReticleWidget)
+	{
+		ReticleWidget->AddToViewport(31);
 	}
 
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());

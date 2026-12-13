@@ -1318,6 +1318,24 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `production/evidence/ui-01g-native-hud-2026-12-13.md`; ADR-0046.
 - **Not yet**: native reticle and block tooltip (still `WB_HUD`), subtitles, light/fuel arc.
 
+### 40. Native reticle and block tooltip (UI-01h)
+
+- **Widget**: `UReticleWidget` draws a 6 px `Void` box with a 4 px `Bone` child (4 px dot + 1 px
+  outline) and a compact block tooltip: 1 px `Raised` edge, 88 % `Void` scrim, 24 px block icon,
+  name in mono 12 `Bone`, durability in mono 10 `Bone * 0.62`, max 260 px, 14 px above the dot.
+- **Data**: a 10 Hz `AWorldGenerator::TraceForBlock` with the player camera (500 cm) gives the
+  block; `FBlockHelpers::GetBlockDisplayName` the name; the new public
+  `AWorldGenerator::GetBlockDurability` wraps the private table lookup; the icon resolves through
+  `AChunkActor::GetBlockIconTexture` (authored icons for crafted/power blocks).
+- **Behaviour**: 120 ms dwell on a stable target, 150 ms fade (`FInterpConstantTo`), immediate hide
+  while `AGameplayPlayerController::IsAnyPanelOpen()`; the reticle stays at the screen centre.
+- **Legacy HUD retired**: the native HUD scan now sets `WB_HUD` (and its `WB_QuickSlots` child)
+  render opacity to 0; the Blueprint stays alive for any input graph it owns but no visible HUD
+  element comes from it. `UI_Horror`'s bar remains collapsed per D10.
+- **Tests/evidence**: `Lamplighter.UI.ReticleHudContract`; suite **107/107**; standalone
+  galleries `ui-01h-hud-items.png`, `ui-01h-hud-blocks.png`, `ui-01h-hud-inventory.png`; ADR-0047.
+- **Not yet**: crosshair fade after 3 s without an interactable, light/fuel arc, subtitles.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

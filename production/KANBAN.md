@@ -239,7 +239,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S09 | SAVE-01a | Save v2: world/player/POI/records | L | 7.5 | ENT-03, POI-02 | Versioned header; player transform/vitals, records and POI state round-trip. |
 | S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
 | S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
-| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen, stack counts, inventory drag/split, held stack, click-to-select, authored item/block icons (UI-01f), native hotbar + D10 bar removal (UI-01g), recipe book, 21:9/4:3 layout checks done; native reticle/tooltip/subtitles remain. |
+| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | **Done**: native hotbar + D10 bar removal (UI-01g), native reticle/block tooltip + WB_HUD retired (UI-01h), authored icons (UI-01f), stack counts, drag/split, held stack, click-to-select, recipe book, 21:9/4:3 checks. Follow-ups: UI-01i (crosshair fade, light/fuel arc, subtitles). |
 | S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Automated 15-min soak done 2026-12-12 (p95 9.99/p99 11.02, save/continue OK); manual explore/encounter/loot route remains. |
 
 **M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
@@ -403,6 +403,7 @@ M0 and the current sprint, so the board does not re-open them:
 - UI-01e — click-to-select: inventory click calls the HUD `SelectedSlotID` event, updates the highlight/name; fixed placement to resolve `WB_QuickSlots` instead of the inventory widget; real Win32 screenshot `inventory-select-after.png`; 101/101 (2026-12-13).
 - UI-01f — authored item and block icons: 15 Gemini icons, `IconLibrary` runtime PNG import + cache, item/block lookup, gallery benches; `ui-01f-icon-gallery-items/blocks.png`; 105/105 (2026-12-13).
 - UI-01g — native quick-slot HUD: `UQuickSlotsWidget` 9×48px slots, sodium ring, counts, breathing, reflection bridge kept, legacy `WB_QuickSlots` hidden at opacity 0 and `UI_Horror` bar collapsed per D10; `ui-01g-hud-items/blocks/inventory.png`; 106/106 (2026-12-13).
+- UI-01h — native reticle + block tooltip: `UReticleWidget` 4px dot, 120ms dwell/150ms fade, icon/name/durability from the gameplay trace, `WB_HUD` retired at opacity 0; `ui-01h-hud-items/blocks/inventory.png`; 107/107 (2026-12-13).
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).

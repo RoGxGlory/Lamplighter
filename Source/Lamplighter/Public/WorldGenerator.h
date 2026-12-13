@@ -521,6 +521,10 @@ public:
 		uint8& OutHitBlockID
 	);
 
+	/** Block hardness from Block_DataTable (1.0 fallback); used by the HUD block tooltip. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Interaction")
+	float GetBlockDurability(uint8 BlockID) const;
+
 	/** Save all modified chunks to disk */
 	UFUNCTION(BlueprintCallable, Category = "World Generation|Save")
 	void SaveWorld();

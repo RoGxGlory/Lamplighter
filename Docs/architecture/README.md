@@ -56,6 +56,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0044](adr-0044-per-voxel-furnaces.md) | Per-voxel furnace states and World.dat v7 | Accepted | 2026-12-13 |
 | [0045](adr-0045-file-backed-ui-icons.md) | File-backed UI icons imported at runtime | Accepted | 2026-12-13 |
 | [0046](adr-0046-native-hud-over-legacy-blueprint.md) | Native quick-slot HUD over the legacy Blueprint HUD | Accepted | 2026-12-13 |
+| [0047](adr-0047-native-reticle-block-tooltip.md) | Native reticle and block tooltip replace WB_HUD | Accepted | 2026-12-13 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

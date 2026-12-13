@@ -4512,6 +4512,11 @@ void AWorldGenerator::RemeshVoxelNeighbourhood(const FIntVector& Voxel)
 	}
 }
 
+float AWorldGenerator::GetBlockDurability(const uint8 BlockID) const
+{
+	return GetBlockDurabilityFromTable(BlockID);
+}
+
 bool AWorldGenerator::TraceForBlock(
 	APlayerCameraManager* Camera,
 	float MaxDistance,
