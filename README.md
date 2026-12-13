@@ -97,13 +97,14 @@ concept, per-system GDDs, levels, balance).
 |---|---|
 | [Docs/GAME_DESIGN.md](Docs/GAME_DESIGN.md) | **Obsolete** — v0.1 sandbox mechanics inventory, kept for history |
 | [Docs/SYSTEMS_REFERENCE.md](Docs/SYSTEMS_REFERENCE.md) | C++ subsystem API, class hierarchy, delegates, integration |
-| [Docs/architecture/README.md](Docs/architecture/README.md) | ADR index (0001–0025) and strategy documents |
+| [Docs/architecture/README.md](Docs/architecture/README.md) | ADR index (0001–0049) and strategy documents |
 | [Docs/architecture/minecraft-gap-register.md](Docs/architecture/minecraft-gap-register.md) | Dependency-ordered Minecraft system gaps and statuses |
 | [production/ROADMAP.md](production/ROADMAP.md) | Active milestones, gates, and next sprints |
 | [production/BACKLOG.md](production/BACKLOG.md) | Prioritized executable work list |
 | [Docs/BLOCK_REGISTRY.md](Docs/BLOCK_REGISTRY.md) | Block IDs, textures, hardness, tool affinities, implementation limits |
 | [Docs/MOB_REGISTRY.md](Docs/MOB_REGISTRY.md) | Mob stats, AI state machines, loot (block proxies) |
 | [Docs/TOOL_REGISTRY.md](Docs/TOOL_REGISTRY.md) | Tool tiers, durabilities, mining multipliers, combat damage |
+| [RELEASE_v0.4.0-alpha.md](RELEASE_v0.4.0-alpha.md) | Current release notes (combat, entities, crafting, power, native UI, Windows Shipping build) |
 | [RELEASE_v0.3.0-alpha.md](RELEASE_v0.3.0-alpha.md) | Archived v0.3 release notes (crack overlay, UI kit, Angel statue) |
 | [RELEASE_v0.2.0-alpha.md](RELEASE_v0.2.0-alpha.md) | Archived v0.2 release notes (biome blending, atmosphere, debris) |
 | [PRE_RELEASE.md](PRE_RELEASE.md) | Archived v0.1 release notes |
