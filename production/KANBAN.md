@@ -457,6 +457,7 @@ M0 and the current sprint, so the board does not re-open them:
 - UI idle invalidation guard: damage overlay and threat scan only write when values change (2026-12-12).
 - Research - extreme optimization catalog and 2010/UE5 feasibility report (2026-12-12).
 - REL-01 — historical release-note banners.
+- REL-02 — v0.4.0-alpha release notes (fourth pre-release, "The Depths, Machines & Native UI Update") and the first standalone Windows x64 Shipping build: 812 MB installed / 563 MB zip, SHA-256 recorded, packaged main menu → New World → gameplay verified; `RELEASE_v0.4.0-alpha.md` (2026-12-13).
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.
 - ENT-01/02 — entity records, activation, `Entities.dat`, soft despawn.

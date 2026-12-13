@@ -253,11 +253,11 @@ FMobDefinition AMobCharacter::GetDefaultMobDefinition(const EMobType InType)
 	return FMobDefinition::GetDefaultDefinition(InType);
 }
 
+#if WITH_EDITOR
 void AMobCharacter::PostCDOCompiled(const FPostCDOCompiledContext& Context)
 {
 	Super::PostCDOCompiled(Context);
 
-#if WITH_EDITOR
 	// A legacy Blueprint may serialize an out-of-range type (Skeleton used to be 5). Clamp it
 	// before rebuilding the definition so a future enum expansion cannot make it worse.
 	if (static_cast<uint8>(MobType) > static_cast<uint8>(EMobType::WeepingAngel))
@@ -265,8 +265,8 @@ void AMobCharacter::PostCDOCompiled(const FPostCDOCompiledContext& Context)
 		MobType = EMobType::RockElemental;
 	}
 	MobDefinition = FMobDefinition::GetDefaultDefinition(MobType);
-#endif
 }
+#endif
 
 void AMobCharacter::ResetMobDefinitionToDefault()
 {

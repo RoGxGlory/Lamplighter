@@ -1,5 +1,6 @@
 #include "UI/MainMenuWidget.h"
 
+#include "Blueprint/WidgetTree.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/GameplayStatics.h"
@@ -117,7 +118,7 @@ void UMainMenuWidget::BuildLayout()
 
 	// ---------------------------------------------------------------- footer
 	UTextBlock* Build = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Build"));
-	Build->SetText(FText::FromString(TEXT("v0.3.0-alpha   ·   build 4471")));
+	Build->SetText(FText::FromString(TEXT("v0.4.0-alpha   ·   build 20261213")));
 	Build->SetFont(MonoFont(12));
 	Build->SetColorAndOpacity(FSlateColor(Ash()));
 	if (UCanvasPanelSlot* BuildSlot = Root->AddChildToCanvas(Build))

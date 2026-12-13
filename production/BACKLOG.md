@@ -65,7 +65,7 @@ one source of truth.
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; HUD fixed-pose A/B +0.25 ms GT; async gate pending |
 | QA | Tests, CI, PIE automation, release gates | 105 automation tests; no CI |
-| RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
+| RELEASE | Versioning, store, certification, notes | v0.4.0-alpha packaged Shipping build; notes current |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
 ---
@@ -84,6 +84,7 @@ one source of truth.
 | AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **Done** | — | `production/evidence/ai-01-angel-pie-2026-12-12.md` |
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
 | REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
+| REL-02 | v0.4.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | UI-01n | 110/110; 812 MB build / 563 MB zip, SHA recorded; packaged main menu, New World screen and gameplay verified |
 | POI-01 | First POI + Angel nest authoring brief | POI | S | **Done** | AI-01 | `design/levels/poi-01-abandoned-chapel.md` |
 | SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
 | ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |

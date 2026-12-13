@@ -204,6 +204,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Mob")
 	virtual void InitializeMob(EMobType InType, AWorldGenerator* InWorldGen);
 
+#if WITH_EDITOR
 	/**
 	 * Keep a Blueprint CDO's serialized definition aligned with its MobType.
 	 *
@@ -212,6 +213,7 @@ public:
 	 * the next time they are compiled, without a content-by-content manual pass.
 	 */
 	virtual void PostCDOCompiled(const FPostCDOCompiledContext& Context) override;
+#endif
 
 	/** Default definition for a mob type. Authoring helper; runtime also uses it. */
 	UFUNCTION(BlueprintPure, Category = "Mob|Definition")
