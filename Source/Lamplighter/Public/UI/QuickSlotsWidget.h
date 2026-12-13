@@ -72,7 +72,12 @@ private:
 
 	float RefreshAccumulator = 0.0f;
 	float BreathSeconds = 0.0f;
+	float BreathAccumulator = 0.0f;
 	float LegacyScanAccumulator = 0.0f;
+	uint32 LastInventorySignature = 0;
+	int32 LastSignatureSelectedID = -1;
+	bool bHasInventorySignature = false;
+	bool bLastPanelOpen = false;
 	bool bLegacyHudHidden = false;
 	bool bHorrorHudHidden = false;
 };

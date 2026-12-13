@@ -209,6 +209,31 @@ void UQuickSlotsWidget::RefreshFromInventory()
 	}
 
 	const TArray<FQuickSlotData> Slots = UQuickSlotsInventorySystem::GetAllQuickSlots();
+	const AGameplayPlayerController* PC =
+		Cast<AGameplayPlayerController>(GetOwningPlayer());
+	const bool bPanelOpen = PC && PC->IsAnyPanelOpen();
+
+	// Idle guard: rebuilding nine brushes/texts at 6.7 Hz invalidated Slate every tick and showed
+	// up as game-thread hitches in the 1440p soak. Recompute only when an item, the selection or
+	// the panel state actually changes (the panel state controls the selected-name visibility).
+	uint32 Signature = 0;
+	for (const FQuickSlotData& Data : Slots)
+	{
+		Signature = HashCombine(Signature, GetTypeHash(Data.ItemID));
+		Signature = HashCombine(Signature, GetTypeHash(Data.ItemCount));
+	}
+	if (bHasInventorySignature
+		&& Signature == LastInventorySignature
+		&& SelectedID == LastSignatureSelectedID
+		&& bPanelOpen == bLastPanelOpen)
+	{
+		return;
+	}
+	LastInventorySignature = Signature;
+	LastSignatureSelectedID = SelectedID;
+	bLastPanelOpen = bPanelOpen;
+	bHasInventorySignature = true;
+
 	for (int32 Index = 0; Index < ItemImages.Num(); ++Index)
 	{
 		UImage* Icon = ItemImages[Index];
@@ -263,9 +288,6 @@ void UQuickSlotsWidget::RefreshFromInventory()
 	const FText Name = QuickSlotItemName(Selected);
 	if (SelectedNameText)
 	{
-		const AGameplayPlayerController* PC =
-			Cast<AGameplayPlayerController>(GetOwningPlayer());
-		const bool bPanelOpen = PC && PC->IsAnyPanelOpen();
 		SelectedNameText->SetText(Name);
 		SelectedNameText->SetVisibility((Name.IsEmpty() || bPanelOpen)
 			? ESlateVisibility::Collapsed
@@ -293,8 +315,11 @@ void UQuickSlotsWidget::NativeTick(const FGeometry& MyGeometry, const float InDe
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	BreathSeconds += InDeltaTime;
-	if (SlotBar)
+	BreathAccumulator += InDeltaTime;
+	if (SlotBar && BreathAccumulator >= 0.05f)
 	{
+		// 20 Hz is smooth for a 4 s cycle and avoids a render-transform invalidation every frame.
+		BreathAccumulator = 0.0f;
 		const float Phase = FMath::Sin(BreathSeconds * (2.0f * PI / BreathPeriodSeconds));
 		const float Scale = 1.0f + BreathAmplitude * (0.5f + 0.5f * Phase);
 		SlotBar->SetRenderScale(FVector2D(Scale, Scale));
@@ -337,11 +362,17 @@ void UQuickSlotsWidget::ScanLegacyHud()
 		// the native HUD owns the reticle, block tooltip, item name and hotbar now.
 		if (ClassName.Contains(TEXT("WB_HUD")) || ClassName.Contains(TEXT("WB_QuickSlots")))
 		{
-			Widget->SetRenderOpacity(0.0f);
+			// Remove the legacy HUD from the viewport instead of only hiding it: an opacity-0
+			// Blueprint still ticks (block trace, tooltip updates) and duplicated the native
+			// HUD's work. The object stays alive for any external reference.
+			if (Widget->IsInViewport())
+			{
+				Widget->RemoveFromParent();
+			}
 			if (!bLegacyHudHidden)
 			{
 				bLegacyHudHidden = true;
-				UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy WB_HUD/WB_QuickSlots hidden."));
+				UE_LOG(LogTemp, Log, TEXT("QuickSlotsWidget: legacy WB_HUD/WB_QuickSlots removed from viewport."));
 			}
 			continue;
 		}
@@ -350,7 +381,10 @@ void UQuickSlotsWidget::ScanLegacyHud()
 		// contains only that bar (SafeZone > Border > ProgressBar), so collapse it whole.
 		if (ClassName.Contains(TEXT("UI_Horror")))
 		{
-			Widget->SetVisibility(ESlateVisibility::Collapsed);
+			if (Widget->IsVisible())
+			{
+				Widget->SetVisibility(ESlateVisibility::Collapsed);
+			}
 			if (!bHorrorHudHidden)
 			{
 				bHorrorHudHidden = true;

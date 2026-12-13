@@ -53,6 +53,8 @@ private:
 	float TraceAccumulator = 0.0f;
 	float HoverSeconds = 0.0f;
 	float TooltipOpacity = 0.0f;
+	float LastAppliedOpacity = -1.0f;
+	float CurrentDurability = -1.0f;
 	uint8 CurrentBlockID = 0;
 	bool bHasTarget = false;
 };

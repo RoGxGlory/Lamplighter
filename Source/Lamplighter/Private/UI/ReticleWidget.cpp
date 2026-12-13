@@ -176,18 +176,25 @@ void UReticleWidget::NativeTick(const FGeometry& MyGeometry, const float InDelta
 
 	if (TooltipPanel)
 	{
-		TooltipPanel->SetRenderOpacity(TooltipOpacity);
-		TooltipPanel->SetVisibility(TooltipOpacity <= 0.01f
+		if (!FMath::IsNearlyEqual(TooltipOpacity, LastAppliedOpacity, 0.001f))
+		{
+			TooltipPanel->SetRenderOpacity(TooltipOpacity);
+			LastAppliedOpacity = TooltipOpacity;
+		}
+		const ESlateVisibility TargetVisibility = TooltipOpacity <= 0.01f
 			? ESlateVisibility::Collapsed
-			: ESlateVisibility::HitTestInvisible);
+			: ESlateVisibility::HitTestInvisible;
+		if (TooltipPanel->GetVisibility() != TargetVisibility)
+		{
+			TooltipPanel->SetVisibility(TargetVisibility);
+		}
 	}
 }
 
 void UReticleWidget::RefreshTarget()
 {
 	APlayerController* PC = GetOwningPlayer();
-	APlayerCameraManager* Camera = PC ? PC->PlayerCameraManager : nullptr;
-	if (!Camera)
+	if (!PC)
 	{
 		HideTooltip();
 		return;
@@ -222,12 +229,17 @@ void UReticleWidget::RefreshTarget()
 		return;
 	}
 
-	FVector BreakPos;
-	FVector PlacePos;
-	uint8 HitBlockID = 0;
-	if (Generator->TraceForBlock(Camera, 500.0f, BreakPos, PlacePos, HitBlockID) && HitBlockID != 0)
+	// One trace only, and no mutation of the placement/mining target state.
+	const uint8 HitBlockID = Generator->GetTargetedBlockType();
+	if (HitBlockID != 0)
 	{
-		ApplyTarget(HitBlockID, Generator->GetBlockDurability(HitBlockID));
+		const float Durability = Generator->GetBlockDurability(HitBlockID);
+		if (!bHasTarget
+			|| HitBlockID != CurrentBlockID
+			|| !FMath::IsNearlyEqual(Durability, CurrentDurability))
+		{
+			ApplyTarget(HitBlockID, Durability);
+		}
 	}
 	else
 	{
@@ -243,6 +255,7 @@ void UReticleWidget::ApplyTarget(const uint8 BlockID, const float Durability)
 	}
 	bHasTarget = true;
 	CurrentBlockID = BlockID;
+	CurrentDurability = Durability;
 
 	if (TooltipName)
 	{
@@ -271,5 +284,6 @@ void UReticleWidget::HideTooltip()
 {
 	bHasTarget = false;
 	CurrentBlockID = 0;
+	CurrentDurability = -1.0f;
 	HoverSeconds = 0.0f;
 }

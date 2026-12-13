@@ -65,3 +65,10 @@ The HUD-only screenshot is captured at frame 300 because the tooltip waits 120 m
 - Crosshair fade after 3 s without an interactable, light/fuel arc, subtitles (UI-01i).
 - Port/remove the legacy `WB_HUD` and `WB_QuickSlots` input graphs, then delete both Blueprints.
 - Physical keyboard validation in the manual 15-minute route.
+
+## Performance
+
+Fixed-pose 1440p A/B with mobs disabled: HUD on 6.94 / 7.57 / 7.94 ms vs HUD off
+7.00 / 7.69 / 8.40 ms; GameThread +0.25 ms p50 / +0.47 ms p95, frame time unchanged because the
+1440p frame is GPU-bound. The full attribution and the two 15-minute HUD soaks are in
+`production/evidence/hud-performance-ab-2026-12-13.md`.
