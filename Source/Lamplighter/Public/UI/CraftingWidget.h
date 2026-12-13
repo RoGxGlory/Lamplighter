@@ -15,26 +15,11 @@ class UButton;
 class UCanvasPanel;
 class UHorizontalBox;
 class UImage;
+class URecipeBookWidget;
 class UScrollBox;
 class UTextBlock;
 class UVerticalBox;
 class UCraftingWidget;
-
-/** Per-row click proxy for the recipe book (UMG dynamic delegates need a UObject). */
-UCLASS()
-class LAMPLIGHTER_API UCraftingRecipeProxy : public UObject
-{
-	GENERATED_BODY()
-
-public:
-	UPROPERTY()
-	TWeakObjectPtr<UCraftingWidget> Owner;
-
-	FName RecipeId;
-
-	UFUNCTION()
-	void HandleClicked();
-};
 
 /**
  * One grid or quick-slot cell. It handles click (place/return one) and manual drag/drop
@@ -140,9 +125,6 @@ protected:
 	UFUNCTION()
 	void HandleClose();
 
-	UFUNCTION()
-	void HandleToggleRecipeFilter();
-
 private:
 	struct FGridCell
 	{
@@ -162,10 +144,6 @@ private:
 
 	void BuildLayout();
 	void BuildDragGhost();
-	void BuildRecipeBook(UHorizontalBox* MainRow);
-	void RefreshRecipeBook();
-	bool CanCraftRecipe(const FCraftingRecipe& Recipe) const;
-	FText GetIngredientSummary(const FCraftingRecipe& Recipe) const;
 	void RefreshAll();
 	void RefreshGrid();
 	void RefreshInventory();
@@ -211,16 +189,7 @@ private:
 	TObjectPtr<UButton> CraftButton;
 
 	UPROPERTY()
-	TObjectPtr<UScrollBox> RecipeScroll;
-
-	UPROPERTY()
-	TObjectPtr<UButton> RecipeFilterButton;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> RecipeFilterText;
-
-	UPROPERTY()
-	TArray<TObjectPtr<UCraftingRecipeProxy>> RecipeProxies;
+	TObjectPtr<URecipeBookWidget> RecipeBook;
 
 	UPROPERTY()
 	TObjectPtr<UBorder> DragGhost;
@@ -242,5 +211,4 @@ private:
 	FDragState DragState;
 	float RefreshAccumulator = 0.0f;
 	uint32 LastInventorySignature = 0;
-	bool bShowCraftableOnly = false;
 };

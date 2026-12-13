@@ -27,6 +27,7 @@
 #include "PlayerVitalSystem.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/RecipeBookWidget.h"
 #include "UI/ThreatRules.h"
 #include "WorldGenerator.h"
 
@@ -544,6 +545,16 @@ void UInventoryWidget::BuildHandCrafting(UVerticalBox* Parent)
 	{
 		ButtonSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 	}
+
+	HandRecipeBook = WidgetTree->ConstructWidget<URecipeBookWidget>();
+	HandRecipeBook->InitializeBook(ECraftStation::Hand);
+	HandRecipeBook->SetBookSize(FVector2D(560.f, 170.f));
+	HandRecipeBook->OnRecipeChosen.AddDynamic(this, &UInventoryWidget::SelectHandRecipe);
+	if (UVerticalBoxSlot* BookSlot = Cast<UVerticalBoxSlot>(
+		Parent->AddChildToVerticalBox(HandRecipeBook)))
+	{
+		BookSlot->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+	}
 }
 
 void UInventoryWidget::BuildDragGhost()
@@ -1026,6 +1037,94 @@ void UInventoryWidget::ReturnHandGridToInventory()
 	}
 	RefreshHandCrafting();
 	RefreshFromInventory();
+	if (HandRecipeBook)
+	{
+		HandRecipeBook->RefreshBook();
+	}
+}
+
+void UInventoryWidget::SelectHandRecipe(const FName RecipeId)
+{
+	const FCraftingRecipe* Recipe = FCraftingRecipeRegistry::Get().FindById(RecipeId);
+	if (!Recipe || Recipe->Station != ECraftStation::Hand)
+	{
+		return;
+	}
+
+	AActor* Pawn = GetOwningPlayerPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+
+	ReturnHandGridToInventory();
+	if (!HandRecipeBook || !HandRecipeBook->CanCraftRecipe(*Recipe))
+	{
+		return;
+	}
+
+	HandCells.Init(FHandCell(), 4);
+	bool bFailed = false;
+	auto PlaceIngredient = [this, Pawn, &bFailed](const int32 CellIndex, const int32 ItemID)
+	{
+		if (bFailed || !HandCells.IsValidIndex(CellIndex))
+		{
+			return;
+		}
+		if (UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(Pawn, ItemID, 1) < 1)
+		{
+			bFailed = true;
+			return;
+		}
+		HandCells[CellIndex].ItemID = ItemID;
+		HandCells[CellIndex].Count = 1;
+	};
+
+	if (Recipe->bShapeless)
+	{
+		int32 NextCell = 0;
+		for (const TPair<int32, int32>& Ingredient : Recipe->GetIngredientCounts())
+		{
+			for (int32 Count = 0; Count < Ingredient.Value; ++Count)
+			{
+				PlaceIngredient(NextCell, Ingredient.Key);
+				++NextCell;
+			}
+		}
+	}
+	else
+	{
+		TArray<FString> Pattern;
+		FCraftingRecipeRegistry::GetTrimmedPattern(Recipe->Pattern, Pattern);
+		for (int32 Row = 0; Row < Pattern.Num() && Row < 2; ++Row)
+		{
+			for (int32 Column = 0; Column < Pattern[Row].Len() && Column < 2; ++Column)
+			{
+				const TCHAR Character = Pattern[Row][Column];
+				if (Character == TEXT(' ') || Character == TEXT('\t'))
+				{
+					continue;
+				}
+				if (const int32* ItemID = Recipe->Key.Find(Character))
+				{
+					PlaceIngredient(Row * 2 + Column, *ItemID);
+				}
+			}
+		}
+	}
+
+	if (bFailed)
+	{
+		ReturnHandGridToInventory();
+		return;
+	}
+
+	RefreshHandCrafting();
+	RefreshFromInventory();
+	if (HandRecipeBook)
+	{
+		HandRecipeBook->RefreshBook();
+	}
 }
 
 void UInventoryWidget::ReturnHeldStack()
@@ -1202,6 +1301,18 @@ void UInventoryWidget::RefreshFromInventory()
 	{
 		const FQuickSlotData Data = Slots.IsValidIndex(Index) ? Slots[Index] : FQuickSlotData();
 		SlotWidgets[Index]->SetStack(Data, Index == SelectedIndex);
+	}
+
+	uint32 InventoryHash = 2166136261u;
+	for (const FQuickSlotData& Data : Slots)
+	{
+		InventoryHash = (InventoryHash ^ static_cast<uint32>(Data.ItemID)) * 16777619u;
+		InventoryHash = (InventoryHash ^ static_cast<uint32>(Data.ItemCount)) * 16777619u;
+	}
+	if (HandRecipeBook && InventoryHash != LastBookInventorySignature)
+	{
+		LastBookInventorySignature = InventoryHash;
+		HandRecipeBook->RefreshBook();
 	}
 
 	if (SelectedName)

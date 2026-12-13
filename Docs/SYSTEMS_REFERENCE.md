@@ -916,10 +916,12 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   cursor. Closing the panel returns the held stack to the quick slots (overflow becomes a pickup).
   Clicking a slot with an empty hand selects that quick slot by calling the HUD's `SelectedSlotID`
   event. The panel refreshes in place without rebuilding widgets while dragging.
-- **Hand crafting (CRAFT-01e)**: the inventory includes an **ÉTABLI PORTATIF · 2×2** section with
+- **Hand crafting (CRAFT-01e/g)**: the inventory includes an **ÉTABLI PORTATIF · 2×2** section with
   four hand cells, a live output preview and FABRIQUER. The 2×2 maps to 9-grid cells 0,1,3,4 and
   uses `ECraftStation::Hand`; right-click/held-stack gestures feed it, FABRIQUER consumes one unit
-  per matched cell and grants the output. Closing returns the grid to the quick slots.
+  per matched cell and grants the output. A shared `URecipeBookWidget` lists hand recipes
+  (craftable-first, TOUT/FABRICABLES); clicking a row auto-fills the 2×2 from the quick slots.
+  Closing returns the grid to the quick slots.
 - **Threat rim**: pure `LamplighterUI::IsThreatInRange` (<15 blocks) and `ComputeThreatPulse`
   (0.8 Hz); the panel finds the nearest alive `WeepingAngel` and maps the pulse to a 6 px
   0.08–0.20 alpha rim. No icon, arrow, number or text.
@@ -1238,23 +1240,25 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   swaps. Targets are resolved from cached slot geometry; the 0.5 s refresh is skipped while
   dragging. Right-click moves half the stack (rounded up) through the same transfers
   (`GetStackSplitCount`); the status reports `MOITIÉ PLACÉE/RENDUE : ×N`.
-- **Recipe book (CRAFT-01f)**: the ÉTABLI panel lists recipes for the table station (hand recipes
-  included) with output icon/name, ingredient counts and a craftable-first order. A
-  TOUT/FABRICABLES toggle filters to recipes the quick slots can supply. Clicking a row returns
-  the current grid, checks the inventory and auto-fills the 3×3 grid (trimmed shape at the
-  top-left, shapeless in sequence); FABRIQUER then crafts normally. Missing materials leave the
-  grid untouched and report `INGRÉDIENTS MANQUANTS`.
+- **Recipe book (CRAFT-01f/g)**: the shared `URecipeBookWidget` lists recipes for a station (hand
+  recipes included) with output icon/name, ingredient counts and a craftable-first order. A
+  TOUT/FABRICABLES toggle filters to recipes the quick slots can supply. Clicking a row broadcasts
+  `OnRecipeChosen`; the ÉTABLI host fills the 3×3 (trimmed shape at the top-left, shapeless in
+  sequence) and the portable 2×2 host fills its hand grid. FABRIQUER then crafts normally. Missing
+  materials leave the grid untouched and report `INGRÉDIENTS MANQUANTS` in the table panel.
 - **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
   eligibility, exact multiset, torch variants, station lists/ingredient counts) and
   `.RegistryValidation` (mirror opt-in, malformed recipes), plus
   `Lamplighter.Items.QuickSlotRemoval` (exact and slot-specific removal). Standalone
   `mdw.Craft.List` loads 13 recipes; a real Win32 mouse run validates inventory → grid, grid →
   inventory and inventory ↔ inventory transfers (`craft-drag-before/mid/after.png`) and the
-  recipe book auto-fill/craft (`recipe-book-before/filled/crafted.png`); suite **102/102**.
-  Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
+  recipe book auto-fill/craft (`recipe-book-before/filled/crafted.png`) and the portable 2×2 book
+  (`inventory-book-before/grid/after.png`); suite **102/102**. Evidence
+  `production/evidence/craft-01-recipes-2026-12-12.md`,
   `production/evidence/craft-01b-crafting-panel-2026-12-12.md`,
   `production/evidence/craft-01c-drag-drop-2026-12-12.md`,
-  `production/evidence/craft-01f-recipe-book-2026-12-13.md`; ADR-0042.
+  `production/evidence/craft-01f-recipe-book-2026-12-13.md`,
+  `production/evidence/craft-01g-hand-recipe-book-2026-12-13.md`; ADR-0042.
 - **Not yet**: split/half stacks in the crafting table panel itself.
 
 ## Sky and Time-of-Day (Celestial Vault)

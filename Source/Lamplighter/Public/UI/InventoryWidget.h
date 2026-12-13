@@ -15,6 +15,7 @@ class UButton;
 class UCanvasPanel;
 class UImage;
 class UInventoryWidget;
+class URecipeBookWidget;
 class UTextBlock;
 struct FCraftingMatch;
 
@@ -109,6 +110,10 @@ public:
 	void HandleHandCellRightClicked(int32 CellIndex, const FVector2D& ScreenPosition);
 	void ReturnHandGridToInventory();
 
+	/** Fill the 2x2 hand grid from the quick slots for a hand recipe (recipe book click). */
+	UFUNCTION(BlueprintCallable, Category = "Crafting")
+	void SelectHandRecipe(FName RecipeId);
+
 	/** Return the half-stack held on the cursor to the quick slots (called on close). */
 	void ReturnHeldStack();
 
@@ -160,6 +165,7 @@ private:
 	UPROPERTY() TObjectPtr<UImage> CraftOutputIcon;
 	UPROPERTY() TObjectPtr<UTextBlock> CraftOutputText;
 	UPROPERTY() TObjectPtr<UButton> CraftButton;
+	UPROPERTY() TObjectPtr<URecipeBookWidget> HandRecipeBook;
 	TArray<FHandCell> HandCells;
 
 	UPROPERTY() TObjectPtr<UBorder> DragGhost;
@@ -175,4 +181,5 @@ private:
 	int32 DragSourceSlot = INDEX_NONE;
 	int32 HeldItemID = 0;
 	int32 HeldItemCount = 0;
+	uint32 LastBookInventorySignature = 0;
 };
