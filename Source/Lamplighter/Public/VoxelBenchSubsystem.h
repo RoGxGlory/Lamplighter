@@ -152,6 +152,9 @@ private:
 	/** Open the full inventory with two stacks for drag/right-click validation. */
 	bool bBenchInventoryDrag = false;
 
+	/** Open the inventory with 8 planks for the 2x2 hand-craft validation. */
+	bool bBenchInventoryCraft = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 

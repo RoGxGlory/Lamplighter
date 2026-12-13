@@ -157,6 +157,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchCraftDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftDrag"));
 	bBenchCraftSplit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftSplit"));
 	bBenchInventoryDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryDrag"));
+	bBenchInventoryCraft = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryCraft"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -572,6 +573,15 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				GameplayPC->ToggleInventory();
 			}
 		}
+		if (bBenchInventoryCraft && Pawn)
+		{
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 6, 8, Remaining);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				GameplayPC->ToggleInventory();
+			}
+		}
 	}
 
 	if (bBenchPowerTest || bBenchPowerShedTest)
@@ -653,6 +663,18 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchInventoryDrag && Rows.Num() == 520)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("inventory-drag-after"), true, false);
+	}
+	if (bBenchInventoryCraft && Rows.Num() == 100)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("inventory-craft-before"), true, false);
+	}
+	if (bBenchInventoryCraft && Rows.Num() == 400)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("inventory-craft-grid"), true, false);
+	}
+	if (bBenchInventoryCraft && Rows.Num() == 560)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("inventory-craft-after"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

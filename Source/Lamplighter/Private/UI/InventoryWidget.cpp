@@ -4,6 +4,7 @@
 #include "BlockItemPickup.h"
 #include "ChunkActor.h"
 #include "Components/Border.h"
+#include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
@@ -17,6 +18,7 @@
 #include "Components/UniformGridSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Crafting/CraftingRecipeRegistry.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -48,10 +50,12 @@ namespace
 
 // =========================== UInventorySlotWidget =========================
 
-void UInventorySlotWidget::Setup(UInventoryWidget* InOwner, const int32 InSlotIndex)
+void UInventorySlotWidget::Setup(
+	UInventoryWidget* InOwner, const int32 InSlotIndex, const bool bInHandCell)
 {
 	Owner = InOwner;
 	SlotIndex = InSlotIndex;
+	bHandCell = bInHandCell;
 	SetVisibility(ESlateVisibility::Visible);
 }
 
@@ -84,11 +88,15 @@ TSharedRef<SWidget> UInventorySlotWidget::RebuildWidget()
 			IconSlot->SetPadding(FMargin(3.f));
 		}
 
-		UTextBlock* Key = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SlotKey"));
-		Key->SetText(FText::AsNumber(SlotIndex + 1));
-		Key->SetFont(MonoFont(8));
-		Key->SetColorAndOpacity(FSlateColor(Ash()));
-		if (UOverlaySlot* KeySlot = Overlay->AddChildToOverlay(Key))
+		KeyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SlotKey"));
+		KeyText->SetText(FText::AsNumber(SlotIndex + 1));
+		KeyText->SetFont(MonoFont(8));
+		KeyText->SetColorAndOpacity(FSlateColor(Ash()));
+		if (bHandCell)
+		{
+			KeyText->SetVisibility(ESlateVisibility::Hidden);
+		}
+		if (UOverlaySlot* KeySlot = Overlay->AddChildToOverlay(KeyText))
 		{
 			KeySlot->SetHorizontalAlignment(HAlign_Left);
 			KeySlot->SetVerticalAlignment(VAlign_Top);
@@ -161,7 +169,14 @@ FReply UInventorySlotWidget::NativeOnMouseButtonDown(
 	{
 		if (Owner.IsValid())
 		{
-			Owner->HandleSlotRightClicked(SlotIndex, MouseEvent.GetScreenSpacePosition());
+			if (bHandCell)
+			{
+				Owner->HandleHandCellRightClicked(SlotIndex, MouseEvent.GetScreenSpacePosition());
+			}
+			else
+			{
+				Owner->HandleSlotRightClicked(SlotIndex, MouseEvent.GetScreenSpacePosition());
+			}
 		}
 		return FReply::Handled();
 	}
@@ -190,6 +205,7 @@ FReply UInventorySlotWidget::NativeOnMouseMove(
 	}
 
 	if (!bDragging
+		&& !bHandCell
 		&& FVector2D::Distance(PressScreenPosition, MouseEvent.GetScreenSpacePosition())
 			> InventoryDragThreshold)
 	{
@@ -227,7 +243,14 @@ FReply UInventorySlotWidget::NativeOnMouseButtonUp(
 	}
 	else if (Owner.IsValid())
 	{
-		Owner->HandleSlotClicked(SlotIndex);
+		if (bHandCell)
+		{
+			Owner->HandleHandCellClicked(SlotIndex);
+		}
+		else
+		{
+			Owner->HandleSlotClicked(SlotIndex);
+		}
 	}
 	return FReply::Handled().ReleaseMouseCapture();
 }
@@ -391,6 +414,8 @@ void UInventoryWidget::BuildLayout()
 	AddVitalsLine(ArmorText, TEXT("ArmorText"));
 	AddVitalsLine(LevelText, TEXT("LevelText"));
 
+	BuildHandCrafting(PanelBox);
+
 	// Selected slot name.
 	UTextBlock* SelectedKicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SelectedKicker"));
 	SelectedKicker->SetText(LOCTEXT("InventorySelected", "SELECTED"));
@@ -418,6 +443,107 @@ void UInventoryWidget::BuildLayout()
 
 	BuildDragGhost();
 	RefreshFromInventory();
+}
+
+void UInventoryWidget::BuildHandCrafting(UVerticalBox* Parent)
+{
+	using namespace LamplighterUI;
+
+	HandCells.Init(FHandCell(), 4);
+
+	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(
+		UTextBlock::StaticClass(), TEXT("CraftKicker"));
+	Kicker->SetText(LOCTEXT("InventoryCraft", "ÉTABLI PORTATIF · 2×2"));
+	Kicker->SetFont(MonoFont(9));
+	Kicker->SetColorAndOpacity(FSlateColor(Ash()));
+	if (UVerticalBoxSlot* KickerSlot = Cast<UVerticalBoxSlot>(Parent->AddChildToVerticalBox(Kicker)))
+	{
+		KickerSlot->SetPadding(FMargin(0.f, 20.f, 0.f, 0.f));
+	}
+
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("CraftRow"));
+	if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Parent->AddChildToVerticalBox(Row)))
+	{
+		RowSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	}
+
+	UVerticalBox* GridColumn = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("CraftGrid"));
+	if (UHorizontalBoxSlot* GridSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(GridColumn)))
+	{
+		GridSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	for (int32 RowIndex = 0; RowIndex < 2; ++RowIndex)
+	{
+		UHorizontalBox* GridRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		for (int32 ColumnIndex = 0; ColumnIndex < 2; ++ColumnIndex)
+		{
+			const int32 CellIndex = RowIndex * 2 + ColumnIndex;
+			UInventorySlotWidget* Cell = WidgetTree->ConstructWidget<UInventorySlotWidget>();
+			Cell->Setup(this, CellIndex, true);
+			HandCellWidgets.Add(Cell);
+
+			USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>();
+			CellSize->SetWidthOverride(52.f);
+			CellSize->SetHeightOverride(52.f);
+			CellSize->SetContent(Cell);
+			if (UHorizontalBoxSlot* CellSlot = Cast<UHorizontalBoxSlot>(GridRow->AddChildToHorizontalBox(CellSize)))
+			{
+				CellSlot->SetPadding(FMargin(2.f));
+			}
+		}
+		GridColumn->AddChildToVerticalBox(GridRow);
+	}
+
+	UTextBlock* Arrow = WidgetTree->ConstructWidget<UTextBlock>(
+		UTextBlock::StaticClass(), TEXT("CraftArrow"));
+	Arrow->SetText(FText::FromString(TEXT("→")));
+	Arrow->SetFont(MonoFont(16));
+	Arrow->SetColorAndOpacity(FSlateColor(Ash()));
+	if (UHorizontalBoxSlot* ArrowSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(Arrow)))
+	{
+		ArrowSlot->SetVerticalAlignment(VAlign_Center);
+		ArrowSlot->SetPadding(FMargin(14.f, 0.f, 14.f, 0.f));
+	}
+
+	UVerticalBox* OutputColumn = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("CraftOutputColumn"));
+	if (UHorizontalBoxSlot* OutputSlot = Cast<UHorizontalBoxSlot>(Row->AddChildToHorizontalBox(OutputColumn)))
+	{
+		OutputSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	USizeBox* OutputSize = WidgetTree->ConstructWidget<USizeBox>();
+	OutputSize->SetWidthOverride(52.f);
+	OutputSize->SetHeightOverride(52.f);
+	CraftOutputIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CraftOutputIcon"));
+	CraftOutputIcon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.25f));
+	OutputSize->SetContent(CraftOutputIcon);
+	OutputColumn->AddChildToVerticalBox(OutputSize);
+
+	CraftOutputText = WidgetTree->ConstructWidget<UTextBlock>(
+		UTextBlock::StaticClass(), TEXT("CraftOutputText"));
+	CraftOutputText->SetText(FText::FromString(TEXT("—")));
+	CraftOutputText->SetFont(MonoFont(10));
+	CraftOutputText->SetColorAndOpacity(FSlateColor(TextRest()));
+	OutputColumn->AddChildToVerticalBox(CraftOutputText);
+
+	CraftButton = WidgetTree->ConstructWidget<UButton>(
+		UButton::StaticClass(), TEXT("CraftButton"));
+	CraftButton->SetBackgroundColor(Raised());
+	CraftButton->SetIsEnabled(false);
+	UTextBlock* CraftLabel = WidgetTree->ConstructWidget<UTextBlock>();
+	CraftLabel->SetText(LOCTEXT("InventoryCraftButton", "FABRIQUER"));
+	CraftLabel->SetFont(MonoFont(10));
+	CraftLabel->SetColorAndOpacity(FSlateColor(Bone()));
+	CraftButton->AddChild(CraftLabel);
+	CraftButton->OnClicked.AddDynamic(this, &UInventoryWidget::HandleCraftButton);
+	if (UVerticalBoxSlot* ButtonSlot = Cast<UVerticalBoxSlot>(OutputColumn->AddChildToVerticalBox(CraftButton)))
+	{
+		ButtonSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	}
 }
 
 void UInventoryWidget::BuildDragGhost()
@@ -639,6 +765,269 @@ int32 UInventoryWidget::PlaceHeldItems(const int32 SlotIndex, const int32 MaxCou
 	return Move;
 }
 
+bool UInventoryWidget::BuildHandMatch(FCraftingMatch& OutMatch) const
+{
+	TArray<int32> Grid;
+	Grid.Init(0, 9);
+	if (HandCells.Num() == 4)
+	{
+		Grid[0] = HandCells[0].ItemID;
+		Grid[1] = HandCells[1].ItemID;
+		Grid[3] = HandCells[2].ItemID;
+		Grid[4] = HandCells[3].ItemID;
+	}
+	return FCraftingRecipeRegistry::Get().TryMatch(Grid, ECraftStation::Hand, OutMatch);
+}
+
+void UInventoryWidget::RefreshHandCrafting()
+{
+	for (int32 CellIndex = 0; CellIndex < HandCellWidgets.Num(); ++CellIndex)
+	{
+		FQuickSlotData Data;
+		if (HandCells.IsValidIndex(CellIndex))
+		{
+			Data.ItemID = HandCells[CellIndex].ItemID;
+			Data.ItemCount = HandCells[CellIndex].Count;
+			Data.MaxStackSize = 64;
+		}
+		HandCellWidgets[CellIndex]->SetStack(Data, false);
+	}
+
+	FCraftingMatch Match;
+	const bool bMatched = BuildHandMatch(Match);
+	if (CraftOutputIcon)
+	{
+		if (bMatched)
+		{
+			if (UTexture2D* Texture = FItemRegistry::Get().GetIcon(Match.OutputItemID))
+			{
+				CraftOutputIcon->SetBrushFromTexture(Texture, false);
+				CraftOutputIcon->SetColorAndOpacity(FLinearColor::White);
+			}
+		}
+		else
+		{
+			CraftOutputIcon->SetBrush(FSlateBrush());
+			CraftOutputIcon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.25f));
+		}
+	}
+	if (CraftOutputText)
+	{
+		CraftOutputText->SetText(bMatched
+			? FText::FromString(FString::Printf(
+				TEXT("%s  ×%d"),
+				*FItemRegistry::Get().GetDisplayName(Match.OutputItemID).ToString(),
+				Match.OutputCount))
+			: FText::FromString(TEXT("—")));
+		CraftOutputText->SetColorAndOpacity(
+			FSlateColor(bMatched ? LamplighterUI::Bone() : LamplighterUI::Ash()));
+	}
+	if (CraftButton)
+	{
+		CraftButton->SetIsEnabled(bMatched);
+	}
+}
+
+void UInventoryWidget::UpdateHeldGhostToMouse()
+{
+	if (HeldItemCount <= 0)
+	{
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (PC->GetMousePosition(MouseX, MouseY))
+		{
+			UpdateHeldGhost(FVector2D(MouseX, MouseY));
+		}
+	}
+}
+
+void UInventoryWidget::HandleHandCellClicked(const int32 CellIndex)
+{
+	if (!HandCells.IsValidIndex(CellIndex))
+	{
+		return;
+	}
+
+	if (HeldItemCount > 0)
+	{
+		PlaceHeldItemsInHandCell(CellIndex, HeldItemCount);
+		return;
+	}
+
+	FHandCell& Cell = HandCells[CellIndex];
+	if (Cell.IsEmpty())
+	{
+		return;
+	}
+
+	HeldItemID = Cell.ItemID;
+	HeldItemCount = Cell.Count;
+	Cell = FHandCell();
+	EnsureGhostFromHeld();
+	UpdateHeldGhostToMouse();
+	RefreshHandCrafting();
+}
+
+void UInventoryWidget::HandleHandCellRightClicked(
+	const int32 CellIndex, const FVector2D& ScreenPosition)
+{
+	if (!HandCells.IsValidIndex(CellIndex))
+	{
+		return;
+	}
+
+	if (HeldItemCount > 0)
+	{
+		PlaceHeldItemsInHandCell(CellIndex, 1);
+		return;
+	}
+
+	FHandCell& Cell = HandCells[CellIndex];
+	if (Cell.IsEmpty())
+	{
+		return;
+	}
+
+	const int32 Split = UQuickSlotsInventorySystem::GetStackSplitCount(Cell.Count);
+	HeldItemID = Cell.ItemID;
+	HeldItemCount = Split;
+	Cell.Count -= Split;
+	if (Cell.Count <= 0)
+	{
+		Cell = FHandCell();
+	}
+	EnsureGhostFromHeld();
+	UpdateHeldGhost(ScreenPosition);
+	RefreshHandCrafting();
+}
+
+int32 UInventoryWidget::PlaceHeldItemsInHandCell(
+	const int32 CellIndex, const int32 MaxCount)
+{
+	if (!HandCells.IsValidIndex(CellIndex) || HeldItemCount <= 0 || MaxCount <= 0)
+	{
+		return 0;
+	}
+
+	FHandCell& Cell = HandCells[CellIndex];
+	if (!Cell.IsEmpty() && Cell.ItemID != HeldItemID)
+	{
+		return 0;
+	}
+
+	const int32 Capacity = Cell.IsEmpty() ? 64 : 64 - Cell.Count;
+	const int32 Move = FMath::Min3(HeldItemCount, MaxCount, Capacity);
+	if (Move <= 0)
+	{
+		return 0;
+	}
+
+	if (Cell.IsEmpty())
+	{
+		Cell.ItemID = HeldItemID;
+		Cell.Count = 0;
+	}
+	Cell.Count += Move;
+	HeldItemCount -= Move;
+	if (HeldItemCount <= 0)
+	{
+		HeldItemID = 0;
+		HeldItemCount = 0;
+		if (DragGhost)
+		{
+			DragGhost->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	else
+	{
+		EnsureGhostFromHeld();
+	}
+	RefreshHandCrafting();
+	return Move;
+}
+
+void UInventoryWidget::GiveCraftOutput(const int32 ItemID, const int32 Count)
+{
+	AActor* Pawn = GetOwningPlayerPawn();
+	if (!Pawn || ItemID <= 0 || Count <= 0)
+	{
+		return;
+	}
+
+	int32 Remaining = 0;
+	UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, ItemID, Count, Remaining);
+	if (Remaining > 0)
+	{
+		SpawnHeldOverflow(ItemID, Remaining);
+	}
+}
+
+void UInventoryWidget::HandleCraftButton()
+{
+	FCraftingMatch Match;
+	if (!BuildHandMatch(Match))
+	{
+		return;
+	}
+
+	static const int32 MapNineToHand[9] = { 0, 1, -1, 2, 3, -1, -1, -1, -1 };
+	for (const int32 NineIndex : Match.MatchedCells)
+	{
+		if (NineIndex < 0 || NineIndex >= 9)
+		{
+			continue;
+		}
+		const int32 CellIndex = MapNineToHand[NineIndex];
+		if (CellIndex < 0 || !HandCells.IsValidIndex(CellIndex)
+			|| HandCells[CellIndex].IsEmpty())
+		{
+			continue;
+		}
+		HandCells[CellIndex].Count -= 1;
+		if (HandCells[CellIndex].Count <= 0)
+		{
+			HandCells[CellIndex] = FHandCell();
+		}
+	}
+
+	GiveCraftOutput(Match.OutputItemID, Match.OutputCount);
+	RefreshHandCrafting();
+	RefreshFromInventory();
+}
+
+void UInventoryWidget::ReturnHandGridToInventory()
+{
+	AActor* Pawn = GetOwningPlayerPawn();
+	for (FHandCell& Cell : HandCells)
+	{
+		if (Cell.IsEmpty())
+		{
+			continue;
+		}
+		int32 Remaining = 0;
+		if (Pawn)
+		{
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+				Pawn, Cell.ItemID, Cell.Count, Remaining);
+		}
+		else
+		{
+			Remaining = Cell.Count;
+		}
+		if (Remaining > 0)
+		{
+			SpawnHeldOverflow(Cell.ItemID, Remaining);
+		}
+		Cell = FHandCell();
+	}
+	RefreshHandCrafting();
+	RefreshFromInventory();
+}
+
 void UInventoryWidget::ReturnHeldStack()
 {
 	if (HeldItemCount <= 0)
@@ -823,6 +1212,11 @@ void UInventoryWidget::RefreshFromInventory()
 		SelectedName->SetText(Selected.IsEmpty()
 			? LOCTEXT("InventoryEmpty", "EMPTY")
 			: FItemRegistry::Get().GetDisplayName(Selected.ItemID));
+	}
+
+	if (HandCellWidgets.Num() == 4)
+	{
+		RefreshHandCrafting();
 	}
 
 	RefreshVitals();

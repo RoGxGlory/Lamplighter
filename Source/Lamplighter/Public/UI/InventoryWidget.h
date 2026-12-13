@@ -11,14 +11,17 @@
 
 class AWorldGenerator;
 class UBorder;
+class UButton;
 class UCanvasPanel;
 class UImage;
 class UInventoryWidget;
 class UTextBlock;
+struct FCraftingMatch;
 
 /**
- * One interactive quick-slot cell in the inventory screen. Click/drag/right-click are forwarded
- * to the owning UInventoryWidget; the widget only draws the current stack.
+ * One interactive slot in the inventory screen (quick slot or 2x2 hand-craft cell).
+ * Click/drag/right-click are forwarded to the owning UInventoryWidget; the widget only draws
+ * the current stack.
  */
 UCLASS()
 class LAMPLIGHTER_API UInventorySlotWidget : public UUserWidget
@@ -26,7 +29,7 @@ class LAMPLIGHTER_API UInventorySlotWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(UInventoryWidget* InOwner, int32 InSlotIndex);
+	void Setup(UInventoryWidget* InOwner, int32 InSlotIndex, bool bInHandCell = false);
 	void SetStack(const FQuickSlotData& SlotData, bool bSelected);
 
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -37,6 +40,7 @@ public:
 	virtual void NativeOnMouseLeave(const FPointerEvent& MouseEvent) override;
 
 	int32 GetSlotIndex() const { return SlotIndex; }
+	bool IsHandCell() const { return bHandCell; }
 
 private:
 	void ApplyBackground(bool bHovered);
@@ -50,8 +54,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> CountText;
 
+	UPROPERTY()
+	TObjectPtr<UTextBlock> KeyText;
+
 	TWeakObjectPtr<UInventoryWidget> Owner;
 	int32 SlotIndex = 0;
+	bool bHandCell = false;
 	bool bSelected = false;
 	bool bPressed = false;
 	bool bDragging = false;
@@ -96,6 +104,11 @@ public:
 	void UpdateSlotDrag(const FVector2D& ScreenPosition);
 	void EndSlotDrag(const FVector2D& ScreenPosition);
 
+	// -- 2x2 hand-craft grid --------------------------------------------------
+	void HandleHandCellClicked(int32 CellIndex);
+	void HandleHandCellRightClicked(int32 CellIndex, const FVector2D& ScreenPosition);
+	void ReturnHandGridToInventory();
+
 	/** Return the half-stack held on the cursor to the quick slots (called on close). */
 	void ReturnHeldStack();
 
@@ -105,10 +118,26 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	UFUNCTION()
+	void HandleCraftButton();
+
 private:
+	struct FHandCell
+	{
+		int32 ItemID = 0;
+		int32 Count = 0;
+		bool IsEmpty() const { return ItemID <= 0 || Count <= 0; }
+	};
+
 	void BuildLayout();
+	void BuildHandCrafting(class UVerticalBox* Parent);
 	void BuildDragGhost();
+	void RefreshHandCrafting();
+	bool BuildHandMatch(FCraftingMatch& OutMatch) const;
+	int32 PlaceHeldItemsInHandCell(int32 CellIndex, int32 MaxCount);
+	void GiveCraftOutput(int32 ItemID, int32 Count);
 	void UpdateHeldGhost(const FVector2D& ScreenPosition);
+	void UpdateHeldGhostToMouse();
 	void EnsureGhostFromHeld();
 	int32 PlaceHeldItems(int32 SlotIndex, int32 MaxCount);
 	void SpawnHeldOverflow(int32 ItemID, int32 Count);
@@ -127,6 +156,11 @@ private:
 	UPROPERTY() TObjectPtr<UCanvasPanel> RootCanvas;
 
 	UPROPERTY() TArray<TObjectPtr<UInventorySlotWidget>> SlotWidgets;
+	UPROPERTY() TArray<TObjectPtr<UInventorySlotWidget>> HandCellWidgets;
+	UPROPERTY() TObjectPtr<UImage> CraftOutputIcon;
+	UPROPERTY() TObjectPtr<UTextBlock> CraftOutputText;
+	UPROPERTY() TObjectPtr<UButton> CraftButton;
+	TArray<FHandCell> HandCells;
 
 	UPROPERTY() TObjectPtr<UBorder> DragGhost;
 	UPROPERTY() TObjectPtr<UImage> DragGhostIcon;

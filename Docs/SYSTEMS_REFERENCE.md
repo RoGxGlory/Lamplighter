@@ -915,6 +915,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   cursor. Closing the panel returns the held stack to the quick slots (overflow becomes a pickup).
   Clicking a slot with an empty hand selects that quick slot by calling the HUD's `SelectedSlotID`
   event. The panel refreshes in place without rebuilding widgets while dragging.
+- **Hand crafting (CRAFT-01e)**: the inventory includes an **ÉTABLI PORTATIF · 2×2** section with
+  four hand cells, a live output preview and FABRIQUER. The 2×2 maps to 9-grid cells 0,1,3,4 and
+  uses `ECraftStation::Hand`; right-click/held-stack gestures feed it, FABRIQUER consumes one unit
+  per matched cell and grants the output. Closing returns the grid to the quick slots.
 - **Threat rim**: pure `LamplighterUI::IsThreatInRange` (<15 blocks) and `ComputeThreatPulse`
   (0.8 Hz); the panel finds the nearest alive `WeepingAngel` and maps the pulse to a 6 px
   0.08–0.20 alpha rim. No icon, arrow, number or text.
@@ -926,7 +930,8 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `production/evidence/ui-01d-held-half-2026-12-13.md` (`inventory-held-before/after.png`);
   click-to-select and the placement-widget fix in
   `production/evidence/ui-01e-click-select-2026-12-13.md` (`inventory-select-before/after.png`);
-  suite **101/101**.
+  the 2×2 hand-crafting grid in `production/evidence/craft-01e-hand-2x2-2026-12-13.md`
+  (`inventory-craft-before/grid/after.png`); suite **101/101**.
 - **ADR**: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
 - **Not yet implemented**: crafting tab, ITEM-01/ITEM-02 view model, audio/desaturation threat
   cues, HUD restyle of the legacy Blueprint bar.
@@ -1237,7 +1242,7 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   **101/101**. Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
   `production/evidence/craft-01b-crafting-panel-2026-12-12.md`,
   `production/evidence/craft-01c-drag-drop-2026-12-12.md`; ADR-0042.
-- **Not yet**: split/half stacks and right-click drag, hand 2×2 grid, recipe book, per-voxel
+- **Not yet**: split/half stacks in the crafting table panel itself, recipe book, per-voxel
   furnace records (CRAFT-02b).
 
 ## Sky and Time-of-Day (Celestial Vault)

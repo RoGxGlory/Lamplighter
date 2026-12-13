@@ -99,6 +99,24 @@ bool FCraftingRegistryMatchTest::RunTest(const FString& Parameters)
 		Registry.TryMatch(Grid, ECraftStation::Hand, Match));
 	TestEqual(TEXT("offset table output"), Match.OutputItemID, 15);
 
+	// 2x2 hand grid maps to 9-grid cells 0,1,3,4.
+	TArray<int32> HandGrid;
+	HandGrid.Init(0, 9);
+	HandGrid[0] = 6;
+	HandGrid[1] = 6;
+	HandGrid[3] = 6;
+	HandGrid[4] = 6;
+	TestTrue(TEXT("2x2 hand grid crafts a table"),
+		Registry.TryMatch(HandGrid, ECraftStation::Hand, Match));
+	TestEqual(TEXT("2x2 hand table output"), Match.OutputItemID, 15);
+
+	HandGrid.Init(0, 9);
+	HandGrid[0] = 6;
+	HandGrid[3] = 6;
+	TestTrue(TEXT("2x2 vertical planks craft sticks"),
+		Registry.TryMatch(HandGrid, ECraftStation::Hand, Match));
+	TestEqual(TEXT("2x2 hand sticks output"), Match.OutputItemID, 1007);
+
 	// 3x3 iron block is table-only.
 	Grid = EmptyCraftGrid();
 	for (int32& Cell : Grid)

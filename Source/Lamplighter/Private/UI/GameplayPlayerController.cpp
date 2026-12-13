@@ -428,6 +428,7 @@ void AGameplayPlayerController::HideInventory()
 
 	if (InventoryWidget)
 	{
+		InventoryWidget->ReturnHandGridToInventory();
 		InventoryWidget->ReturnHeldStack();
 		InventoryWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
