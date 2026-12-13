@@ -13,6 +13,7 @@ Accepted
 - `Source/Lamplighter/Private/UI/IconLibrary.cpp`
 - `Content/UI/Icons/ui_close.png`, `Content/UI/Icons/ui_craft.png`
 - `Content/UI/Panels/panel_steel_slim.png`, `Content/UI/Panels/panel_steel_heavy.png`
+- `Content/UI/Panels/button_steel.png`
 - `Tools/process_ui_icons.py`, `Tools/process_ui_panels.py`
 - `production/evidence/ui-01k-themed-ui-kit-2026-12-13.md`
 - `production/evidence/ui-01l-panel-skins-2026-12-13.md`
@@ -47,6 +48,8 @@ Doing this per widget would duplicate brushes and styles and drift again on the 
    `Tools/process_ui_panels.py` into 512 px nine-slice skins; `UiKit::ApplyPanelSkin` sets a
    `DrawAs=Box` brush with normalized UV margins (`SlimMargin = 25/512`,
    `HeavyMargin = 30/512`) and falls back to a solid Surface brush when the PNG is missing.
+   A 3:1 button plaque uses the same pipeline (`button_steel`, 512x170) for primary and compact
+   actions, while repeated recipe rows and tabs keep the flat button style.
 3. **Style, not state.** The kit only builds visuals and forwards clicks; gameplay state stays
    in the owning widget/controller. The existing delegates (`OnClosed`, `OnClicked`, settings
    callbacks) are unchanged.
@@ -63,8 +66,8 @@ Doing this per widget would duplicate brushes and styles and drift again on the 
 - New panels should call `LamplighterUI::Make*` / `ApplyPanelSkin`; a new one-off panel style is a
   review finding.
 - The two authored glyphs are 256 px PNGs loaded at runtime; the panel skins are 512 px PNGs
-  loaded from `Content/UI/Panels` and staged as NonUFS. Missing files degrade to the old flat
-  Surface panel rather than failing.
+  and the button plaque is 512x170, loaded from `Content/UI/Panels` and staged as NonUFS.
+  Missing files degrade to the old flat Surface panel rather than failing.
 - The palette and outlines match the item/block icon set and the native UI tokens.
 
 ## Alternatives considered

@@ -26,10 +26,12 @@ cropped 2 px and resized to 512x512 by `Tools/process_ui_panels.py`:
 | --- | --- | --- |
 | `Content/UI/Panels/Raw/panel_steel_slim.jpeg` | `Content/UI/Panels/panel_steel_slim.png` | inventory, crafting, furnace, container, new-world panel |
 | `Content/UI/Panels/Raw/panel_steel_heavy.jpeg` | `Content/UI/Panels/panel_steel_heavy.png` | pause and settings heroes |
+| `Content/UI/Panels/Raw/button_steel_slim.jpeg` | `Content/UI/Panels/button_steel.png` | primary and compact action buttons |
 
-Both are full-bleed edge-to-edge panels: blackened chipped steel frame, tiny corner rivets,
+Both panels are full-bleed edge-to-edge: blackened chipped steel frame, tiny corner rivets,
 one continuous sodium-amber line and a nearly flat charcoal inner face. Edge decoration is
-uniform along each side, so stretching only affects the centre.
+uniform along each side, so stretching only affects the centre. The button plaque is the same
+language at 3:1, with a thinner edge so it stays legible at 30 px high.
 
 Nine-slice margins are **normalized UV margins**, not pixels:
 `SlimMargin = 25/512 = 0.0488`, `HeavyMargin = 30/512 = 0.0586`. Slate's box brush multiplies
@@ -44,6 +46,9 @@ observed and fixed during this pass. The 9-slice preview contact sheets are chec
 - `UI/UiKit` exposes `PanelSkin::Slim/Heavy`, `MakePanelBrush` and `ApplyPanelSkin`.
   `ApplyPanelSkin` sets a `DrawAs=Box` brush with the normalized margin and keeps the border's
   padding; a solid Surface brush remains as the fallback if a PNG is missing.
+- `PlaqueButtonStyle` uses `button_steel` for `MakeTextButton` and `MakeCompactButton`.
+  Recipe rows, tabs and the recipe filter deliberately keep the flat `MakeButtonStyle` so the
+  repeated list stays quiet; the plaques are reserved for actions.
 - `Config/DefaultGame.ini` stages `UI/Panels` as NonUFS alongside `UI/Icons`.
 - The native 2 px sodium rails at the top of inventory/furnace/container and the internal
   sodium rules on settings/new-world were removed: the authored panel now owns the accent line.
@@ -61,18 +66,18 @@ observed and fixed during this pass. The 9-slice preview contact sheets are chec
   recipe list, grid or output.
 - **Furnace / container** (`ui-01l-furnace.png`, `ui-01l-container.png`): the same skin works at
   a much smaller auto-size; the cook bar and row chips remain legible.
-- **Pause / settings** (`ui-01l-pause.png`, `ui-01l-settings.png`): heavy skin for the menus;
-  sliders, toggles, combos and the back button are unchanged.
+- **Pause / settings** (`ui-01l-pause.png`, `ui-01l-settings.png`): heavy skin for the menus,
+  steel plaque action buttons; sliders, toggles, combos and the back button are unchanged.
 - **New world** (`ui-01l-new-world.png`): the menu modal now shares the same steel language.
-- **Automation**: 110/110, including the new panel import/cache/size test.
+- **Automation**: 110/110, including the new panel/button import, size and cache test.
 
 ## Caveats / follow-ups
 
 - The panel texture's charcoal face carries very fine dust specks from the authored art. At
   1600x900 they read as subtle grime; at 21:9 they can look like tiny stars in the dark. Keep
   the current asset unless it distracts on a calibrated display.
-- Buttons still use the flat UI-01k fills with sodium accent bars; a dedicated button-plaque
-  9-slice is the natural next art asset if the menu block needs more relief.
+- Recipe rows, tabs and the recipe filter stay flat on purpose: a plaque per repeated row was
+  too busy. The plaques are reserved for action buttons.
 - The heavy/slim split is deliberate (hero menus vs. gameplay panels). If a new panel is added,
   choose the skin by visual weight, not by widget type.
 - Combo-box popup lists still use Slate defaults while open (same UI-01k caveat); the closed

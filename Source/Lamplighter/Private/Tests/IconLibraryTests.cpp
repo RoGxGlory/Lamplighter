@@ -132,6 +132,14 @@ bool FPanelTextureTest::RunTest(const FString& Parameters)
 		LamplighterIcons::GetPanel(TEXT("panel_steel_slim")), Panel);
 	TestNull(TEXT("unknown panel yields no texture"), LamplighterIcons::GetPanel(TEXT("not_a_panel")));
 
+	UTexture2D* Button = LamplighterIcons::GetPanel(TEXT("button_steel"));
+	TestNotNull(TEXT("steel button plaque imports"), Button);
+	if (Button)
+	{
+		TestEqual(TEXT("steel button width"), Button->GetSizeX(), 512);
+		TestEqual(TEXT("steel button height"), Button->GetSizeY(), 170);
+	}
+
 	LamplighterIcons::FlushCache();
 	return true;
 }

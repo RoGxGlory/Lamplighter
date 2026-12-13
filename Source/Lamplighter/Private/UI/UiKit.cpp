@@ -37,6 +37,43 @@ namespace
 		Style.PressedPadding = FMargin(7.0f);
 		return Style;
 	}
+
+	/** Authored steel plaque for primary actions; flat fallback if the PNG is missing. */
+	FButtonStyle PlaqueButtonStyle()
+	{
+		FButtonStyle Style;
+
+		if (UTexture2D* Texture = LamplighterIcons::GetPanel(TEXT("button_steel")))
+		{
+			const FVector2D ImageSize(
+				static_cast<float>(Texture->GetSizeX()),
+				static_cast<float>(Texture->GetSizeY()));
+
+			auto StateBrush = [Texture, ImageSize](const FLinearColor& Tint)
+			{
+				FSlateBrush Brush;
+				Brush.SetResourceObject(Texture);
+				Brush.ImageSize = ImageSize;
+				Brush.DrawAs = ESlateBrushDrawType::Box;
+				Brush.Margin = FMargin(0.021f, 0.066f);
+				Brush.TintColor = FSlateColor(Tint);
+				return Brush;
+			};
+
+			Style.SetNormal(StateBrush(FLinearColor::White));
+			Style.SetHovered(StateBrush(FLinearColor(1.25f, 1.22f, 1.15f)));
+			Style.SetPressed(StateBrush(FLinearColor(1.20f, 0.95f, 0.70f)));
+			Style.SetDisabled(StateBrush(FLinearColor(0.45f, 0.45f, 0.45f)));
+		}
+		else
+		{
+			Style = LamplighterUI::MakeButtonStyle();
+		}
+
+		Style.NormalPadding = FMargin(12.0f, 8.0f);
+		Style.PressedPadding = FMargin(12.0f, 9.0f);
+		return Style;
+	}
 }
 
 UBorder* LamplighterUI::FramePanel(UWidgetTree* Tree, UBorder* Panel, const FName Name)
@@ -74,23 +111,10 @@ UButton* LamplighterUI::MakeTextButton(UWidgetTree* Tree, const FName Name,
 	}
 
 	UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-	Button->SetStyle(MakeButtonStyle());
+	Button->SetStyle(PlaqueButtonStyle());
 
 	UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), FName(*(Name.ToString() + TEXT("_Row"))));
-
-	USizeBox* AccentSize = Tree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), FName(*(Name.ToString() + TEXT("_Accent"))));
-	AccentSize->SetWidthOverride(3.0f);
-	AccentSize->SetHeightOverride(17.0f);
-	UBorder* Accent = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Accent->SetBrushColor(Sodium() * 0.8f);
-	AccentSize->SetContent(Accent);
-	if (UHorizontalBoxSlot* AccentSlot = Row->AddChildToHorizontalBox(AccentSize))
-	{
-		AccentSlot->SetVerticalAlignment(VAlign_Center);
-		AccentSlot->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
-	}
 
 	if (!IconKey.IsNone())
 	{
@@ -117,7 +141,7 @@ UButton* LamplighterUI::MakeTextButton(UWidgetTree* Tree, const FName Name,
 		UTextBlock::StaticClass(), FName(*(Name.ToString() + TEXT("_Label"))));
 	Text->SetText(Label);
 	Text->SetFont(Font);
-	Text->SetColorAndOpacity(FSlateColor(TextRest()));
+	Text->SetColorAndOpacity(FSlateColor(Bone()));
 	if (UHorizontalBoxSlot* TextSlot = Row->AddChildToHorizontalBox(Text))
 	{
 		TextSlot->SetVerticalAlignment(VAlign_Center);
@@ -224,10 +248,7 @@ UButton* LamplighterUI::MakeCompactButton(UWidgetTree* Tree, const FName Name,
 	}
 
 	UButton* Button = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-	FButtonStyle Style = MakeButtonStyle();
-	Style.SetNormal(SolidBrush(Raised() * 1.15f));
-	Style.SetHovered(SolidBrush(Raised() * 1.5f));
-	Style.SetPressed(SolidBrush(Sodium() * 0.4f));
+	FButtonStyle Style = PlaqueButtonStyle();
 	Style.NormalPadding = FMargin(9.0f, 4.0f);
 	Style.PressedPadding = FMargin(9.0f, 5.0f);
 	Button->SetStyle(Style);
