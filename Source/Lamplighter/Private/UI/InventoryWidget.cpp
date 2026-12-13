@@ -501,7 +501,14 @@ void UInventoryWidget::HandleSlotClicked(const int32 SlotIndex)
 		return;
 	}
 
-	// Selection stays HUD-driven (number keys); a plain click without a held stack is a no-op.
+	// With an empty hand, clicking a slot selects it through the HUD's own selection event.
+	UUserWidget* Hud = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(GetOwningPlayerPawn());
+	if (Hud)
+	{
+		UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(Hud, SlotIndex);
+	}
+	UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(GetOwningPlayerPawn());
+	RefreshFromInventory();
 }
 
 void UInventoryWidget::HandleSlotRightClicked(

@@ -1100,3 +1100,66 @@ int32 UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(UUserWidget* QuickSl
 	return 0;
 }
 
+bool UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(
+	UUserWidget* QuickSlotsWidget, const int32 SlotIndex)
+{
+	if (!QuickSlotsWidget)
+	{
+		return false;
+	}
+
+	const int32 Clamped = FMath::Clamp(SlotIndex, 0, NUM_QUICK_SLOTS - 1);
+	bool bApplied = false;
+
+	// WB_QuickSlots owns a custom event that updates its internal selection, the highlight
+	// images and the selected name. Call it with the index in its int/byte parameter so the HUD
+	// behaves exactly as if the player pressed the matching number key.
+	if (UFunction* SelectEvent = QuickSlotsWidget->GetClass()->FindFunctionByName(
+		FName(TEXT("SelectedSlotID"))))
+	{
+		TArray<uint8> Parameters;
+		Parameters.SetNumZeroed(FMath::Max<int32>(SelectEvent->ParmsSize, 4));
+		for (TFieldIterator<FProperty> It(SelectEvent); It; ++It)
+		{
+			FProperty* Property = *It;
+			if (!Property->HasAnyPropertyFlags(CPF_Parm))
+			{
+				continue;
+			}
+			if (FIntProperty* IntProperty = CastField<FIntProperty>(Property))
+			{
+				IntProperty->SetPropertyValue_InContainer(Parameters.GetData(), Clamped);
+			}
+			else if (FByteProperty* ByteProperty = CastField<FByteProperty>(Property))
+			{
+				ByteProperty->SetPropertyValue_InContainer(
+					Parameters.GetData(), static_cast<uint8>(Clamped));
+			}
+		}
+		QuickSlotsWidget->ProcessEvent(SelectEvent, Parameters.GetData());
+		bApplied = true;
+	}
+
+	// Mirror the value on every SelectedID-like property as a fallback (and to keep the
+	// size/placement readers consistent if the event only updates one of them).
+	for (TFieldIterator<FProperty> PropIt(QuickSlotsWidget->GetClass()); PropIt; ++PropIt)
+	{
+		if (!PropIt->GetName().Contains(TEXT("SelectedID"), ESearchCase::IgnoreCase))
+		{
+			continue;
+		}
+		if (FIntProperty* IntProperty = CastField<FIntProperty>(*PropIt))
+		{
+			IntProperty->SetPropertyValue_InContainer(QuickSlotsWidget, Clamped);
+			bApplied = true;
+		}
+		else if (FByteProperty* ByteProperty = CastField<FByteProperty>(*PropIt))
+		{
+			ByteProperty->SetPropertyValue_InContainer(
+				QuickSlotsWidget, static_cast<uint8>(Clamped));
+			bApplied = true;
+		}
+	}
+	return bApplied;
+}
+

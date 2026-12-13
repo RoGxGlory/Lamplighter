@@ -147,8 +147,8 @@ Goal: replace the remaining block-proxy systems and make the economy legible.
 Scope:
 
 - Item registry, stacks, components, authoritative player/container inventories; native HUD
-  stack counts, inventory drag/swap + half-split and held half-stack cursor (UI-01b/c/d,
-  2026-12-13).
+  stack counts, inventory drag/swap + half-split, held half-stack cursor and click-to-select
+  (UI-01b/c/d/e, 2026-12-13).
 - Data-driven recipe registry + native 3×3 crafting panel with drag/drop and half-stack split
   (CRAFT-01, 2026-12-13), item furnace persistence in save v6 (CRAFT-02, 2026-12-12), per-voxel
   furnace records remain future work.

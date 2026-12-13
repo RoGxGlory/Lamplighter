@@ -476,10 +476,13 @@ void AGameplayPlayerController::HandlePlacePressed()
 
 	// Determine the block to place from the selected quick slot.
 	uint8 BlockToPlace = 0;
-	if (InventoryWidget)
 	{
-		int32 SelectedSlot = UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(InventoryWidget);
-		FQuickSlotData SlotData = UQuickSlotsInventorySystem::GetQuickSlotData(SelectedSlot);
+		UUserWidget* QuickSlotsWidget = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(GetPawn());
+		const int32 SelectedSlot = QuickSlotsWidget
+			? UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(QuickSlotsWidget)
+			: 0;
+		const FQuickSlotData SlotData =
+			UQuickSlotsInventorySystem::GetQuickSlotData(SelectedSlot);
 		BlockToPlace = SlotData.BlockID;
 	}
 

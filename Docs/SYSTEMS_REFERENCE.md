@@ -178,6 +178,7 @@ Quickbar inventory management, dynamic opacity, and item drop launching.
   - `RemoveItemFromPlayerInventoryById(AActor* PlayerActor, int32 ItemID, int32 Count)`: consumes an exact count across slots, clears empty slots, refreshes the HUD; used by the crafting grid and future slot transactions.
   - `RemoveItemFromPlayerInventorySlot(AActor* PlayerActor, int32 SlotIndex, int32 ItemID, int32 Count)`: slot-specific removal for drag/drop sources; only the requested slot changes.
   - `RefreshPlayerQuickSlotHud(AActor* PlayerActor)`: refreshes all nine HUD slots after a direct `SetQuickSlotData` write.
+  - `SetSelectedQuickSlotIndex(UUserWidget* QuickSlotsWidget, int32 SlotIndex)`: calls the HUD's `SelectedSlotID` custom event (same path as a number key) and mirrors `SelectedID`/`SelectedSlotID` as a fallback.
 - **Stack counts (UI-01b)**: `UQuickSlotCountOverlay` draws `×N` over `ImageItem1..9` from the live
   image geometry (0.2 s refresh, DPI-aware, hit-test invisible). It skips slots whose HUD already
   provides a count text widget, so a future UI-01 restyle can replace it cleanly.
@@ -906,13 +907,14 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **View model**: `RefreshFromInventory` reads `UQuickSlotsInventorySystem::GetAllQuickSlots`
   and the owning pawn's `UPlayerVitalSystem`; it owns no items, vitals or selection. It refreshes
   on open and every 0.25 s while visible. The world is not paused.
-- **Slots (UI-01c/d)**: each slot is a `UInventorySlotWidget` with the registry icon, count and key
+- **Slots (UI-01c/d/e)**: each slot is a `UInventorySlotWidget` with the registry icon, count and key
   number, a sodium ring on the selected slot, the selected item name and a text state summary
   (HP/stamina/armor/XP). Left-drag moves to an empty slot, merges the same item up to 64, or swaps
   two stacks. Right-click with an empty hand picks up half the stack onto the cursor; while held,
   left-click places everything and right-click places one, with an icon/count ghost following the
   cursor. Closing the panel returns the held stack to the quick slots (overflow becomes a pickup).
-  The panel refreshes in place without rebuilding widgets while dragging.
+  Clicking a slot with an empty hand selects that quick slot by calling the HUD's `SelectedSlotID`
+  event. The panel refreshes in place without rebuilding widgets while dragging.
 - **Threat rim**: pure `LamplighterUI::IsThreatInRange` (<15 blocks) and `ComputeThreatPulse`
   (0.8 Hz); the panel finds the nearest alive `WeepingAngel` and maps the pulse to a 6 px
   0.08–0.20 alpha rim. No icon, arrow, number or text.
@@ -921,12 +923,13 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   evidence in `production/evidence/ui-02-inventory-2026-12-12.md`; real Win32 drag/swap and
   right-click split in `production/evidence/ui-01c-inventory-drag-2026-12-13.md`
   (`inventory-drag-before/after.png`); held half-stack pick/place cycle in
-  `production/evidence/ui-01d-held-half-2026-12-13.md` (`inventory-held-before/after.png`); suite
-  **101/101**.
+  `production/evidence/ui-01d-held-half-2026-12-13.md` (`inventory-held-before/after.png`);
+  click-to-select and the placement-widget fix in
+  `production/evidence/ui-01e-click-select-2026-12-13.md` (`inventory-select-before/after.png`);
+  suite **101/101**.
 - **ADR**: `Docs/architecture/adr-0033-inventory-ui-v1.md`.
-- **Not yet implemented**: click-to-select (selection stays HUD-driven), crafting tab,
-  ITEM-01/ITEM-02 view model, audio/desaturation threat cues, HUD restyle of the legacy Blueprint
-  bar.
+- **Not yet implemented**: crafting tab, ITEM-01/ITEM-02 view model, audio/desaturation threat
+  cues, HUD restyle of the legacy Blueprint bar.
 
 ### 26. Voxel chunk snapshots (VOX-03a)
 
