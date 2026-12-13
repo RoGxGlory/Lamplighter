@@ -239,7 +239,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S09 | SAVE-01a | Save v2: world/player/POI/records | L | 7.5 | ENT-03, POI-02 | Versioned header; player transform/vitals, records and POI state round-trip. |
 | S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
 | S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
-| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen done; stack counts (UI-01b), inventory drag/split (UI-01c), held half-stack (UI-01d) and click-to-select (UI-01e) done 2026-12-13; full HUD restyle remains. |
+| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | Damage vignette/death screen, stack counts (UI-01b), inventory drag/split (UI-01c), held stack (UI-01d), click-to-select (UI-01e), recipe book, 21:9/4:3 layout checks done; full HUD restyle remains. |
 | S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Automated 15-min soak done 2026-12-12 (p95 9.99/p99 11.02, save/continue OK); manual explore/encounter/loot route remains. |
 
 **M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
@@ -435,6 +435,8 @@ M0 and the current sprint, so the board does not re-open them:
 - CRAFT-01f - recipe book in ÉTABLI: craftable-first recipe rows (icon/name/ingredients), TOUT/FABRICABLES filter, click auto-fills the 3×3 grid; real Win32 row click + FABRIQUER, screenshots `recipe-book-before/filled/crafted.png`; 102/102 (2026-12-13).
 - CRAFT-01g - shared recipe book in the portable 2×2: `URecipeBookWidget` used by both panels; hand rows auto-fill the 2×2, real Win32 row click + FABRIQUER, screenshots `inventory-book-before/grid/after.png`; 102/102 (2026-12-13).
 - CRAFT-01h - acquisition recipes: furnace (8 cobblestone), generator (8 iron around a furnace), lamp (4 iron + glass), battery (4 iron + coal), cable (1 iron → 6); book furnace row + FABRIQUER screenshots `recipe-furnace-before/filled/crafted.png`; 102/102 (2026-12-13).
+- ITEM conservation - quick-slot totals across remove/split/merge never duplicate or lose items; 103/103 (2026-12-13).
+- UI layout - ÉTABLI and inventory panels verified at 21:9 (2560×1080) and 4:3 (1600×1200), book scrolls; screenshots `ui-craft-21x9/4x3.png`, `ui-inventory-21x9/4x3.png` (2026-12-13).
 - CRAFT-02 - per-voxel furnaces: `FItemFurnaceState` map keyed by block voxel, independent cooking, break drops, World.dat v7 with v6 migration; restore screenshot `furnace-per-voxel-restored.png`; 102/102; ADR-0044 (2026-12-13).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).

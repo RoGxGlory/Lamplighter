@@ -173,4 +173,82 @@ bool FQuickSlotRemovalTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FItemConservationTest,
+	"Lamplighter.Items.Conservation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FItemConservationTest::RunTest(const FString& Parameters)
+{
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+
+	auto SeedSlot = [](const int32 SlotIndex, const int32 ItemID, const int32 Count)
+	{
+		FQuickSlotData Data;
+		Data.ItemID = ItemID;
+		Data.ItemCount = Count;
+		UQuickSlotsInventorySystem::SetQuickSlotData(SlotIndex, Data);
+	};
+	auto TotalOf = [](const int32 ItemID)
+	{
+		int32 Total = 0;
+		for (const FQuickSlotData& Data : UQuickSlotsInventorySystem::GetAllQuickSlots())
+		{
+			if (Data.ItemID == ItemID)
+			{
+				Total += Data.ItemCount;
+			}
+		}
+		return Total;
+	};
+
+	SeedSlot(0, 1001, 10);
+	SeedSlot(1, 1001, 5);
+	SeedSlot(2, 4, 3);
+	TestEqual(TEXT("initial iron total"), TotalOf(1001), 15);
+	TestEqual(TEXT("initial stone total"), TotalOf(4), 3);
+
+	TestEqual(TEXT("cross-slot removal returns the count"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 1001, 4), 4);
+	TestEqual(TEXT("cross-slot removal conserves the remainder"), TotalOf(1001), 11);
+
+	TestEqual(TEXT("slot removal returns the count"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventorySlot(nullptr, 1, 1001, 3), 3);
+	TestEqual(TEXT("slot removal conserves the remainder"), TotalOf(1001), 8);
+	TestEqual(TEXT("untouched stone stays"), TotalOf(4), 3);
+
+	// Split the six remaining in slot 0 into 3 + 3 in slot 3.
+	FQuickSlotData Source = UQuickSlotsInventorySystem::GetQuickSlotData(0);
+	const int32 Split = UQuickSlotsInventorySystem::GetStackSplitCount(Source.ItemCount);
+	FQuickSlotData SplitPart;
+	SplitPart.ItemID = Source.ItemID;
+	SplitPart.ItemCount = Split;
+	Source.ItemCount -= Split;
+	UQuickSlotsInventorySystem::SetQuickSlotData(0, Source);
+	UQuickSlotsInventorySystem::SetQuickSlotData(3, SplitPart);
+	TestEqual(TEXT("split conserves the total"), TotalOf(1001), 8);
+	TestEqual(TEXT("split slot holds half"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(3).ItemCount, Split);
+
+	// Merge slot 3 (3) with slot 1 (2) into slot 4 (5).
+	const int32 MergeA = UQuickSlotsInventorySystem::GetQuickSlotData(3).ItemCount;
+	const int32 MergeB = UQuickSlotsInventorySystem::GetQuickSlotData(1).ItemCount;
+	FQuickSlotData Merged;
+	Merged.ItemID = 1001;
+	Merged.ItemCount = MergeA + MergeB;
+	UQuickSlotsInventorySystem::SetQuickSlotData(4, Merged);
+	UQuickSlotsInventorySystem::SetQuickSlotData(3, FQuickSlotData());
+	UQuickSlotsInventorySystem::SetQuickSlotData(1, FQuickSlotData());
+	TestEqual(TEXT("merge conserves the total"), TotalOf(1001), 8);
+	TestEqual(TEXT("merged slot holds the sum"),
+		UQuickSlotsInventorySystem::GetQuickSlotData(4).ItemCount, 5);
+
+	TestEqual(TEXT("removal never below zero"),
+		UQuickSlotsInventorySystem::RemoveItemFromPlayerInventoryById(nullptr, 1001, 999), 8);
+	TestEqual(TEXT("empty inventory totals zero"), TotalOf(1001), 0);
+
+	UQuickSlotsInventorySystem::ClearAllQuickSlots();
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

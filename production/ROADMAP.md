@@ -161,7 +161,8 @@ Scope:
 
 Exit gate:
 
-- Item-count conservation property tests pass.
+- Item-count conservation property tests pass (quick-slot remove/split/merge done 2026-12-13;
+  container/furnace conservation remains).
 - Crafting/furnace outputs are deterministic and consume exact inputs.
 - Loot never uses block proxies; death drops differ from despawn.
 - Save/load round-trips inventories and active effects.

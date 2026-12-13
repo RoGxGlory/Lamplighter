@@ -121,7 +121,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Done** | - | ADR-0030; v1 asset-free cues + PIE captures 2026-12-12 |
 | ITEM-01a | Item registry + item-id quick slots + save v3 | ITEM | L | **Done** | — | ADR-0040; 95/95; JSON registry, IDs 1000+, BlockID mirror, Iron Ingot screenshot |
 | ITEM-01b | Item-id smelting recipes/API + native furnace | ITEM | M | **Done** | ITEM-01a | 98/98; ore→ingot/charcoal, coal/charcoal fuel; `SmeltItemById`, `mdw.Smelt`, native furnace service on interaction; legacy BP path unchanged |
-| ITEM-01 | Item registry + stack/component model | ITEM | XL | **In progress** | ITEM-01a/01b | Furnace UI, item HUD, containers and 3×3 crafting panel done; split/merge property tests and drag/drop remain |
+| ITEM-01 | Item registry + stack/component model | ITEM | XL | **In progress** | ITEM-01a/01b | Furnace UI, HUD, containers, 3×3/2×2 crafting and quick-slot conservation test done; container/furnace conservation and drag/drop polish remain |
 | ITEM-02a | Generic item pickups + non-block drops | ITEM | M | **Done** | ITEM-01a | 97/97; ItemID identity, icon-proxy mesh, merge by item id; authored visuals/containers remain |
 | ITEM-02b | Native item furnace service | ITEM | S | **Done** | ITEM-01b | 98/98; interaction loads ore/fuel and collects ingots; legacy BP panel still opens |
 | ITEM-02c | Native item furnace panel | ITEM | M | **Done** | ITEM-01b | 98/98; FOURNAGE panel (ore/fuel/output, progress, collect/close) opened on interaction; screenshot |
@@ -136,7 +136,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |
 | SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
-| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen done 2026-12-12 (UI-01a); HUD restyle remains; `design/ui/ui-direction.md` |
+| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Next** | COMBAT-05 | Damage vignette/death screen, stack counts, inventory drag/split, held stack, click-to-select and 21:9/4:3 layout validation done; full HUD restyle remains; `design/ui/ui-direction.md` |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |
