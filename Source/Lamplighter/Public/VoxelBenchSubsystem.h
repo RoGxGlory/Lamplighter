@@ -140,6 +140,12 @@ private:
 	/** Capture the quick-slot HUD after a -VoxelBenchGiveItem grant. */
 	bool bBenchHudShot = false;
 
+	/** Fill the nine quick slots with one item per family and capture the inventory icons. */
+	bool bBenchIconGallery = false;
+
+	/** Fill the nine quick slots with the crafted/power blocks and capture their icons. */
+	bool bBenchIconGalleryBlocks = false;
+
 	/** Place four planks in the crafting grid and capture the panel. */
 	bool bBenchCraftTest = false;
 

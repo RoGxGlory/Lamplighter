@@ -1,6 +1,7 @@
 #include "Items/ItemRegistry.h"
 
 #include "ChunkActor.h"
+#include "UI/IconLibrary.h"
 #include "VoxelDataTypes.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
@@ -187,13 +188,22 @@ UTexture2D* FItemRegistry::GetIcon(const int32 ItemID) const
 	}
 
 	UTexture2D* Icon = nullptr;
-	if (Definition->IconBlockID > 0)
-	{
-		Icon = AChunkActor::GetBlockIconTexture(static_cast<uint8>(Definition->IconBlockID));
-	}
-	if (!Icon && !Definition->IconPath.IsEmpty())
+	if (!Definition->IconPath.IsEmpty())
 	{
 		Icon = LoadObject<UTexture2D>(nullptr, *Definition->IconPath);
+	}
+	if (!Icon)
+	{
+		// Authored PNG in Content/UI/Icons, keyed by the item key (e.g. "iron_ingot").
+		Icon = LamplighterIcons::GetIcon(Definition->Key);
+	}
+	if (!Icon && Definition->BlockID > 0)
+	{
+		Icon = AChunkActor::GetBlockIconTexture(Definition->BlockID);
+	}
+	if (!Icon && Definition->IconBlockID > 0)
+	{
+		Icon = AChunkActor::GetBlockIconTexture(static_cast<uint8>(Definition->IconBlockID));
 	}
 
 	if (Icon)

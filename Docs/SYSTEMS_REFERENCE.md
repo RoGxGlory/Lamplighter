@@ -1266,6 +1266,35 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `production/evidence/craft-01g-hand-recipe-book-2026-12-13.md`; ADR-0042.
 - **Not yet**: split/half stacks in the crafting table panel itself.
 
+### 38. Authored UI icons (UI-01f)
+
+- **Art**: 15 Gemini-generated icons — iron/gold ingot, iron/gold nugget, diamond, emerald,
+  coal, charcoal, stick, crafting table, furnace, generator, electric lamp, battery, cable.
+  Style: 3/4 view, sodium rim light, dark outline, flat magenta key background.
+- **Files**: `Content/UI/Icons/<key>.png` (256×256, transparent). Raw magenta JPEGs stay in
+  `Content/UI/Icons/Raw`. `Tools/process_ui_icons.py` chroma-keys magenta, despills the edge,
+  crops to content, fits every icon into the same canvas with a premultiplied resize, applies a
+  small exposure lift to very dark materials and writes the contact sheet
+  (`Saved/Screenshots/UI/icons-contact-sheet.png`).
+- **Runtime**: `UI/IconLibrary.h` imports `<key>.png` on first use with
+  `FImageUtils::ImportFileAsTexture2D`, sets sRGB / bilinear / clamped / no-mip / `TEXTUREGROUP_UI`,
+  roots the texture and caches it. Game Thread only; `FlushCache` supports tests and live tuning.
+- **Resolution order**: `FItemRegistry::GetIcon` → `IconPath` UTexture2D asset → key PNG → block
+  texture. `AChunkActor::GetBlockIconTexture` uses the authored icon for blocks 15, 16 and 28–31;
+  natural blocks keep the Patrix texture and the `/Game/Textures/Blocks` fallback.
+- **Packaging**: `+DirectoriesToAlwaysStageAsNonUFS=(Path="UI/Icons")` in
+  `Config/DefaultGame.ini` so the PNGs ship in cooked builds.
+- **Bench**: `-VoxelBenchIconGallery` fills the nine slots with item icons;
+  `-VoxelBenchIconGalleryBlocks` uses the crafted/power blocks, then opens the inventory and
+  captures `icon-gallery` / `icon-gallery-blocks`. The run must pass the gameplay map
+  (`/Game/FirstPerson/Lvl_FirstPersonTest`); launching the default map leaves the bench on
+  `Lvl_MainMenu`, where no generator exists and the warmup gate never opens.
+- **Tests/evidence**: `Lamplighter.UI.IconFiles` (all 15 files, PNG signature, 256×256) and
+  `.IconTextures` (import, size, sRGB, UI group, cache, unknown key). Suite **105/105**.
+  Evidence `production/evidence/ui-01f-authored-icons-2026-12-13.md`; ADR-0045.
+- **Not yet**: migrate the PNGs to imported UTexture2D assets (`IconPath`) for shipping
+  compression; tool/status/HUD-chrome art and container/furnace header art remain default.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

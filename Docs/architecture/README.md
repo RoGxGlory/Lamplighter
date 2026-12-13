@@ -50,6 +50,11 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0038](adr-0038-greedy-collision-mesh.md) | Dedicated greedy collision mesh for voxel chunks | Accepted | 2026-12-12 |
 | [0039](adr-0039-worker-light-sources.md) | Worker-extracted light sources and cached light queries | Accepted | 2026-12-12 |
 | [0040](adr-0040-item-ids-registry.md) | Stable item IDs, JSON item registry and save v3 | Accepted | 2026-12-12 |
+| [0041](adr-0041-light-eu-shedding.md) | EU accounting with generator-first priority and deterministic shedding | Accepted | 2026-12-12 |
+| [0042](adr-0042-crafting-recipe-registry.md) | JSON crafting recipes matched by a trimmed-shape registry | Accepted | 2026-12-12 |
+| [0043](adr-0043-furnace-save-v6.md) | World save v6 persists the single item furnace | Accepted | 2026-12-12 |
+| [0044](adr-0044-per-voxel-furnaces.md) | Per-voxel furnace states and World.dat v7 | Accepted | 2026-12-13 |
+| [0045](adr-0045-file-backed-ui-icons.md) | File-backed UI icons imported at runtime | Accepted | 2026-12-13 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

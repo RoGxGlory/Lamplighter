@@ -153,6 +153,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchFurnaceShow = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceShow"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
+	bBenchIconGallery = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGallery"));
+	bBenchIconGalleryBlocks = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGalleryBlocks"));
 	bBenchCraftTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftTest"));
 	bBenchCraftDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftDrag"));
 	bBenchCraftSplit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftSplit"));
@@ -353,6 +355,19 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 
 		if (bWarmupWaitsForLoad)
 		{
+			static double LastWarmupLogSeconds = 0.0;
+			const double NowSeconds = FPlatformTime::Seconds();
+			if (NowSeconds - LastWarmupLogSeconds >= 1.0)
+			{
+				LastWarmupLogSeconds = NowSeconds;
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("Warmup gate: generatorValid=%d loadComplete=%d warmupLeft=%.2f world=%s."),
+					Generator != nullptr ? 1 : 0,
+					(Generator && Generator->IsWorldLoadComplete()) ? 1 : 0,
+					WarmupRemainingSeconds,
+					GetWorld() ? *GetWorld()->GetName() : TEXT("none"));
+			}
+
 			if (!Generator->IsWorldLoadComplete())
 			{
 				return;
@@ -454,6 +469,35 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
 			{
 				GameplayPC->ToggleInventory();
+			}
+		}
+		if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Pawn)
+		{
+			// One item per family so the inventory capture shows the whole authored icon set.
+			UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: clearing quick slots."));
+			UQuickSlotsInventorySystem::ClearAllQuickSlots();
+			TArray<int32> GalleryItems;
+			if (bBenchIconGalleryBlocks)
+			{
+				GalleryItems = {15, 16, 28, 29, 30, 31, 1001, 1003, 1005};
+			}
+			else
+			{
+				GalleryItems = {1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009};
+			}
+			for (const int32 ItemID : GalleryItems)
+			{
+				int32 Remaining = 0;
+				const int32 Added = UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+					Pawn, ItemID, 8, Remaining);
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("IconGallery: item %d added=%d remaining=%d."), ItemID, Added, Remaining);
+			}
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: opening inventory."));
+				GameplayPC->ToggleInventory();
+				UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: inventory toggled."));
 			}
 		}
 		if (bBenchPowerTest)
@@ -669,6 +713,16 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchHudShot && Rows.Num() == 120)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("hud-items"), true, false);
+	}
+	if (bBenchIconGallery && Rows.Num() == 200)
+	{
+		UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: requesting screenshot at row 200."));
+		FScreenshotRequest::RequestScreenshot(TEXT("icon-gallery"), true, false);
+	}
+	if (bBenchIconGalleryBlocks && Rows.Num() == 200)
+	{
+		UE_LOG(LogVoxelBench, Display, TEXT("IconGalleryBlocks: requesting screenshot at row 200."));
+		FScreenshotRequest::RequestScreenshot(TEXT("icon-gallery-blocks"), true, false);
 	}
 	if (bBenchCraftTest && Rows.Num() == 200)
 	{
@@ -888,6 +942,13 @@ void UVoxelBenchSubsystem::AppendRow(const AWorldGenerator& Generator, float Del
 		Generator.GetRenderDistance(),
 		Generator.GetFastLeaves() ? 1 : 0,
 		Marker ? Marker : TEXT("")));
+
+	if (Rows.Num() % 50 == 0)
+	{
+		UE_LOG(LogVoxelBench, Display,
+			TEXT("Bench progress: rows=%d recording=%d setup=%d iconGallery=%d."),
+			Rows.Num(), bRecording ? 1 : 0, bBenchSetupApplied ? 1 : 0, bBenchIconGallery ? 1 : 0);
+	}
 }
 
 bool UVoxelBenchSubsystem::StartRecording(const FString& Label)

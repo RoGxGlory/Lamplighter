@@ -87,6 +87,7 @@ static TAutoConsoleVariable<int32> CVarSnapshotMesher(
 #include "BaublesSystem.h"
 #include "Components/PointLightComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UI/IconLibrary.h"
 
 AChunkActor::AChunkActor()
 {
@@ -2083,6 +2084,26 @@ float AChunkActor::GetTargetedBlockPlayRate(float MiningForce, float TimelineLen
 
 UTexture2D* AChunkActor::GetBlockIconTexture(int32 InBlockID)
 {
+	// Crafted and powered blocks use their authored UI icon; natural blocks use the world texture.
+	FName AuthoredIcon;
+	switch (InBlockID)
+	{
+	case 15: AuthoredIcon = TEXT("crafting_table"); break;
+	case 16: AuthoredIcon = TEXT("furnace"); break;
+	case 28: AuthoredIcon = TEXT("generator"); break;
+	case 29: AuthoredIcon = TEXT("electric_lamp"); break;
+	case 30: AuthoredIcon = TEXT("battery"); break;
+	case 31: AuthoredIcon = TEXT("cable"); break;
+	default: break;
+	}
+	if (!AuthoredIcon.IsNone())
+	{
+		if (UTexture2D* Icon = LamplighterIcons::GetIcon(AuthoredIcon))
+		{
+			return Icon;
+		}
+	}
+
 	// Texture path mappings must match EBlockType enum values exactly
 	FString TextureName;
 	switch (InBlockID)
