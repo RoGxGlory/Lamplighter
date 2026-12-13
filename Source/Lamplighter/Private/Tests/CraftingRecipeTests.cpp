@@ -190,6 +190,32 @@ bool FCraftingRegistryMatchTest::RunTest(const FString& Parameters)
 		Registry.TryMatch(Grid, ECraftStation::Hand, Match));
 	TestEqual(TEXT("charcoal torch output"), Match.OutputItemID, 19);
 
+	// Furnace and power-block acquisition recipes.
+	Grid = EmptyCraftGrid();
+	for (int32 Cell = 0; Cell < 9; ++Cell)
+	{
+		Grid[Cell] = (Cell == 4) ? 0 : 3;
+	}
+	TestTrue(TEXT("eight cobblestone craft a furnace"),
+		Registry.TryMatch(Grid, ECraftStation::Table, Match));
+	TestEqual(TEXT("furnace output"), Match.OutputItemID, 16);
+
+	Grid = EmptyCraftGrid();
+	for (int32 Cell = 0; Cell < 9; ++Cell)
+	{
+		Grid[Cell] = (Cell == 4) ? 16 : 1001;
+	}
+	TestTrue(TEXT("iron ring around a furnace crafts a generator"),
+		Registry.TryMatch(Grid, ECraftStation::Table, Match));
+	TestEqual(TEXT("generator output"), Match.OutputItemID, 28);
+
+	Grid = EmptyCraftGrid();
+	Grid[0] = 1001;
+	TestTrue(TEXT("one iron ingot crafts cables"),
+		Registry.TryMatch(Grid, ECraftStation::Table, Match));
+	TestEqual(TEXT("cable output"), Match.OutputItemID, 31);
+	TestEqual(TEXT("cable count"), Match.OutputCount, 6);
+
 	// Grid size is validated.
 	Grid.SetNum(8);
 	TestFalse(TEXT("an 8-cell grid is rejected"),

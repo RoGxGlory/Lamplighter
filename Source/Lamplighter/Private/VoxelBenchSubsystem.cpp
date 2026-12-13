@@ -588,6 +588,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		{
 			int32 Remaining = 0;
 			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 6, 8, Remaining);
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 3, 8, Remaining);
 			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
 			{
 				if (UCraftingWidget* Crafting = GameplayPC->GetCraftingWidget())

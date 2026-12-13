@@ -843,8 +843,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Rendering**: `AChunkActor` acquires a pool light for each powered lamp, brighter/wider than a
   torch, and lifts it above the solid lamp block so the block cannot occlude its own pool. The
   pool remains capped at 16 shadowless lights.
-- **Playtest kit**: `GivePowerKit` and `mdw.Power.GiveKit` add generator/lamp/coal/battery to
-  quick slots; this is a temporary acquisition path until crafted power blocks exist.
+- **Acquisition**: the generator, electric lamp, battery and cable are craftable at the ÉTABLI
+  (CRAFT-01h): furnace 8 cobblestone; generator 8 iron around a furnace; lamp 4 iron around glass;
+  battery 4 iron corners + coal; cable 1 iron → 6. `GivePowerKit` and `mdw.Power.GiveKit` remain
+  debug shortcuts.
 - **Tests/evidence**: `Lamplighter.Power.Rules` (generator fuel, battery charge/discharge, EU
   allocation/shedding); PIE evidence for the lamp in
   `production/evidence/light-01-powered-lamp-2026-12-12.md`; battery evidence
@@ -1213,9 +1215,10 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 
 ### 37. Crafting recipe registry (CRAFT-01)
 
-- **Data**: `Config/Recipes.json` lists 13 validated recipes: shaped (sticks, crafting table,
-  coal/charcoal torch, iron/gold/diamond/emerald blocks) and shapeless (log→planks,
-  block→9 ingots/gems). Stations are `hand` and `table`; hand recipes also work at the table.
+- **Data**: `Config/Recipes.json` lists 18 validated recipes: shaped (sticks, crafting table,
+  coal/charcoal torch, iron/gold/diamond/emerald blocks, furnace, generator, lamp, battery) and
+  shapeless (log→planks, block→9 ingots/gems, 1 iron→6 cables) plus the furnace/power acquisition
+  recipes. Stations are `hand` and `table`; hand recipes also work at the table.
 - **Model**: `FCraftingRecipe` (id, station, pattern+key or shapeless multiset, optional mirror,
   output item/count) and `FCraftingMatch` (recipe id, output, consumed cell indices).
 - **Matching**: patterned recipes are trimmed to their used bounding box and matched at any 3×3

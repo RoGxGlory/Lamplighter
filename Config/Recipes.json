@@ -85,6 +85,40 @@
       "station": "table",
       "shapeless": [14],
       "output": { "item": 1004, "count": 9 }
+    },
+    {
+      "id": "furnace",
+      "station": "table",
+      "pattern": ["CCC", "C C", "CCC"],
+      "key": { "C": 3 },
+      "output": { "item": 16, "count": 1 }
+    },
+    {
+      "id": "generator",
+      "station": "table",
+      "pattern": ["III", "IFI", "III"],
+      "key": { "I": 1001, "F": 16 },
+      "output": { "item": 28, "count": 1 }
+    },
+    {
+      "id": "electric_lamp",
+      "station": "table",
+      "pattern": [" I ", "IGI", " I "],
+      "key": { "I": 1001, "G": 21 },
+      "output": { "item": 29, "count": 1 }
+    },
+    {
+      "id": "battery",
+      "station": "table",
+      "pattern": ["I I", " C ", "I I"],
+      "key": { "I": 1001, "C": 1005 },
+      "output": { "item": 30, "count": 1 }
+    },
+    {
+      "id": "cable",
+      "station": "table",
+      "shapeless": [1001],
+      "output": { "item": 31, "count": 6 }
     }
   ]
 }
