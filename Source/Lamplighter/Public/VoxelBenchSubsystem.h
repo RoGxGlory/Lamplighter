@@ -164,6 +164,9 @@ private:
 	/** Remove crafting-table blocks left near the spawn by placement tests. */
 	bool bBenchPurgeTables = false;
 
+	/** Clear the per-voxel furnace states left by the furnace benches. */
+	bool bBenchPurgeFurnaces = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 

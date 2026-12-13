@@ -161,6 +161,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchRecipeBook = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchRecipeBook"));
 	bBenchPlaceTable = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPlaceTable"));
 	bBenchPurgeTables = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgeTables"));
+	bBenchPurgeFurnaces = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgeFurnaces"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -617,6 +618,18 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		{
 			const int32 Removed = ResolveGenerator()->PurgePlacedTables();
 			UE_LOG(LogVoxelBench, Display, TEXT("PurgeTables: removed %d crafting table block(s)."), Removed);
+		}
+		if (bBenchPurgeFurnaces)
+		{
+			AWorldGenerator* BenchGenerator = ResolveGenerator();
+			if (BenchGenerator && BenchGenerator->CraftingSmeltingSystem)
+			{
+				const int32 Before = BenchGenerator->CraftingSmeltingSystem->GetAllItemFurnaces().Num();
+				BenchGenerator->CraftingSmeltingSystem->ClearItemFurnaces();
+				BenchGenerator->SaveWorld();
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("PurgeFurnaces: cleared %d per-voxel furnace state(s)."), Before);
+			}
 		}
 	}
 
