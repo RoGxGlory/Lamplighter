@@ -31,16 +31,16 @@ The fourth pre-release is the first one shipped as a standalone executable, not 
 | **Configuration** | Shipping, Win64, cooked + staged + pak |
 | **Launcher** | `Saved/Builds/v0.4.0-alpha/Windows/Lamplighter.exe` |
 | **Archive** | `Saved/Builds/v0.4.0-alpha/Lamplighter-v0.4.0-alpha-Windows.zip` |
-| **Installed size** | 820,283,105 bytes (≈ 0.76 GB, 80 files) |
-| **Zip size** | 571,823,536 bytes (≈ 0.53 GB) |
+| **Installed size** | 820,329,681 bytes (≈ 0.76 GB, 80 files) |
+| **Zip size** | 571,843,980 bytes (≈ 0.53 GB) |
 | **Symbols** | `Saved/Builds/v0.4.0-alpha/Symbols/Lamplighter-Win64-Shipping.pdb` |
 
 SHA-256:
 
 ```text
 9690C13A05B4C7CACBAEA696A0D6A50A6E9865ECCD3C1B3902C9C1B97B44E7BC  Lamplighter.exe
-091159412BA9CBD8AD994FB9E3D93F79CDD84D7F29C3311F99F91857F6BDB252  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
-1D3D3033CD09925C63766F9DAF339976A138FE45BDDC093DADAD0551B384AD03  Lamplighter-v0.4.0-alpha-Windows.zip
+FF7B07A15AC866FFF49EA85B545D763F1B469D06F1134B74B3B908A99D64231D  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
+519DDCEF31DC967B187BEDAFE23DECAE5546175FF60F76E14AF0DB212B86BFDD  Lamplighter-v0.4.0-alpha-Windows.zip
 ```
 
 **Run:** unzip anywhere and launch `Lamplighter.exe`. No Unreal Engine install is required. The build is unsigned, so Windows SmartScreen may ask for confirmation. The VC++ x64 redistributable is staged under `Engine/Extras/Redist/en-us/` if the machine needs it.
@@ -153,7 +153,7 @@ The build is intentionally not committed (≈ 1 GB); regenerate it with the comm
 
 | Action | Key / Input | Description |
 |---|---|---|
-| **Move** | `Z` `Q` `S` `D` | Character movement (AZERTY; WASD on QWERTY layouts) |
+| **Move** | `Z` `Q` `S` `D` | Forward / back / left / right (each direction rebindable) |
 | **Look** | `Mouse` | First-person camera look |
 | **Jump** | `Space` | Jump / swim up |
 | **Mine / Attack** | `Left Mouse Button` | Mine the targeted voxel or strike a mob |
@@ -161,8 +161,15 @@ The build is intentionally not committed (≈ 1 GB); regenerate it with the comm
 | **Quick Slots 1–9** | `1`–`9` / `Scroll Wheel` | Select the active hotbar slot |
 | **Inventory** | `E` | Open the inventory, 2×2 hand crafting and recipe book |
 | **Close Panel** | `Tab` | Close the inventory / crafting / container panel |
-| **Drop Item** | `A` (`IA_DropItem`) | Drop from the active slot, or from the hovered slot in a panel |
+| **Drop Item** | `A` | Drop from the active slot, or from the hovered slot in a panel |
 | **Block Info** | `Hover Raycast` | Targeted block name and remaining durability |
+
+The nineteen inputs above — **Move Forward/Back/Left/Right, Quick Slots 1–9, Inventory, Close Panel,
+Drop Item, Jump, Mine and Place/Interact** — are rebindable in **Réglages → CONTRÔLES**. Click a
+key chip, press the new key (or click, for movement/jump/mine/place), and the binding is applied
+and written to `GameUserSettings.ini` immediately (ÉCHAP cancels; **RÉINITIALISER LES TOUCHES**
+restores the defaults). Bindings survive a restart. The authored arrow-key movement alternatives
+and gamepad mappings are preserved; look stays on its own input.
 
 ---
 
