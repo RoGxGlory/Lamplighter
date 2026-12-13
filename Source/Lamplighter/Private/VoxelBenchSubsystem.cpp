@@ -839,7 +839,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			const struct { EMobType Type; FVector Offset; const TCHAR* Name; } Entries[] = {
 				{EMobType::RockElemental, FVector(900.0f, 0.0f, 0.0f), TEXT("Rock")},
 				{EMobType::Spider, FVector(0.0f, 900.0f, 0.0f), TEXT("Spider")},
-				{EMobType::EyeElemental, FVector(-900.0f, 0.0f, 0.0f), TEXT("Eye")},
+				{EMobType::EyeElemental, FVector(450.0f, 0.0f, 0.0f), TEXT("Eye")},
 				{EMobType::Creeper, FVector(0.0f, -900.0f, 0.0f), TEXT("Creeper")}
 			};
 			for (const auto& Entry : Entries)
