@@ -2165,6 +2165,43 @@ int32 AWorldGenerator::PurgePowerTestNetwork()
 	return Removed;
 }
 
+int32 AWorldGenerator::PurgePlacedTables()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return 0;
+	}
+
+	int32 PX = 0, PY = 0, PZ = 0;
+	WorldLocationToVoxelCoord(Pawn->GetActorLocation(), PX, PY, PZ);
+
+	int32 Removed = 0;
+	for (int32 Dz = -4; Dz <= 4; ++Dz)
+	{
+		for (int32 Dy = -8; Dy <= 8; ++Dy)
+		{
+			for (int32 Dx = -8; Dx <= 8; ++Dx)
+			{
+				const FIntVector Voxel(PX + Dx, PY + Dy, PZ + Dz);
+				uint8 BlockID = 0;
+				if (GetVoxelAt(Voxel.X, Voxel.Y, Voxel.Z, BlockID)
+					&& BlockID == static_cast<uint8>(EBlockType::Crafting_Table))
+				{
+					if (SetBlockSilently(Voxel, static_cast<uint8>(EBlockType::Air)))
+					{
+						++Removed;
+					}
+				}
+			}
+		}
+	}
+	UE_LOG(LogWorldGenerator, Display,
+		TEXT("Crafting-table purge: removed %d block(s) near the player."), Removed);
+	return Removed;
+}
+
 void AWorldGenerator::GivePowerKit(
 	const int32 Generators,
 	const int32 Lamps,
@@ -4290,6 +4327,7 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 			Selected.ItemCount = 0;
 		}
 		UQuickSlotsInventorySystem::SetQuickSlotData(SelectedIndex, Selected);
+		UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(Pawn);
 		return true;
 	}
 
@@ -4307,6 +4345,7 @@ bool AWorldGenerator::ConsumePlacementItem(uint8 BlockID)
 				SlotData.ItemCount = 0;
 			}
 			UQuickSlotsInventorySystem::SetQuickSlotData(i, SlotData);
+			UQuickSlotsInventorySystem::RefreshPlayerQuickSlotHud(Pawn);
 			return true;
 		}
 	}

@@ -256,7 +256,7 @@ M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legibl
 | S13 | ITEM-01b | Stacks + components | L | 7.5 | ITEM-01a | Split/merge, components, conservation property tests. |
 | S14 | ITEM-02a | Authoritative player inventory | L | 7.5 | ITEM-01b | Slot transactions, no UI-owned state, read model exposed. |
 | S15 | ITEM-02b | Containers | L | 7.5 | ITEM-02a | Container records, open/close, validated transfers, save hooks. |
-| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a–01h done 2026-12-13: registry, matching/validation, ÉTABLI 3×3, drag/drop, split, portable 2×2, shared book, furnace/power acquisition recipes; 102/102. |
+| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | 01a–01i done 2026-12-13: registry, matching, 3×3/2×2 panels, drag/drop, split, shared book, power recipes, place-table loop; 103/103. |
 | S17 | LOOT-01 | Loot tables + XP pipeline | L | 7.5 | ITEM-01a, COMBAT-03 | Context (killer/tool/explosion); death vs despawn; XP orbs. |
 | S18 | COMBAT-04a | Status effect framework | L | 7.5 | COMBAT-03 | Duration/amplifier, apply/remove, GAS tags, tests. |
 | S19 | COMBAT-04b | Immunity, stacking, persistence | L | 7.5 | COMBAT-04a | Immunity rules, stacking, save round-trip. |
@@ -435,6 +435,7 @@ M0 and the current sprint, so the board does not re-open them:
 - CRAFT-01f - recipe book in ÉTABLI: craftable-first recipe rows (icon/name/ingredients), TOUT/FABRICABLES filter, click auto-fills the 3×3 grid; real Win32 row click + FABRIQUER, screenshots `recipe-book-before/filled/crafted.png`; 102/102 (2026-12-13).
 - CRAFT-01g - shared recipe book in the portable 2×2: `URecipeBookWidget` used by both panels; hand rows auto-fill the 2×2, real Win32 row click + FABRIQUER, screenshots `inventory-book-before/grid/after.png`; 102/102 (2026-12-13).
 - CRAFT-01h - acquisition recipes: furnace (8 cobblestone), generator (8 iron around a furnace), lamp (4 iron + glass), battery (4 iron + coal), cable (1 iron → 6); book furnace row + FABRIQUER screenshots `recipe-furnace-before/filled/crafted.png`; 102/102 (2026-12-13).
+- CRAFT-01i - crafted table loop: C++ placement consumes the selected item and refreshes the HUD, then interaction opens ÉTABLI; `-VoxelBenchPlaceTable` log + `place-table-before/after/panel.png`, table purge 1→0; 103/103 (2026-12-13).
 - ITEM conservation - quick-slot totals across remove/split/merge never duplicate or lose items; 103/103 (2026-12-13).
 - UI layout - ÉTABLI and inventory panels verified at 21:9 (2560×1080) and 4:3 (1600×1200), book scrolls; screenshots `ui-craft-21x9/4x3.png`, `ui-inventory-21x9/4x3.png` (2026-12-13).
 - CRAFT-02 - per-voxel furnaces: `FItemFurnaceState` map keyed by block voxel, independent cooking, break drops, World.dat v7 with v6 migration; restore screenshot `furnace-per-voxel-restored.png`; 102/102; ADR-0044 (2026-12-13).

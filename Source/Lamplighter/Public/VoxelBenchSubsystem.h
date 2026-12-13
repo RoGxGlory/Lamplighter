@@ -158,6 +158,12 @@ private:
 	/** Open the crafting table with 8 planks for the recipe-book validation. */
 	bool bBenchRecipeBook = false;
 
+	/** Give a table item, place it through the C++ placement path and interact with it. */
+	bool bBenchPlaceTable = false;
+
+	/** Remove crafting-table blocks left near the spawn by placement tests. */
+	bool bBenchPurgeTables = false;
+
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 

@@ -74,6 +74,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UCraftingWidget* GetCraftingWidget() const { return CraftingWidget; }
 
+	/** Debug/bench hook: run the C++ placement pipeline without an input event. */
+	void DebugPlaceBlock() { HandlePlacePressed(); }
+
 	/** Console/debug: toggle the native inventory panel (screenshots/tests). */
 	UFUNCTION(Exec)
 	void ToggleInventory();

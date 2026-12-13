@@ -46,7 +46,9 @@ Core coordinator actor placed in the world.
   - `void SpawnChaosBlockDestruction(const FVector& VoxelCenter, uint8 BlockID, const FVector& HitNormal, const FVector& HitPoint)`: Spawns and initializes non-deterministic physical Chaos debris for broken blocks.
   - `bool QueueBlockBreakAtVoxel(int32 VoxelX, int32 VoxelY, int32 VoxelZ, float MiningForceOverride)`: Queues block break, automatically querying `UBaublesSystem` for optimal tool force if override is unset.
   - `bool PlaceBlock(const FVector& WorldLocation, uint8 BlockID)`: Validates placement (including torch resting constraints) and updates meshes.
+  - `EPlaceBlockResult TryPlaceBlock(...)`: Full placement pipeline; with `bConsumeItem` it decrements the selected quick slot and refreshes the HUD (CRAFT-01i), so the placed item cannot leave a ghost icon behind.
   - `bool InteractWithTargetBlock()`: Proximity right-click interaction with Crafting Tables and Furnaces.
+  - `int32 PurgePlacedTables()`: Debug/bench cleanup of crafting-table blocks around the local player.
   - `uint8 GetTargetedBlockType() const`: Returns targeted block ID for UI decisions.
   - `void EnsureDropItemBound()`: Automatically binds `IA_DropItem` on the player pawn's `UEnhancedInputComponent` to execute `DropItemFromInventory`.
   - `int32 SetRenderDistance(int32 NewRenderDistance)`: Runtime render-distance change (Minecraft-style). Clamps to `[MinRenderDistance = 2, MaxRenderDistance = 64]`, persists the value to `GameUserSettings.ini` under `[Lamplighter.GameSettings] RenderDistance`, and re-runs chunk streaming when a player chunk is known. Returns the effective value.

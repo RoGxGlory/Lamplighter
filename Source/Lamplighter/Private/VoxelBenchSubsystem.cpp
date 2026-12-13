@@ -159,6 +159,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchInventoryDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryDrag"));
 	bBenchInventoryCraft = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryCraft"));
 	bBenchRecipeBook = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchRecipeBook"));
+	bBenchPlaceTable = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPlaceTable"));
+	bBenchPurgeTables = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchPurgeTables"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -598,6 +600,24 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
+		if (bBenchPlaceTable && Pawn)
+		{
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 15, 1, Remaining);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				GameplayPC->bCppOwnsPlacement = true;
+				if (UUserWidget* Hud = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(Pawn))
+				{
+					UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(Hud, 0);
+				}
+			}
+		}
+		if (bBenchPurgeTables && Pawn)
+		{
+			const int32 Removed = ResolveGenerator()->PurgePlacedTables();
+			UE_LOG(LogVoxelBench, Display, TEXT("PurgeTables: removed %d crafting table block(s)."), Removed);
+		}
 	}
 
 	if (bBenchPowerTest || bBenchPowerShedTest)
@@ -703,6 +723,56 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchRecipeBook && Rows.Num() == 560)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("recipe-book-crafted"), true, false);
+	}
+	if (bBenchPlaceTable)
+	{
+		AWorldGenerator* BenchGenerator = ResolveGenerator();
+		APlayerController* BenchPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* BenchPawn = BenchPC ? BenchPC->GetPawn() : nullptr;
+		AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(BenchPC);
+		if (Rows.Num() == 120 && GameplayPC)
+		{
+			GameplayPC->DebugPlaceBlock();
+		}
+		if (Rows.Num() == 140 && BenchGenerator && BenchPawn)
+		{
+			int32 PX = 0, PY = 0, PZ = 0;
+			BenchGenerator->WorldLocationToVoxelCoord(BenchPawn->GetActorLocation(), PX, PY, PZ);
+			int32 Found = 0;
+			for (int32 Dz = -4; Dz <= 2; ++Dz)
+			{
+				for (int32 Dy = -4; Dy <= 4; ++Dy)
+				{
+					for (int32 Dx = -4; Dx <= 4; ++Dx)
+					{
+						uint8 BlockID = 0;
+						if (BenchGenerator->GetVoxelAt(PX + Dx, PY + Dy, PZ + Dz, BlockID)
+							&& BlockID == 15)
+						{
+							++Found;
+						}
+					}
+				}
+			}
+			UE_LOG(LogVoxelBench, Display, TEXT("PlaceTable: found %d crafting table block(s) near the pawn."), Found);
+		}
+		if (Rows.Num() == 160 && BenchGenerator)
+		{
+			const bool bInteracted = BenchGenerator->InteractWithTargetBlock();
+			UE_LOG(LogVoxelBench, Display, TEXT("PlaceTable: interact returned %d."), bInteracted ? 1 : 0);
+		}
+		if (Rows.Num() == 100)
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("place-table-before"), true, false);
+		}
+		if (Rows.Num() == 200)
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("place-table-after"), true, false);
+		}
+		if (Rows.Num() == 400)
+		{
+			FScreenshotRequest::RequestScreenshot(TEXT("place-table-panel"), true, false);
+		}
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

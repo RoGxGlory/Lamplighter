@@ -877,6 +877,9 @@ public:
 	 */
 	int32 PurgePowerTestNetwork();
 
+	/** Debug: remove crafting-table blocks around the local player (placement tests). */
+	int32 PurgePlacedTables();
+
 	/** Adds a small generator/lamp/coal/battery/cable kit to the player's quick slots (playtest aid). */
 	UFUNCTION(BlueprintCallable, Category = "Power")
 	void GivePowerKit(
