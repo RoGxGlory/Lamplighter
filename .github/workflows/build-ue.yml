@@ -166,3 +166,24 @@ jobs:
             Saved/Logs/*.log
           if-no-files-found: warn
           retention-days: 30
+
+  notify-portfolio:
+    name: Trigger portfolio sync
+    needs: [build-editor, automation-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch portfolio sync
+        env:
+          PORTFOLIO_SYNC_TOKEN: ${{ secrets.PORTFOLIO_SYNC_TOKEN }}
+        run: |
+          if [ -z "$PORTFOLIO_SYNC_TOKEN" ]; then
+            echo "PORTFOLIO_SYNC_TOKEN not configured; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $PORTFOLIO_SYNC_TOKEN" \
+            https://api.github.com/repos/RoGxGlory/MyPortfolio/dispatches \
+            -d '{"event_type":"portfolio-sync"}'
