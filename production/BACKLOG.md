@@ -34,9 +34,9 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 The live board is `production/KANBAN.md` §4. S02 is the active sprint; the S11 UI/perf cards
 (UI-01a–f, PERF-12, CRAFT-01f–i) are being closed opportunistically. Latest slices: authored
-item/block icons (UI-01f), crafted table place/interact loop, conservation + 21:9/4:3 layout
-validation, per-voxel furnaces, and the 15-minute soak. Update status on the board, not here, so
-there is one source of truth.
+item/block icons (UI-01f), themed native UI kit (UI-01k), crafted table place/interact loop,
+conservation + 21:9/4:3 layout validation, per-voxel furnaces, and the 15-minute soak. Update
+status on the board, not here, so there is one source of truth.
 
 ---
 
@@ -44,7 +44,7 @@ there is one source of truth.
 
 | Epic | Scope | Current state |
 |---|---|---|
-| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0045 indexed |
+| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0049 indexed |
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
 | VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | Heightmaps + async generation/mesh/light/collision done (ADR-0037/0038/0039); 192 height remains |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
@@ -142,6 +142,7 @@ there is one source of truth.
 | UI-01h | Native reticle + block tooltip; retire WB_HUD | UI | M | **Done** | UI-01g | 107/107; 4px dot, 120ms dwell/150ms fade, icon/name/durability, WB_HUD at opacity 0; ADR-0047 |
 | UI-01i | HUD follow-ups: crosshair fade, light/fuel arc, subtitles | UI | S | **Later** | UI-01h | `ui-direction.md` §3.6 |
 | UI-01j | Retire WB_HUD/WB_QuickSlots + native C++ placement | UI | M | **Done** | UI-01h | 109/109; HUD nodes/variables removed, assets deleted, RMB C++ placement, place-table panel; ADR-0048 |
+| UI-01k | Themed native UI kit: panels, buttons, controls, glyphs | UI | M | **Done** | UI-01j | 109/109; framed panels, close/craft glyphs, themed sliders/checks/combos/scrollbars/progress, main-menu accent rails; 16:9/21:9/4:3 screenshots; ADR-0049 |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |
@@ -192,6 +193,7 @@ there is one source of truth.
 |---|---|---|---|---|---|---|
 | SAVE-03 | Schema migrations + corruption recovery | SAVE | L | **Later** | SAVE-02 | Gap register §12 |
 | QA-05 | Performance regression gate in CI | QA | M | **Later** | QA-03, PERF-01 | Risk R3 |
+| QA-06 | Repro/close: loading near a placed crafting table logged two `InteractWithTargetBlock` calls and auto-opened `ETABLI` once in a 21:9 bench run | QA | S | **Later** | UI-01k | Observed 2026-12-13; did not reproduce at 4:3 |
 | RELEASE-01 | Release checklist + certification | RELEASE | L | **Later** | M4 | `/release-checklist` |
 | RELEASE-02 | Store page, build pipeline, launch checklist | RELEASE | L | **Later** | RELEASE-01 | `/launch-checklist` |
 | CONTENT-02 | Biome/POI content complete | CONTENT | XL | **Later** | POI-03 | M4 |

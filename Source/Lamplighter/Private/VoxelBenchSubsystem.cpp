@@ -155,6 +155,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchFurnaceTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceTest"));
 	bBenchFurnaceShow = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceShow"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
+	bBenchMenuShots = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMenuShots"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchIconGallery = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGallery"));
 	bBenchIconGalleryBlocks = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGalleryBlocks"));
@@ -713,6 +714,34 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchContainerTest && Rows.Num() == 200)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("container-panel"), true, false);
+	}
+	if (bBenchOpenInventory && Rows.Num() == 150)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("inventory-panel"), true, false);
+	}
+	if (bBenchMenuShots && Rows.Num() == 100)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPauseMenu();
+		}
+	}
+	if (bBenchMenuShots && Rows.Num() == 140)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("pause-menu"), true, false);
+	}
+	if (bBenchMenuShots && Rows.Num() == 180)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugSettingsPanel();
+		}
+	}
+	if (bBenchMenuShots && Rows.Num() == 240)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("settings-panel"), true, false);
 	}
 	if (bBenchHudShot && Rows.Num() == 120)
 	{

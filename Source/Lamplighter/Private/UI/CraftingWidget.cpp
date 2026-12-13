@@ -25,6 +25,7 @@
 #include "Items/ItemRegistry.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 #include "UI/RecipeBookWidget.h"
 #include "WorldGenerator.h"
 
@@ -292,7 +293,8 @@ void UCraftingWidget::BuildLayout()
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	Panel->SetBrushColor(Surface());
 	Panel->SetPadding(FMargin(30.f, 24.f));
-	if (UCanvasPanelSlot* PanelSlot = RootCanvas->AddChildToCanvas(Panel))
+	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
+	if (UCanvasPanelSlot* PanelSlot = RootCanvas->AddChildToCanvas(PanelFrame))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -318,7 +320,24 @@ void UCraftingWidget::BuildLayout()
 
 	UTextBlock* Title = MakeLabel(
 		WidgetTree, TEXT("Title"), LOCTEXT("CraftTitle", "ÉTABLI"), DisplayFont(26, 36), Bone());
-	Box->AddChildToVerticalBox(Title);
+
+	UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("TitleRow"));
+	Box->AddChildToVerticalBox(TitleRow);
+	if (UHorizontalBoxSlot* TitleSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(Title)))
+	{
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	UButton* HeaderClose = MakeCloseButton(WidgetTree, TEXT("HeaderClose"));
+	HeaderClose->OnClicked.AddDynamic(this, &UCraftingWidget::HandleClose);
+	if (UHorizontalBoxSlot* HeaderCloseSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(HeaderClose)))
+	{
+		HeaderCloseSlot->SetHorizontalAlignment(HAlign_Right);
+		HeaderCloseSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
 	UTextBlock* Subtitle = MakeLabel(
 		WidgetTree,
@@ -329,6 +348,19 @@ void UCraftingWidget::BuildLayout()
 	if (UVerticalBoxSlot* SubtitleSlot = Cast<UVerticalBoxSlot>(Box->AddChildToVerticalBox(Subtitle)))
 	{
 		SubtitleSlot->SetPadding(FMargin(0.f, 2.f, 0.f, 12.f));
+	}
+
+	USizeBox* HeaderRuleSize = WidgetTree->ConstructWidget<USizeBox>(
+		USizeBox::StaticClass(), TEXT("HeaderRuleSize"));
+	HeaderRuleSize->SetHeightOverride(1.f);
+	UBorder* HeaderRule = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("HeaderRule"));
+	HeaderRule->SetBrushColor(Raised() * 0.9f);
+	HeaderRuleSize->SetContent(HeaderRule);
+	if (UVerticalBoxSlot* HeaderRuleSlot = Cast<UVerticalBoxSlot>(
+		Box->AddChildToVerticalBox(HeaderRuleSize)))
+	{
+		HeaderRuleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
 	}
 
 	UHorizontalBox* MainRow = WidgetTree->ConstructWidget<UHorizontalBox>(
@@ -378,7 +410,17 @@ void UCraftingWidget::BuildLayout()
 	OutputSize->SetHeightOverride(58.f);
 	OutputIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("OutputIcon"));
 	OutputIcon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.25f));
-	OutputSize->SetContent(OutputIcon);
+	UBorder* OutputFrame = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("OutputFrame"));
+	OutputFrame->SetBrushColor(Raised());
+	OutputFrame->SetPadding(FMargin(1.f));
+	UBorder* OutputFill = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("OutputFill"));
+	OutputFill->SetBrushColor(Surface() * 1.3f);
+	OutputFill->SetPadding(FMargin(6.f));
+	OutputFill->SetContent(OutputIcon);
+	OutputFrame->SetContent(OutputFill);
+	OutputSize->SetContent(OutputFrame);
 	if (UVerticalBoxSlot* OutputSizeSlot = Cast<UVerticalBoxSlot>(OutputColumn->AddChildToVerticalBox(OutputSize)))
 	{
 		OutputSizeSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 4.f));
@@ -388,11 +430,12 @@ void UCraftingWidget::BuildLayout()
 		WidgetTree, TEXT("OutputText"), FText::FromString(TEXT("—")), MonoFont(11), Bone());
 	OutputColumn->AddChildToVerticalBox(OutputText);
 
-	CraftButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CraftButton"));
-	CraftButton->SetBackgroundColor(Raised());
-	UTextBlock* CraftLabel = MakeLabel(
-		WidgetTree, TEXT("CraftLabel"), LOCTEXT("CraftButton", "FABRIQUER"), MonoFont(11), Bone());
-	CraftButton->AddChild(CraftLabel);
+	CraftButton = MakeTextButton(
+		WidgetTree,
+		TEXT("CraftButton"),
+		LOCTEXT("CraftButton", "FABRIQUER"),
+		MonoFont(11),
+		TEXT("ui_craft"));
 	CraftButton->OnClicked.AddDynamic(this, &UCraftingWidget::HandleCraft);
 	if (UVerticalBoxSlot* CraftSlot = Cast<UVerticalBoxSlot>(OutputColumn->AddChildToVerticalBox(CraftButton)))
 	{
@@ -431,22 +474,23 @@ void UCraftingWidget::BuildLayout()
 		ButtonsSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
 	}
 
-	UButton* ClearButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ClearButton"));
-	ClearButton->SetBackgroundColor(Raised());
-	UTextBlock* ClearLabel = MakeLabel(
-		WidgetTree, TEXT("ClearLabel"), LOCTEXT("CraftClear", "VIDER"), MonoFont(11), Bone());
-	ClearButton->AddChild(ClearLabel);
+	UButton* ClearButton = MakeTextButton(
+		WidgetTree,
+		TEXT("ClearButton"),
+		LOCTEXT("CraftClear", "VIDER"),
+		MonoFont(11));
 	ClearButton->OnClicked.AddDynamic(this, &UCraftingWidget::HandleClear);
 	if (UHorizontalBoxSlot* ClearSlot = Cast<UHorizontalBoxSlot>(Buttons->AddChildToHorizontalBox(ClearButton)))
 	{
 		ClearSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
 	}
 
-	UButton* CloseButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseButton"));
-	CloseButton->SetBackgroundColor(Raised());
-	UTextBlock* CloseLabel = MakeLabel(
-		WidgetTree, TEXT("CloseLabel"), LOCTEXT("CraftClose", "FERMER"), MonoFont(11), Bone());
-	CloseButton->AddChild(CloseLabel);
+	UButton* CloseButton = MakeTextButton(
+		WidgetTree,
+		TEXT("CloseButton"),
+		LOCTEXT("CraftClose", "FERMER"),
+		MonoFont(11),
+		TEXT("ui_close"));
 	CloseButton->OnClicked.AddDynamic(this, &UCraftingWidget::HandleClose);
 	Buttons->AddChildToHorizontalBox(CloseButton);
 }

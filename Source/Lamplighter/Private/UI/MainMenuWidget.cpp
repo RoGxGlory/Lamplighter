@@ -11,6 +11,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -20,6 +21,7 @@
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 #include "World/WorldSaveSystem.h"
 
 #define LOCTEXT_NAMESPACE "LamplighterUI"
@@ -98,7 +100,7 @@ void UMainMenuWidget::BuildLayout()
 	ContinueButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleContinueClicked);
 	ContinueButton->SetVisibility(HasSavedWorlds() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 
-	UButton* NewWorldButton = MakeTextButton(LOCTEXT("NewWorld", "Nouveau monde"), TEXT("NewWorldButton"), 31);
+	UButton* NewWorldButton = MakeTextButton(LOCTEXT("NewWorld", "+  Nouveau monde"), TEXT("NewWorldButton"), 31);
 	AddColumnEntry(Column, NewWorldButton);
 	NewWorldButton->OnClicked.AddDynamic(this, &UMainMenuWidget::HandleNewWorldClicked);
 
@@ -137,8 +139,8 @@ void UMainMenuWidget::BuildLayout()
 
 	// ---------------------------------------------------------------- new world
 	NewWorldPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NewWorldPanel"));
-	NewWorldPanel->SetBrushColor(Surface());
-	NewWorldPanel->SetPadding(FMargin(56.f, 54.f));
+	NewWorldPanel->SetBrushColor(Raised() * 0.9f);
+	NewWorldPanel->SetPadding(FMargin(1.f));
 	NewWorldPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(NewWorldPanel))
 	{
@@ -148,8 +150,27 @@ void UMainMenuWidget::BuildLayout()
 		PanelSlot->SetAutoSize(true);
 	}
 
+	UBorder* NewWorldInner = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("NewWorldInner"));
+	NewWorldInner->SetBrushColor(Surface());
+	NewWorldInner->SetPadding(FMargin(56.f, 46.f));
+	NewWorldPanel->SetContent(NewWorldInner);
+
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
-	NewWorldPanel->SetContent(PanelBox);
+	NewWorldInner->SetContent(PanelBox);
+
+	USizeBox* PanelRuleSize = WidgetTree->ConstructWidget<USizeBox>(
+		USizeBox::StaticClass(), TEXT("NewWorldRuleSize"));
+	PanelRuleSize->SetHeightOverride(3.f);
+	UBorder* PanelRule = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("NewWorldRule"));
+	PanelRule->SetBrushColor(Sodium() * 0.8f);
+	PanelRuleSize->SetContent(PanelRule);
+	if (UVerticalBoxSlot* RuleSlot = Cast<UVerticalBoxSlot>(
+		PanelBox->AddChildToVerticalBox(PanelRuleSize)))
+	{
+		RuleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+	}
 
 	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PanelKicker"));
 	Kicker->SetText(LOCTEXT("NewWorldKicker", "NOUVEAU MONDE"));
@@ -180,12 +201,14 @@ void UMainMenuWidget::BuildLayout()
 
 	AddFieldLabel(LOCTEXT("WorldNameLabel", "NOM DU MONDE"));
 	NameInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("NameInput"));
+	NameInput->SetWidgetStyle(MakeTextBoxStyle(UIFont(16)));
 	NameInput->SetHintText(LOCTEXT("WorldNameHint", "Maison de verre"));
 	NameInput->SetText(LOCTEXT("WorldNameDefault", "Maison de verre"));
 	PanelBox->AddChildToVerticalBox(NameInput);
 
 	AddFieldLabel(LOCTEXT("SeedLabel", "SEED"));
 	SeedInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("SeedInput"));
+	SeedInput->SetWidgetStyle(MakeTextBoxStyle(MonoFont(14)));
 	SeedInput->SetHintText(LOCTEXT("SeedHint", "laisser vide pour tirer au hasard"));
 	SeedInput->SetText(FText::FromString(TEXT("1337")));
 	PanelBox->AddChildToVerticalBox(SeedInput);
@@ -229,7 +252,28 @@ UButton* UMainMenuWidget::MakeTextButton(const FText& Label, const TCHAR* Widget
 	Text->SetText(Label);
 	Text->SetFont(DisplayFont(FontSize, 175));
 	Text->SetColorAndOpacity(FSlateColor(TextRest()));
-	Entry->SetContent(Text);
+
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), FName(*FString::Printf(TEXT("%s_Row"), WidgetName)));
+	USizeBox* AccentSize = WidgetTree->ConstructWidget<USizeBox>(
+		USizeBox::StaticClass(), FName(*FString::Printf(TEXT("%s_Accent"), WidgetName)));
+	AccentSize->SetWidthOverride(3.f);
+	AccentSize->SetHeightOverride(20.f);
+	UBorder* Accent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Accent->SetBrushColor(Ash() * 0.22f);
+	AccentSize->SetContent(Accent);
+	if (UHorizontalBoxSlot* AccentSlot = Cast<UHorizontalBoxSlot>(
+		Row->AddChildToHorizontalBox(AccentSize)))
+	{
+		AccentSlot->SetVerticalAlignment(VAlign_Center);
+		AccentSlot->SetPadding(FMargin(0.f, 0.f, 18.f, 0.f));
+	}
+	if (UHorizontalBoxSlot* TextSlot = Cast<UHorizontalBoxSlot>(
+		Row->AddChildToHorizontalBox(Text)))
+	{
+		TextSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	Entry->SetContent(Row);
 
 	Entry->OnHovered.AddDynamic(this, &UMainMenuWidget::HandleEntryHovered);
 	Entry->OnUnhovered.AddDynamic(this, &UMainMenuWidget::HandleEntryHovered);
@@ -264,9 +308,15 @@ void UMainMenuWidget::RefreshEntryVisuals()
 		}
 
 		const bool bActive = Entry->IsHovered() || Entry->HasKeyboardFocus();
-		if (UTextBlock* Text = Cast<UTextBlock>(Entry->GetContent()))
+		if (UTextBlock* Text = Cast<UTextBlock>(
+			WidgetTree->FindWidget(FName(*(Entry->GetName() + TEXT("_Label"))))))
 		{
 			Text->SetColorAndOpacity(FSlateColor(bActive ? TextActive() : TextRest()));
+		}
+		if (UBorder* Accent = Cast<UBorder>(
+			WidgetTree->FindWidget(FName(*(Entry->GetName() + TEXT("_Accent"))))))
+		{
+			Accent->SetBrushColor(bActive ? Sodium() : Ash() * 0.22f);
 		}
 	}
 }

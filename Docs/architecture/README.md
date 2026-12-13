@@ -58,6 +58,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0046](adr-0046-native-hud-over-legacy-blueprint.md) | Native quick-slot HUD over the legacy Blueprint HUD | Accepted | 2026-12-13 |
 | [0047](adr-0047-native-reticle-block-tooltip.md) | Native reticle and block tooltip replace WB_HUD | Accepted | 2026-12-13 |
 | [0048](adr-0048-retire-legacy-hud.md) | Retire the legacy Blueprint HUD and move placement to C++ | Accepted | 2026-12-13 |
+| [0049](adr-0049-shared-native-ui-kit.md) | Shared native UI kit for panels, buttons and controls | Accepted | 2026-12-13 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
 > 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.

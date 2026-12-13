@@ -10,6 +10,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Slider.h"
+#include "Components/SizeBox.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -17,6 +18,7 @@
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 
 #define LOCTEXT_NAMESPACE "LamplighterUI"
 
@@ -75,7 +77,8 @@ void USettingsWidget::BuildLayout()
 	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	Panel->SetBrushColor(Surface());
 	Panel->SetPadding(FMargin(56.f, 54.f));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
+	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -85,15 +88,16 @@ void USettingsWidget::BuildLayout()
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
 	Panel->SetContent(PanelBox);
 
-	// --- sodium rail (3px leading edge) ---
-	// Drawn as a thin border on the left; implemented as a separate widget for clarity.
-	UBorder* Rail = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SodiumRail"));
-	Rail->SetBrushColor(Sodium());
-	if (UCanvasPanelSlot* RailSlot = Root->AddChildToCanvas(Rail))
+	// --- sodium header rule (inside the panel) ---
+	USizeBox* RuleSize = WidgetTree->ConstructWidget<USizeBox>(
+		USizeBox::StaticClass(), TEXT("SodiumRuleSize"));
+	RuleSize->SetHeightOverride(3.0f);
+	UBorder* Rule = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SodiumRule"));
+	Rule->SetBrushColor(Sodium() * 0.8f);
+	RuleSize->SetContent(Rule);
+	if (UVerticalBoxSlot* RuleSlot = Cast<UVerticalBoxSlot>(PanelBox->AddChildToVerticalBox(RuleSize)))
 	{
-		RailSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		RailSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		RailSlot->SetOffsets(FMargin(-420.f, -200.f, 3.f, 400.f));
+		RuleSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
 	}
 
 	// --- kicker ---
@@ -159,13 +163,11 @@ void USettingsWidget::BuildLayout()
 		ActionsSlot->SetPadding(FMargin(0.f, 40.f, 0.f, 0.f));
 	}
 
-	UButton* BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BackButton"));
-	BackButton->SetStyle(MakeFlatButton());
-	UTextBlock* BackText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	BackText->SetText(LOCTEXT("Back", "RETOUR"));
-	BackText->SetFont(UIFont(17));
-	BackText->SetColorAndOpacity(FSlateColor(TextRest()));
-	BackButton->SetContent(BackText);
+	UButton* BackButton = MakeTextButton(
+		WidgetTree,
+		TEXT("BackButton"),
+		LOCTEXT("Back", "←  RETOUR"),
+		UIFont(17));
 	BackButton->OnClicked.AddDynamic(this, &USettingsWidget::HandleBackClicked);
 	if (UHorizontalBoxSlot* BackSlot = Actions->AddChildToHorizontalBox(BackButton))
 	{
@@ -180,7 +182,7 @@ UButton* USettingsWidget::MakeTabButton(const FText& Label, int32 PageIndex)
 	using namespace LamplighterUI;
 
 	UButton* Tab = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*FString::Printf(TEXT("Tab%d"), PageIndex)));
-	Tab->SetStyle(MakeFlatButton());
+	Tab->SetStyle(MakeButtonStyle());
 
 	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	Text->SetText(Label);
@@ -253,6 +255,7 @@ USlider* USettingsWidget::MakeSlider(UVerticalBox* Container, const FText& Label
 	}
 
 	USlider* Slider = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass());
+	Slider->SetWidgetStyle(MakeSliderStyle());
 	Slider->SetMinValue(Min);
 	Slider->SetMaxValue(Max);
 	Slider->SetValue(Value);
@@ -286,6 +289,7 @@ UCheckBox* USettingsWidget::MakeToggle(UVerticalBox* Container, const FText& Lab
 	}
 
 	UCheckBox* Toggle = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass());
+	Toggle->SetWidgetStyle(MakeCheckBoxStyle());
 	Toggle->SetIsChecked(Value);
 	if (UHorizontalBoxSlot* ToggleSlot = Row->AddChildToHorizontalBox(Toggle))
 	{
@@ -310,6 +314,11 @@ UComboBoxString* USettingsWidget::MakeDropdown(UVerticalBox* Container, const FT
 	}
 
 	UComboBoxString* Combo = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass());
+	PRAGMA_DISABLE_DEPRECATION_WARNINGS
+	Combo->Font = UIFont(15);
+	Combo->ForegroundColor = FSlateColor(Bone());
+	PRAGMA_ENABLE_DEPRECATION_WARNINGS
+	Combo->SetWidgetStyle(MakeComboBoxStyle());
 	for (const FString& Opt : Options)
 	{
 		Combo->AddOption(Opt);

@@ -18,6 +18,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/ItemRegistry.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 #include "WorldGenerator.h"
 
 namespace
@@ -71,7 +72,8 @@ void UContainerWidget::BuildLayout()
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	Panel->SetBrushColor(Surface());
 	Panel->SetPadding(FMargin(32.f, 28.f));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
+	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -100,7 +102,43 @@ void UContainerWidget::BuildLayout()
 	TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Title"));
 	TitleText->SetFont(DisplayFont(26, 36));
 	TitleText->SetColorAndOpacity(FSlateColor(Bone()));
-	Box->AddChildToVerticalBox(TitleText);
+
+	UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("TitleRow"));
+	Box->AddChildToVerticalBox(TitleRow);
+
+	if (UTexture2D* BarrelIcon = AChunkActor::GetBlockIconTexture(20))
+	{
+		USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>(
+			USizeBox::StaticClass(), TEXT("ContainerIconSize"));
+		IconSize->SetWidthOverride(22.0f);
+		IconSize->SetHeightOverride(22.0f);
+		UImage* Icon = WidgetTree->ConstructWidget<UImage>(
+			UImage::StaticClass(), TEXT("ContainerIcon"));
+		Icon->SetBrushFromTexture(BarrelIcon, false);
+		IconSize->SetContent(Icon);
+		if (UHorizontalBoxSlot* IconSlot = Cast<UHorizontalBoxSlot>(
+			TitleRow->AddChildToHorizontalBox(IconSize)))
+		{
+			IconSlot->SetVerticalAlignment(VAlign_Center);
+			IconSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		}
+	}
+
+	if (UHorizontalBoxSlot* TitleSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(TitleText)))
+	{
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	UButton* HeaderClose = MakeCloseButton(WidgetTree, TEXT("ContainerHeaderClose"));
+	HeaderClose->OnClicked.AddDynamic(this, &UContainerWidget::HandleClose);
+	if (UHorizontalBoxSlot* CloseSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(HeaderClose)))
+	{
+		CloseSlot->SetHorizontalAlignment(HAlign_Right);
+		CloseSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
 	SubtitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Subtitle"));
 	SubtitleText->SetText(LOCTEXT("ContainerSubtitle", "CONTENEUR"));
@@ -128,27 +166,24 @@ void UContainerWidget::BuildLayout()
 		ButtonsSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
 	}
 
-	TakeAllButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("TakeAllButton"));
-	TakeAllButton->SetBackgroundColor(Raised());
+	TakeAllButton = MakeTextButton(
+		WidgetTree,
+		TEXT("TakeAllButton"),
+		LOCTEXT("ContainerTakeAll", "TOUT PRENDRE"),
+		MonoFont(11));
 	TakeAllButton->OnClicked.AddDynamic(this, &UContainerWidget::HandleTakeAll);
-	UTextBlock* TakeLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	TakeLabel->SetText(LOCTEXT("ContainerTakeAll", "TOUT PRENDRE"));
-	TakeLabel->SetFont(MonoFont(11));
-	TakeLabel->SetColorAndOpacity(FSlateColor(Bone()));
-	TakeAllButton->AddChild(TakeLabel);
 	if (UHorizontalBoxSlot* TakeSlot = Cast<UHorizontalBoxSlot>(Buttons->AddChildToHorizontalBox(TakeAllButton)))
 	{
 		TakeSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
 	}
 
-	CloseButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseButton"));
-	CloseButton->SetBackgroundColor(Raised());
+	CloseButton = MakeTextButton(
+		WidgetTree,
+		TEXT("CloseButton"),
+		LOCTEXT("ContainerClose", "FERMER"),
+		MonoFont(11),
+		TEXT("ui_close"));
 	CloseButton->OnClicked.AddDynamic(this, &UContainerWidget::HandleClose);
-	UTextBlock* CloseLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	CloseLabel->SetText(LOCTEXT("ContainerClose", "FERMER"));
-	CloseLabel->SetFont(MonoFont(11));
-	CloseLabel->SetColorAndOpacity(FSlateColor(Bone()));
-	CloseButton->AddChild(CloseLabel);
 	Buttons->AddChildToHorizontalBox(CloseButton);
 }
 
@@ -315,13 +350,11 @@ void UContainerWidget::RefreshRows()
 			CountSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
 		}
 
-		UButton* TakeButton = WidgetTree->ConstructWidget<UButton>();
-		TakeButton->SetBackgroundColor(Raised());
-		UTextBlock* TakeLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		TakeLabel->SetText(LOCTEXT("ContainerTakeOne", "PRENDRE"));
-		TakeLabel->SetFont(MonoFont(10));
-		TakeLabel->SetColorAndOpacity(FSlateColor(Bone()));
-		TakeButton->AddChild(TakeLabel);
+		UButton* TakeButton = MakeCompactButton(
+			WidgetTree,
+			FName(*FString::Printf(TEXT("TakeButton_%d"), StackIndex)),
+			LOCTEXT("ContainerTakeOne", "PRENDRE"),
+			MonoFont(10));
 
 		UContainerStackProxy* Proxy = NewObject<UContainerStackProxy>(this);
 		Proxy->Owner = this;

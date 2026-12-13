@@ -135,6 +135,9 @@ private:
 	};
 
 	void BuildLayout();
+
+	UFUNCTION()
+	void HandleCloseClicked();
 	void BuildHandCrafting(class UVerticalBox* Parent);
 	void BuildDragGhost();
 	void RefreshHandCrafting();

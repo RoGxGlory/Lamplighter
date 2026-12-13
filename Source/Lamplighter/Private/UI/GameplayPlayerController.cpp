@@ -101,6 +101,7 @@ void AGameplayPlayerController::BeginPlay()
 	{
 		InventoryWidget->AddToViewport(40);
 		InventoryWidget->SetVisibility(ESlateVisibility::Collapsed);
+		InventoryWidget->OnClosed.AddDynamic(this, &AGameplayPlayerController::HandleInventoryClosed);
 	}
 
 	FurnaceWidget = CreateWidget<UFurnaceWidget>(this, UFurnaceWidget::StaticClass());
@@ -419,6 +420,30 @@ void AGameplayPlayerController::ToggleInventory()
 	HandleInventoryPressed();
 }
 
+void AGameplayPlayerController::DebugPauseMenu()
+{
+	if (PauseWidget)
+	{
+		PauseWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+	if (SettingsWidget)
+	{
+		SettingsWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void AGameplayPlayerController::DebugSettingsPanel()
+{
+	if (PauseWidget)
+	{
+		PauseWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+	if (SettingsWidget)
+	{
+		SettingsWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
 void AGameplayPlayerController::HandleInventoryPressed()
 {
 	if (bInventoryOpen)
@@ -428,6 +453,14 @@ void AGameplayPlayerController::HandleInventoryPressed()
 	else
 	{
 		ShowInventory();
+	}
+}
+
+void AGameplayPlayerController::HandleInventoryClosed()
+{
+	if (bInventoryOpen)
+	{
+		HideInventory();
 	}
 }
 

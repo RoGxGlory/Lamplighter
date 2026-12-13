@@ -11,6 +11,7 @@
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 
 #define LOCTEXT_NAMESPACE "LamplighterUI"
 
@@ -69,7 +70,8 @@ void UPauseWidget::BuildLayout()
 	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	Panel->SetBrushColor(Surface());
 	Panel->SetPadding(FMargin(56.f, 54.f));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
+	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -115,18 +117,11 @@ void UPauseWidget::BuildLayout()
 
 UButton* UPauseWidget::MakeTextButton(const FText& Label, const TCHAR* WidgetName)
 {
-	using namespace LamplighterUI;
-
-	UButton* Entry = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), FName(WidgetName));
-	Entry->SetStyle(MakeFlatButtonP());
-
-	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(*FString::Printf(TEXT("%s_Label"), WidgetName)));
-	Text->SetText(Label);
-	Text->SetFont(UIFont(17));
-	Text->SetColorAndOpacity(FSlateColor(TextRest()));
-	Entry->SetContent(Text);
-
-	return Entry;
+	return LamplighterUI::MakeTextButton(
+		WidgetTree,
+		FName(WidgetName),
+		Label,
+		LamplighterUI::UIFont(17));
 }
 
 void UPauseWidget::HandleResumeClicked()

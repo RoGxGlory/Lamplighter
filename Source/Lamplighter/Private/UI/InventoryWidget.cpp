@@ -27,6 +27,7 @@
 #include "PlayerVitalSystem.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 #include "UI/RecipeBookWidget.h"
 #include "UI/ThreatRules.h"
 #include "WorldGenerator.h"
@@ -322,7 +323,7 @@ void UInventoryWidget::BuildLayout()
 	UBorder* PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
 	PanelBorder->SetBrushColor(Surface());
 	PanelBorder->SetPadding(FMargin(36.f, 30.f));
-	ThreatBorder->SetContent(PanelBorder);
+	ThreatBorder->SetContent(FramePanel(WidgetTree, PanelBorder, TEXT("PanelFrame")));
 	Panel = PanelBorder;
 
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
@@ -350,7 +351,24 @@ void UInventoryWidget::BuildLayout()
 	Title->SetText(LOCTEXT("InventoryTitle", "INVENTAIRE"));
 	Title->SetFont(DisplayFont(26, 36));
 	Title->SetColorAndOpacity(FSlateColor(Bone()));
-	PanelBox->AddChildToVerticalBox(Title);
+
+	UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("TitleRow"));
+	PanelBox->AddChildToVerticalBox(TitleRow);
+	if (UHorizontalBoxSlot* TitleSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(Title)))
+	{
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	UButton* HeaderClose = MakeCloseButton(WidgetTree, TEXT("InventoryClose"));
+	HeaderClose->OnClicked.AddDynamic(this, &UInventoryWidget::HandleCloseClicked);
+	if (UHorizontalBoxSlot* CloseSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(HeaderClose)))
+	{
+		CloseSlot->SetHorizontalAlignment(HAlign_Right);
+		CloseSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
 	UHorizontalBox* Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Body"));
 	if (UVerticalBoxSlot* BodySlot = Cast<UVerticalBoxSlot>(PanelBox->AddChildToVerticalBox(Body)))
@@ -521,7 +539,17 @@ void UInventoryWidget::BuildHandCrafting(UVerticalBox* Parent)
 	OutputSize->SetHeightOverride(52.f);
 	CraftOutputIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CraftOutputIcon"));
 	CraftOutputIcon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.25f));
-	OutputSize->SetContent(CraftOutputIcon);
+	UBorder* OutputFrame = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("CraftOutputFrame"));
+	OutputFrame->SetBrushColor(Raised());
+	OutputFrame->SetPadding(FMargin(1.f));
+	UBorder* OutputFill = WidgetTree->ConstructWidget<UBorder>(
+		UBorder::StaticClass(), TEXT("CraftOutputFill"));
+	OutputFill->SetBrushColor(Surface() * 1.3f);
+	OutputFill->SetPadding(FMargin(5.f));
+	OutputFill->SetContent(CraftOutputIcon);
+	OutputFrame->SetContent(OutputFill);
+	OutputSize->SetContent(OutputFrame);
 	OutputColumn->AddChildToVerticalBox(OutputSize);
 
 	CraftOutputText = WidgetTree->ConstructWidget<UTextBlock>(
@@ -531,15 +559,13 @@ void UInventoryWidget::BuildHandCrafting(UVerticalBox* Parent)
 	CraftOutputText->SetColorAndOpacity(FSlateColor(TextRest()));
 	OutputColumn->AddChildToVerticalBox(CraftOutputText);
 
-	CraftButton = WidgetTree->ConstructWidget<UButton>(
-		UButton::StaticClass(), TEXT("CraftButton"));
-	CraftButton->SetBackgroundColor(Raised());
+	CraftButton = MakeCompactButton(
+		WidgetTree,
+		TEXT("CraftButton"),
+		LOCTEXT("InventoryCraftButton", "FABRIQUER"),
+		MonoFont(10),
+		TEXT("ui_craft"));
 	CraftButton->SetIsEnabled(false);
-	UTextBlock* CraftLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	CraftLabel->SetText(LOCTEXT("InventoryCraftButton", "FABRIQUER"));
-	CraftLabel->SetFont(MonoFont(10));
-	CraftLabel->SetColorAndOpacity(FSlateColor(Bone()));
-	CraftButton->AddChild(CraftLabel);
 	CraftButton->OnClicked.AddDynamic(this, &UInventoryWidget::HandleCraftButton);
 	if (UVerticalBoxSlot* ButtonSlot = Cast<UVerticalBoxSlot>(OutputColumn->AddChildToVerticalBox(CraftButton)))
 	{
@@ -1466,6 +1492,11 @@ void UInventoryWidget::NativeTick(const FGeometry& MyGeometry, const float InDel
 		ThreatUpdateAccumulator = 0.0f;
 		UpdateThreat(ThreatDelta);
 	}
+}
+
+void UInventoryWidget::HandleCloseClicked()
+{
+	OnClosed.Broadcast();
 }
 
 #undef LOCTEXT_NAMESPACE

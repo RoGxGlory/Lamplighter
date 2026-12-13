@@ -82,6 +82,14 @@ public:
 	UFUNCTION(Exec)
 	void ToggleInventory();
 
+	/** Bench/debug: show the pause panel without pausing the world (screenshots). */
+	UFUNCTION(Exec)
+	void DebugPauseMenu();
+
+	/** Bench/debug: show the settings panel without pausing the world (screenshots). */
+	UFUNCTION(Exec)
+	void DebugSettingsPanel();
+
 	/** Native quick-slot HUD created by this controller; null before BeginPlay. */
 	UQuickSlotsWidget* GetQuickSlotsWidget() const { return QuickSlotsWidget; }
 
@@ -105,6 +113,9 @@ protected:
 
 	UFUNCTION()
 	void HandleInventoryPressed();
+
+	UFUNCTION()
+	void HandleInventoryClosed();
 
 	UFUNCTION()
 	void HandlePlacePressed();

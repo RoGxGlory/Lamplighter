@@ -16,6 +16,7 @@
 #include "Items/ItemRegistry.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/LamplighterUIStyle.h"
+#include "UI/UiKit.h"
 
 namespace
 {
@@ -87,15 +88,51 @@ void URecipeBookWidget::BuildLayout()
 		UVerticalBox::StaticClass(), TEXT("RecipeBookRoot"));
 	WidgetTree->RootWidget = RootBox;
 
-	RootBox->AddChildToVerticalBox(MakeBookLabel(
-		WidgetTree, LOCTEXT("RecipeBookTitle", "RECETTES"), MonoFont(10), Ash()));
+	UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("RecipeBookTitleRow"));
+	RootBox->AddChildToVerticalBox(TitleRow);
+	if (UWidget* BookGlyph = MakeBookGlyph(WidgetTree, TEXT("RecipeBookIcon"), 16.0f))
+	{
+		if (UHorizontalBoxSlot* GlyphSlot = Cast<UHorizontalBoxSlot>(
+			TitleRow->AddChildToHorizontalBox(BookGlyph)))
+		{
+			GlyphSlot->SetVerticalAlignment(VAlign_Center);
+			GlyphSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		}
+	}
+	UTextBlock* BookTitle = MakeBookLabel(
+		WidgetTree, LOCTEXT("RecipeBookTitle", "RECETTES"), MonoFont(10), Ash());
+	if (UHorizontalBoxSlot* TitleSlot = Cast<UHorizontalBoxSlot>(
+		TitleRow->AddChildToHorizontalBox(BookTitle)))
+	{
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
-	FilterButton = WidgetTree->ConstructWidget<UButton>(
-		UButton::StaticClass(), TEXT("RecipeBookFilter"));
-	FilterButton->SetBackgroundColor(Raised());
-	FilterText = MakeBookLabel(
-		WidgetTree, LOCTEXT("RecipeBookAll", "TOUT"), MonoFont(9), Bone());
-	FilterButton->AddChild(FilterText);
+	FilterButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RecipeBookFilter"));
+	FilterButton->SetStyle(MakeButtonStyle());
+	UHorizontalBox* FilterRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("RecipeBookFilter_Row"));
+	if (UWidget* FilterGlyph = MakeFilterGlyph(WidgetTree, TEXT("RecipeBookFilterGlyph")))
+	{
+		if (UHorizontalBoxSlot* GlyphSlot = Cast<UHorizontalBoxSlot>(
+			FilterRow->AddChildToHorizontalBox(FilterGlyph)))
+		{
+			GlyphSlot->SetVerticalAlignment(VAlign_Center);
+			GlyphSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		}
+	}
+	FilterText = WidgetTree->ConstructWidget<UTextBlock>(
+		UTextBlock::StaticClass(), TEXT("RecipeBookFilter_Label"));
+	FilterText->SetText(LOCTEXT("RecipeBookAll", "TOUT"));
+	FilterText->SetFont(MonoFont(9));
+	FilterText->SetColorAndOpacity(FSlateColor(Bone()));
+	if (UHorizontalBoxSlot* FilterTextSlot = Cast<UHorizontalBoxSlot>(
+		FilterRow->AddChildToHorizontalBox(FilterText)))
+	{
+		FilterTextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		FilterTextSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	FilterButton->SetContent(FilterRow);
 	FilterButton->OnClicked.AddDynamic(this, &URecipeBookWidget::HandleToggleFilter);
 	if (UVerticalBoxSlot* FilterSlot = Cast<UVerticalBoxSlot>(
 		RootBox->AddChildToVerticalBox(FilterButton)))
@@ -110,6 +147,7 @@ void URecipeBookWidget::BuildLayout()
 	ScrollSizeBox->SetHeightOverride(BookSize.Y);
 	RecipeScroll = WidgetTree->ConstructWidget<UScrollBox>(
 		UScrollBox::StaticClass(), TEXT("RecipeBookScroll"));
+	RecipeScroll->SetWidgetBarStyle(MakeScrollBarStyle());
 	ScrollSizeBox->SetContent(RecipeScroll);
 	if (UVerticalBoxSlot* ScrollSlot = Cast<UVerticalBoxSlot>(
 		RootBox->AddChildToVerticalBox(ScrollSizeBox)))
@@ -233,7 +271,8 @@ void URecipeBookWidget::RefreshBook()
 	for (const FRecipeRow& Row : Rows)
 	{
 		UButton* RowButton = WidgetTree->ConstructWidget<UButton>();
-		RowButton->SetBackgroundColor(Row.bCraftable ? Raised() : Surface());
+		RowButton->SetStyle(MakeButtonStyle());
+		RowButton->SetBackgroundColor(FLinearColor::White);
 
 		UHorizontalBox* Content = WidgetTree->ConstructWidget<UHorizontalBox>();
 		RowButton->AddChild(Content);

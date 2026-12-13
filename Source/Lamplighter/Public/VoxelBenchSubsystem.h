@@ -178,6 +178,7 @@ private:
 
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
+	bool bBenchMenuShots = false;
 
 	bool bBenchSetupApplied = false;
 
