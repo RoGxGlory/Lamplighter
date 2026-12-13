@@ -5,6 +5,7 @@
 #include "Combat/CombatCueRules.h"
 #include "Combat/CombatCueSubsystem.h"
 #include "Combat/DeathPipelineSubsystem.h"
+#include "Components/InputComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -13,7 +14,7 @@
 #include "UI/ContainerWidget.h"
 #include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
-#include "UI/QuickSlotCountOverlay.h"
+#include "UI/QuickSlotsWidget.h"
 #include "UI/GameSettingsSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
@@ -21,6 +22,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
+#include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -120,12 +122,11 @@ void AGameplayPlayerController::BeginPlay()
 		CraftingWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
-	QuickSlotCountOverlay = CreateWidget<UQuickSlotCountOverlay>(
-		this, UQuickSlotCountOverlay::StaticClass());
-	if (QuickSlotCountOverlay)
+	QuickSlotsWidget = CreateWidget<UQuickSlotsWidget>(this, UQuickSlotsWidget::StaticClass());
+	if (QuickSlotsWidget)
 	{
-		// Above the Blueprint HUD, below the interactive panels.
-		QuickSlotCountOverlay->AddToViewport(30);
+		// Above the world and the legacy Blueprint HUD, below the interactive panels.
+		QuickSlotsWidget->AddToViewport(30);
 	}
 
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());
@@ -295,6 +296,18 @@ void AGameplayPlayerController::SetupInputComponent()
 			EIC->BindAction(PlaceAction, ETriggerEvent::Started, this, &AGameplayPlayerController::HandlePlacePressed);
 		}
 	}
+
+	// Raw number keys: the native quick-slot HUD owns selection, even when the legacy Blueprint
+	// widget is hidden. BindKey is safe alongside Enhanced Input because 1-9 are not mapped.
+	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot1);
+	InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot2);
+	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot3);
+	InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot4);
+	InputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot5);
+	InputComponent->BindKey(EKeys::Six, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot6);
+	InputComponent->BindKey(EKeys::Seven, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot7);
+	InputComponent->BindKey(EKeys::Eight, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot8);
+	InputComponent->BindKey(EKeys::Nine, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot9);
 }
 
 void AGameplayPlayerController::HandlePausePressed()
@@ -478,9 +491,9 @@ void AGameplayPlayerController::HandlePlacePressed()
 	// Determine the block to place from the selected quick slot.
 	uint8 BlockToPlace = 0;
 	{
-		UUserWidget* QuickSlotsWidget = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(GetPawn());
-		const int32 SelectedSlot = QuickSlotsWidget
-			? UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(QuickSlotsWidget)
+		UUserWidget* QuickSlotsHud = UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(GetPawn());
+		const int32 SelectedSlot = QuickSlotsHud
+			? UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(QuickSlotsHud)
 			: 0;
 		const FQuickSlotData SlotData =
 			UQuickSlotsInventorySystem::GetQuickSlotData(SelectedSlot);
@@ -517,3 +530,30 @@ bool AGameplayPlayerController::TryMeleeAttack()
 		: nullptr;
 	return Vitals && Vitals->TryMeleeAttack();
 }
+
+void AGameplayPlayerController::SelectQuickSlotByIndex(const int32 SlotIndex)
+{
+	if (UQuickSlotsWidget* HUD = GetQuickSlotsWidget())
+	{
+		UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(HUD, SlotIndex);
+	}
+}
+
+bool AGameplayPlayerController::IsAnyPanelOpen() const
+{
+	return bInventoryOpen
+		|| bIsPaused
+		|| (FurnaceWidget && FurnaceWidget->IsVisible())
+		|| (ContainerWidget && ContainerWidget->IsVisible())
+		|| (CraftingWidget && CraftingWidget->IsVisible());
+}
+
+void AGameplayPlayerController::HandleQuickSlot1() { SelectQuickSlotByIndex(0); }
+void AGameplayPlayerController::HandleQuickSlot2() { SelectQuickSlotByIndex(1); }
+void AGameplayPlayerController::HandleQuickSlot3() { SelectQuickSlotByIndex(2); }
+void AGameplayPlayerController::HandleQuickSlot4() { SelectQuickSlotByIndex(3); }
+void AGameplayPlayerController::HandleQuickSlot5() { SelectQuickSlotByIndex(4); }
+void AGameplayPlayerController::HandleQuickSlot6() { SelectQuickSlotByIndex(5); }
+void AGameplayPlayerController::HandleQuickSlot7() { SelectQuickSlotByIndex(6); }
+void AGameplayPlayerController::HandleQuickSlot8() { SelectQuickSlotByIndex(7); }
+void AGameplayPlayerController::HandleQuickSlot9() { SelectQuickSlotByIndex(8); }

@@ -28,6 +28,8 @@
 #include "UI/ContainerWidget.h"
 #include "UI/CraftingWidget.h"
 #include "UI/GameplayPlayerController.h"
+#include "UI/QuickSlotsWidget.h"
+#include "Blueprint/WidgetTree.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "Stats/Stats.h"
@@ -155,6 +157,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchIconGallery = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGallery"));
 	bBenchIconGalleryBlocks = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGalleryBlocks"));
+	bBenchDumpHud = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchDumpHud"));
 	bBenchCraftTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftTest"));
 	bBenchCraftDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftDrag"));
 	bBenchCraftSplit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftSplit"));
@@ -714,10 +717,74 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("hud-items"), true, false);
 	}
+	if (bBenchDumpHud && Rows.Num() == 100)
+	{
+		for (TObjectIterator<UUserWidget> It; It; ++It)
+		{
+			UUserWidget* Widget = *It;
+			if (!Widget || !Widget->IsInViewport() || Widget->GetWorld() != GetWorld())
+			{
+				continue;
+			}
+			const FString ClassName = Widget->GetClass()->GetName();
+			UE_LOG(LogVoxelBench, Display, TEXT("HUDROOT %s"), *ClassName);
+			if (!ClassName.Contains(TEXT("WB_HUD"))
+				&& !ClassName.Contains(TEXT("WB_QuickSlots"))
+				&& !ClassName.Contains(TEXT("UI_Horror")))
+			{
+				continue;
+			}
+
+			UE_LOG(LogVoxelBench, Display, TEXT("HUDTREE %s"), *ClassName);
+			if (Widget->WidgetTree)
+			{
+				Widget->WidgetTree->ForEachWidgetAndDescendants([](UWidget* Child)
+				{
+					if (Child)
+					{
+						UE_LOG(LogVoxelBench, Display,
+							TEXT("  HUDWIDGET %s :: %s :: visible=%d"),
+							*Child->GetName(), *Child->GetClass()->GetName(),
+							Child->IsVisible() ? 1 : 0);
+					}
+				});
+			}
+		}
+	}
+
 	if (bBenchIconGallery && Rows.Num() == 200)
 	{
 		UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: requesting screenshot at row 200."));
 		FScreenshotRequest::RequestScreenshot(TEXT("icon-gallery"), true, false);
+	}
+	if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Rows.Num() == 150)
+	{
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+		{
+			if (UQuickSlotsWidget* HUD = GameplayPC->GetQuickSlotsWidget())
+			{
+				UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(HUD, 2);
+				UE_LOG(LogVoxelBench, Display, TEXT("IconGallery: native HUD selection set to slot 3."));
+			}
+		}
+	}
+	if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Rows.Num() == 220)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (GameplayPC->IsAnyPanelOpen())
+			{
+				GameplayPC->ToggleInventory();
+			}
+		}
+	}
+	if ((bBenchIconGallery || bBenchIconGalleryBlocks) && Rows.Num() == 240)
+	{
+		FScreenshotRequest::RequestScreenshot(
+			bBenchIconGalleryBlocks ? TEXT("icon-gallery-blocks-hud") : TEXT("icon-gallery-hud"),
+			true, false);
 	}
 	if (bBenchIconGalleryBlocks && Rows.Num() == 200)
 	{

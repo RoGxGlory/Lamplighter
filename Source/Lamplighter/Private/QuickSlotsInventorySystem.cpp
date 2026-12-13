@@ -12,6 +12,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
+#include "UI/GameplayPlayerController.h"
+#include "UI/QuickSlotsWidget.h"
 #include "UObject/UObjectIterator.h"
 
 // Static inventory tracking for the player's 9 quickslots
@@ -66,6 +68,19 @@ UUserWidget* UQuickSlotsInventorySystem::ResolveQuickSlotsWidget(AActor* PlayerA
 	if (!PlayerActor)
 	{
 		return nullptr;
+	}
+
+	// 0. The native HUD created by the gameplay controller owns the quick slots. The legacy
+	// Blueprint widget stays alive for its input graph but is hidden.
+	if (const APawn* Pawn = Cast<APawn>(PlayerActor))
+	{
+		if (const AGameplayPlayerController* PC = Cast<AGameplayPlayerController>(Pawn->GetController()))
+		{
+			if (UQuickSlotsWidget* NativeHud = PC->GetQuickSlotsWidget())
+			{
+				return NativeHud;
+			}
+		}
 	}
 
 	UWorld* World = PlayerActor->GetWorld();

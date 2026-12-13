@@ -146,6 +146,9 @@ private:
 	/** Fill the nine quick slots with the crafted/power blocks and capture their icons. */
 	bool bBenchIconGalleryBlocks = false;
 
+	/** Dump the live WB_HUD / WB_QuickSlots widget trees to the log. */
+	bool bBenchDumpHud = false;
+
 	/** Place four planks in the crafting grid and capture the panel. */
 	bool bBenchCraftTest = false;
 

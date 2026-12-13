@@ -1295,6 +1295,29 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Not yet**: migrate the PNGs to imported UTexture2D assets (`IconPath`) for shipping
   compression; tool/status/HUD-chrome art and container/furnace header art remain default.
 
+### 39. Native quick-slot HUD (UI-01g)
+
+- **Widget**: `UQuickSlotsWidget` builds the hotbar natively: nine 48 px slots, 2 px gaps, a 1 px
+  framed dark plaque, 34 px icons, mono counts, a 2 px sodium selection ring (no glow), the
+  selected item name and the 4 s 1.000 → 1.008 breathing scale. It is hit-test invisible and
+  reads `UQuickSlotsInventorySystem` every 0.15 s; it owns no gameplay state.
+- **Reflection bridge**: the widget exposes `SelectedID` (`int32`), a `SelectedSlotID` UFUNCTION,
+  an `ItemImages` array and widgets named `ImageItem1..9`, `Count1..9`, `ItemName`, so the existing
+  `RefreshQuickSlotVisual` / `SetSelectedQuickSlotIndex` / `GetSelectedQuickSlotIndex` code works
+  unchanged. `ResolveQuickSlotsWidget` prefers the controller's native HUD.
+- **Legacy Blueprint**: `WB_QuickSlots` stays alive at render opacity 0 (its input/selection graph
+  still ticks), scanned once per second by the native HUD. Number keys 1–9 are also bound on
+  `AGameplayPlayerController` and routed through `SetSelectedQuickSlotIndex`.
+- **D10 bar removal**: `UI_Horror` (a single legacy health/stamina bar) is collapsed by the same
+  scan; damage feedback remains the `UCombatFeedbackWidget` vignette. `UQuickSlotCountOverlay` is
+  no longer created; the native HUD draws counts.
+- **Debug**: `-VoxelBenchDumpHud` logs every viewport widget class plus the `WB_HUD`,
+  `WB_QuickSlots` and `UI_Horror` child trees.
+- **Tests/evidence**: `Lamplighter.UI.QuickSlotHudContract` (reflection names, nine slots,
+  hit-test-invisible default); suite **106/106**. Evidence
+  `production/evidence/ui-01g-native-hud-2026-12-13.md`; ADR-0046.
+- **Not yet**: native reticle and block tooltip (still `WB_HUD`), subtitles, light/fuel arc.
+
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on

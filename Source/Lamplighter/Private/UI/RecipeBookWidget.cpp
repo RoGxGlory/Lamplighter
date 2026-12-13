@@ -238,18 +238,18 @@ void URecipeBookWidget::RefreshBook()
 		UHorizontalBox* Content = WidgetTree->ConstructWidget<UHorizontalBox>();
 		RowButton->AddChild(Content);
 
-		USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
-		IconSize->SetWidthOverride(24.f);
-		IconSize->SetHeightOverride(24.f);
+		USizeBox* IconBox = WidgetTree->ConstructWidget<USizeBox>();
+		IconBox->SetWidthOverride(24.f);
+		IconBox->SetHeightOverride(24.f);
 		UImage* Icon = WidgetTree->ConstructWidget<UImage>();
 		if (UTexture2D* Texture = FItemRegistry::Get().GetIcon(Row.Recipe.OutputItemID))
 		{
 			Icon->SetBrushFromTexture(Texture, false);
 		}
 		Icon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, Row.bCraftable ? 1.f : 0.35f));
-		IconSize->SetContent(Icon);
+		IconBox->SetContent(Icon);
 		if (UHorizontalBoxSlot* IconSlot = Cast<UHorizontalBoxSlot>(
-			Content->AddChildToHorizontalBox(IconSize)))
+			Content->AddChildToHorizontalBox(IconBox)))
 		{
 			IconSlot->SetVerticalAlignment(VAlign_Center);
 			IconSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));

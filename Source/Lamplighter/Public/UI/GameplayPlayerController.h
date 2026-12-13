@@ -15,7 +15,7 @@ class UCombatFeedbackWidget;
 class UFurnaceWidget;
 class UContainerWidget;
 class UCraftingWidget;
-class UQuickSlotCountOverlay;
+class UQuickSlotsWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 
@@ -81,6 +81,12 @@ public:
 	UFUNCTION(Exec)
 	void ToggleInventory();
 
+	/** Native quick-slot HUD created by this controller; null before BeginPlay. */
+	UQuickSlotsWidget* GetQuickSlotsWidget() const { return QuickSlotsWidget; }
+
+	/** True while an interactive panel (inventory, crafting, furnace, container, pause) is open. */
+	bool IsAnyPanelOpen() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -101,6 +107,18 @@ protected:
 
 	UFUNCTION()
 	void HandlePlacePressed();
+
+	/** Number keys 1-9 select the matching quick slot on the native HUD. */
+	void SelectQuickSlotByIndex(int32 SlotIndex);
+	void HandleQuickSlot1();
+	void HandleQuickSlot2();
+	void HandleQuickSlot3();
+	void HandleQuickSlot4();
+	void HandleQuickSlot5();
+	void HandleQuickSlot6();
+	void HandleQuickSlot7();
+	void HandleQuickSlot8();
+	void HandleQuickSlot9();
 
 	void ShowInventory();
 	void HideInventory();
@@ -139,7 +157,7 @@ protected:
 	TObjectPtr<UCraftingWidget> CraftingWidget;
 
 	UPROPERTY()
-	TObjectPtr<UQuickSlotCountOverlay> QuickSlotCountOverlay;
+	TObjectPtr<UQuickSlotsWidget> QuickSlotsWidget;
 
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;
