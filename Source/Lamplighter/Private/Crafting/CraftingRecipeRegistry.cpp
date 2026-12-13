@@ -212,6 +212,77 @@ const FCraftingRecipeRegistry& FCraftingRecipeRegistry::Get()
 	return Instance;
 }
 
+TArray<TPair<int32, int32>> FCraftingRecipe::GetIngredientCounts() const
+{
+	TMap<int32, int32> Counts;
+	if (bShapeless)
+	{
+		for (const int32 ItemID : ShapelessItems)
+		{
+			if (ItemID > 0)
+			{
+				Counts.FindOrAdd(ItemID) += 1;
+			}
+		}
+	}
+	else
+	{
+		for (const FString& Row : Pattern)
+		{
+			for (const TCHAR Character : Row)
+			{
+				if (IsPatternSpace(Character))
+				{
+					continue;
+				}
+				if (const int32* ItemID = Key.Find(Character))
+				{
+					Counts.FindOrAdd(*ItemID) += 1;
+				}
+			}
+		}
+	}
+
+	TArray<int32> ItemIDs;
+	Counts.GetKeys(ItemIDs);
+	ItemIDs.Sort();
+	TArray<TPair<int32, int32>> Result;
+	Result.Reserve(ItemIDs.Num());
+	for (const int32 ItemID : ItemIDs)
+	{
+		Result.Emplace(ItemID, Counts[ItemID]);
+	}
+	return Result;
+}
+
+void FCraftingRecipeRegistry::GetTrimmedPattern(
+	const TArray<FString>& Pattern, TArray<FString>& OutTrimmed)
+{
+	TrimPattern(Pattern, OutTrimmed);
+}
+
+TArray<FCraftingRecipe> FCraftingRecipeRegistry::GetRecipesForStation(
+	const ECraftStation Station) const
+{
+	TArray<FCraftingRecipe> Result;
+	Result.Reserve(Num());
+	for (const FCraftingRecipe& Recipe : ShapedRecipes)
+	{
+		if (Recipe.Station == ECraftStation::Hand || Station == ECraftStation::Table)
+		{
+			Result.Add(Recipe);
+		}
+	}
+	for (const FCraftingRecipe& Recipe : ShapelessRecipes)
+	{
+		if (Recipe.Station == ECraftStation::Hand || Station == ECraftStation::Table)
+		{
+			Result.Add(Recipe);
+		}
+	}
+	return Result;
+}
+
 FCraftingRecipeRegistry::FCraftingRecipeRegistry()
 {
 	LoadFromJson();

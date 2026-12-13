@@ -43,6 +43,36 @@ bool FCraftingRegistryMatchTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("iron block recipe is present"), Registry.FindById(FName(TEXT("iron_block"))));
 	TestNotNull(TEXT("planks recipe is present"), Registry.FindById(FName(TEXT("planks_from_log"))));
 
+	const TArray<FCraftingRecipe> HandRecipes =
+		Registry.GetRecipesForStation(ECraftStation::Hand);
+	TestTrue(TEXT("hand recipe list is populated"), HandRecipes.Num() >= 5);
+	bool bHasHandTable = false;
+	bool bHasTableBlock = false;
+	for (const FCraftingRecipe& Recipe : HandRecipes)
+	{
+		TestEqual(TEXT("hand list only contains hand recipes"),
+			static_cast<int32>(Recipe.Station), static_cast<int32>(ECraftStation::Hand));
+		bHasHandTable = bHasHandTable || Recipe.Id == FName(TEXT("crafting_table"));
+		bHasTableBlock = bHasTableBlock || Recipe.Id == FName(TEXT("iron_block"));
+	}
+	TestTrue(TEXT("hand list contains the crafting table"), bHasHandTable);
+	TestFalse(TEXT("hand list excludes table-only recipes"), bHasTableBlock);
+
+	const TArray<FCraftingRecipe> TableRecipes =
+		Registry.GetRecipesForStation(ECraftStation::Table);
+	TestTrue(TEXT("table list contains every recipe"), TableRecipes.Num() >= HandRecipes.Num());
+
+	if (const FCraftingRecipe* TableRecipe = Registry.FindById(FName(TEXT("crafting_table"))))
+	{
+		const TArray<TPair<int32, int32>> Ingredients = TableRecipe->GetIngredientCounts();
+		TestEqual(TEXT("table recipe has one ingredient kind"), Ingredients.Num(), 1);
+		if (Ingredients.Num() == 1)
+		{
+			TestEqual(TEXT("table uses planks"), Ingredients[0].Key, 6);
+			TestEqual(TEXT("table needs four planks"), Ingredients[0].Value, 4);
+		}
+	}
+
 	FCraftingMatch Match;
 
 	// Shapeless log -> planks.

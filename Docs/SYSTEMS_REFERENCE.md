@@ -1238,15 +1238,24 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   swaps. Targets are resolved from cached slot geometry; the 0.5 s refresh is skipped while
   dragging. Right-click moves half the stack (rounded up) through the same transfers
   (`GetStackSplitCount`); the status reports `MOITIÉ PLACÉE/RENDUE : ×N`.
+- **Recipe book (CRAFT-01f)**: the ÉTABLI panel lists recipes for the table station (hand recipes
+  included) with output icon/name, ingredient counts and a craftable-first order. A
+  TOUT/FABRICABLES toggle filters to recipes the quick slots can supply. Clicking a row returns
+  the current grid, checks the inventory and auto-fills the 3×3 grid (trimmed shape at the
+  top-left, shapeless in sequence); FABRIQUER then crafts normally. Missing materials leave the
+  grid untouched and report `INGRÉDIENTS MANQUANTS`.
 - **Tests/evidence**: `Lamplighter.Crafting.RegistryMatch` (shapeless, shaped, offsets, station
-  eligibility, exact multiset, torch variants) and `.RegistryValidation` (mirror opt-in, malformed
-  recipes), plus `Lamplighter.Items.QuickSlotRemoval` (exact and slot-specific removal). Standalone
+  eligibility, exact multiset, torch variants, station lists/ingredient counts) and
+  `.RegistryValidation` (mirror opt-in, malformed recipes), plus
+  `Lamplighter.Items.QuickSlotRemoval` (exact and slot-specific removal). Standalone
   `mdw.Craft.List` loads 13 recipes; a real Win32 mouse run validates inventory → grid, grid →
-  inventory and inventory ↔ inventory transfers (`craft-drag-before/mid/after.png`); suite
-  **101/101**. Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
+  inventory and inventory ↔ inventory transfers (`craft-drag-before/mid/after.png`) and the
+  recipe book auto-fill/craft (`recipe-book-before/filled/crafted.png`); suite **102/102**.
+  Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
   `production/evidence/craft-01b-crafting-panel-2026-12-12.md`,
-  `production/evidence/craft-01c-drag-drop-2026-12-12.md`; ADR-0042.
-- **Not yet**: split/half stacks in the crafting table panel itself, recipe book.
+  `production/evidence/craft-01c-drag-drop-2026-12-12.md`,
+  `production/evidence/craft-01f-recipe-book-2026-12-13.md`; ADR-0042.
+- **Not yet**: split/half stacks in the crafting table panel itself.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

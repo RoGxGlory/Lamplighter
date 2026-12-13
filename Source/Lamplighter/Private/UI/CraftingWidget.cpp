@@ -13,6 +13,8 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -62,6 +64,16 @@ namespace
 	FLinearColor SlotPressedColor()
 	{
 		return LamplighterUI::Raised() * 0.45f + LamplighterUI::Sodium() * 0.55f;
+	}
+}
+
+// ============================ recipe book rows ============================
+
+void UCraftingRecipeProxy::HandleClicked()
+{
+	if (Owner.IsValid())
+	{
+		Owner->SelectRecipe(RecipeId);
 	}
 }
 
@@ -334,6 +346,8 @@ void UCraftingWidget::BuildLayout()
 		UHorizontalBox::StaticClass(), TEXT("MainRow"));
 	Box->AddChildToVerticalBox(MainRow);
 
+	BuildRecipeBook(MainRow);
+
 	UVerticalBox* GridColumn = WidgetTree->ConstructWidget<UVerticalBox>(
 		UVerticalBox::StaticClass(), TEXT("GridColumn"));
 	if (UHorizontalBoxSlot* GridColumnSlot = Cast<UHorizontalBoxSlot>(MainRow->AddChildToHorizontalBox(GridColumn)))
@@ -437,6 +451,304 @@ void UCraftingWidget::BuildLayout()
 	CloseButton->AddChild(CloseLabel);
 	CloseButton->OnClicked.AddDynamic(this, &UCraftingWidget::HandleClose);
 	Buttons->AddChildToHorizontalBox(CloseButton);
+}
+
+void UCraftingWidget::BuildRecipeBook(UHorizontalBox* MainRow)
+{
+	using namespace LamplighterUI;
+
+	UVerticalBox* BookColumn = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("RecipeBookColumn"));
+	if (UHorizontalBoxSlot* BookSlot = Cast<UHorizontalBoxSlot>(MainRow->AddChildToHorizontalBox(BookColumn)))
+	{
+		BookSlot->SetPadding(FMargin(0.f, 0.f, 22.f, 0.f));
+		BookSlot->SetVerticalAlignment(VAlign_Top);
+	}
+
+	BookColumn->AddChildToVerticalBox(MakeLabel(
+		WidgetTree, TEXT("RecipeBookLabel"), LOCTEXT("CraftBook", "RECETTES"), MonoFont(10), Ash()));
+
+	RecipeFilterButton = WidgetTree->ConstructWidget<UButton>(
+		UButton::StaticClass(), TEXT("RecipeFilterButton"));
+	RecipeFilterButton->SetBackgroundColor(Raised());
+	RecipeFilterText = MakeLabel(
+		WidgetTree, NAME_None, LOCTEXT("CraftFilterAll", "TOUT"), MonoFont(9), Bone());
+	RecipeFilterButton->AddChild(RecipeFilterText);
+	RecipeFilterButton->OnClicked.AddDynamic(this, &UCraftingWidget::HandleToggleRecipeFilter);
+	if (UVerticalBoxSlot* FilterSlot = Cast<UVerticalBoxSlot>(BookColumn->AddChildToVerticalBox(RecipeFilterButton)))
+	{
+		FilterSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	}
+
+	USizeBox* ScrollSize = WidgetTree->ConstructWidget<USizeBox>();
+	ScrollSize->SetWidthOverride(250.f);
+	ScrollSize->SetHeightOverride(300.f);
+	RecipeScroll = WidgetTree->ConstructWidget<UScrollBox>(
+		UScrollBox::StaticClass(), TEXT("RecipeScroll"));
+	ScrollSize->SetContent(RecipeScroll);
+	if (UVerticalBoxSlot* ScrollSlot = Cast<UVerticalBoxSlot>(BookColumn->AddChildToVerticalBox(ScrollSize)))
+	{
+		ScrollSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	}
+}
+
+bool UCraftingWidget::CanCraftRecipe(const FCraftingRecipe& Recipe) const
+{
+	TMap<int32, int32> Available;
+	for (int32 SlotIndex = 0; SlotIndex < UQuickSlotsInventorySystem::NUM_QUICK_SLOTS; ++SlotIndex)
+	{
+		const FQuickSlotData QuickSlot = UQuickSlotsInventorySystem::GetQuickSlotData(SlotIndex);
+		if (!QuickSlot.IsEmpty() && QuickSlot.ItemID > 0)
+		{
+			Available.FindOrAdd(QuickSlot.ItemID) += QuickSlot.ItemCount;
+		}
+	}
+
+	for (const TPair<int32, int32>& Ingredient : Recipe.GetIngredientCounts())
+	{
+		const int32 Have = Available.FindRef(Ingredient.Key);
+		if (Have < Ingredient.Value)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+FText UCraftingWidget::GetIngredientSummary(const FCraftingRecipe& Recipe) const
+{
+	FString Summary;
+	for (const TPair<int32, int32>& Ingredient : Recipe.GetIngredientCounts())
+	{
+		if (!Summary.IsEmpty())
+		{
+			Summary += TEXT(", ");
+		}
+		Summary += FString::Printf(
+			TEXT("%d× %s"),
+			Ingredient.Value,
+			*FItemRegistry::Get().GetDisplayName(Ingredient.Key).ToString());
+	}
+	return FText::FromString(Summary);
+}
+
+void UCraftingWidget::RefreshRecipeBook()
+{
+	using namespace LamplighterUI;
+
+	if (!RecipeScroll)
+	{
+		return;
+	}
+
+	RecipeScroll->ClearChildren();
+	RecipeProxies.Reset();
+
+	if (RecipeFilterText)
+	{
+		RecipeFilterText->SetText(bShowCraftableOnly
+			? LOCTEXT("CraftFilterCraftable", "FABRICABLES")
+			: LOCTEXT("CraftFilterAll", "TOUT"));
+	}
+	if (RecipeFilterButton)
+	{
+		RecipeFilterButton->SetBackgroundColor(bShowCraftableOnly ? Sodium() : Raised());
+	}
+
+	struct FRecipeRow
+	{
+		FCraftingRecipe Recipe;
+		bool bCraftable = false;
+	};
+
+	TArray<FRecipeRow> Rows;
+	for (const FCraftingRecipe& Recipe : FCraftingRecipeRegistry::Get().GetRecipesForStation(
+		ECraftStation::Table))
+	{
+		FRecipeRow Row;
+		Row.Recipe = Recipe;
+		Row.bCraftable = CanCraftRecipe(Recipe);
+		if (bShowCraftableOnly && !Row.bCraftable)
+		{
+			continue;
+		}
+		Rows.Add(Row);
+	}
+
+	Rows.Sort([](const FRecipeRow& A, const FRecipeRow& B)
+	{
+		if (A.bCraftable != B.bCraftable)
+		{
+			return A.bCraftable;
+		}
+		return A.Recipe.Id.ToString() < B.Recipe.Id.ToString();
+	});
+
+	if (Rows.Num() == 0)
+	{
+		RecipeScroll->AddChild(MakeLabel(
+			WidgetTree,
+			NAME_None,
+			LOCTEXT("CraftNoRows", "AUCUNE RECETTE"),
+			MonoFont(10),
+			Ash()));
+		return;
+	}
+
+	for (const FRecipeRow& Row : Rows)
+	{
+		UButton* RowButton = WidgetTree->ConstructWidget<UButton>();
+		RowButton->SetBackgroundColor(Row.bCraftable ? Raised() : Surface());
+
+		UHorizontalBox* Content = WidgetTree->ConstructWidget<UHorizontalBox>();
+		RowButton->AddChild(Content);
+
+		USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
+		IconSize->SetWidthOverride(24.f);
+		IconSize->SetHeightOverride(24.f);
+		UImage* Icon = WidgetTree->ConstructWidget<UImage>();
+		if (UTexture2D* Texture = FItemRegistry::Get().GetIcon(Row.Recipe.OutputItemID))
+		{
+			Icon->SetBrushFromTexture(Texture, false);
+		}
+		Icon->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, Row.bCraftable ? 1.f : 0.35f));
+		IconSize->SetContent(Icon);
+		if (UHorizontalBoxSlot* IconSlot = Cast<UHorizontalBoxSlot>(Content->AddChildToHorizontalBox(IconSize)))
+		{
+			IconSlot->SetVerticalAlignment(VAlign_Center);
+			IconSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		}
+
+		UVerticalBox* TextColumn = WidgetTree->ConstructWidget<UVerticalBox>();
+		UTextBlock* Name = MakeLabel(
+			WidgetTree,
+			NAME_None,
+			FText::FromString(FString::Printf(
+				TEXT("%s  ×%d"),
+				*FItemRegistry::Get().GetDisplayName(Row.Recipe.OutputItemID).ToString(),
+				Row.Recipe.OutputCount)),
+			MonoFont(10),
+			Row.bCraftable ? Bone() : Ash());
+		TextColumn->AddChildToVerticalBox(Name);
+		UTextBlock* Ingredients = MakeLabel(
+			WidgetTree, NAME_None, GetIngredientSummary(Row.Recipe), MonoFont(8), Ash());
+		Ingredients->SetAutoWrapText(true);
+		TextColumn->AddChildToVerticalBox(Ingredients);
+		if (UHorizontalBoxSlot* TextSlot = Cast<UHorizontalBoxSlot>(Content->AddChildToHorizontalBox(TextColumn)))
+		{
+			TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			TextSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UCraftingRecipeProxy* Proxy = NewObject<UCraftingRecipeProxy>(this);
+		Proxy->Owner = this;
+		Proxy->RecipeId = Row.Recipe.Id;
+		RecipeProxies.Add(Proxy);
+		RowButton->OnClicked.AddDynamic(Proxy, &UCraftingRecipeProxy::HandleClicked);
+
+		RecipeScroll->AddChild(RowButton);
+		if (UScrollBoxSlot* ScrollRow = Cast<UScrollBoxSlot>(RecipeScroll->GetChildAt(RecipeScroll->GetChildrenCount() - 1)->Slot))
+		{
+			ScrollRow->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+		}
+	}
+}
+
+void UCraftingWidget::HandleToggleRecipeFilter()
+{
+	bShowCraftableOnly = !bShowCraftableOnly;
+	RefreshRecipeBook();
+}
+
+void UCraftingWidget::SelectRecipe(const FName RecipeId)
+{
+	const FCraftingRecipe* Recipe = FCraftingRecipeRegistry::Get().FindById(RecipeId);
+	if (!Recipe)
+	{
+		return;
+	}
+
+	// Returning the grid first makes the craftable check see the materials it gave back.
+	ReturnAllGridItems();
+	if (!CanCraftRecipe(*Recipe))
+	{
+		if (StatusText)
+		{
+			StatusText->SetText(LOCTEXT("CraftMissingIngredients", "INGRÉDIENTS MANQUANTS"));
+		}
+		RefreshAll();
+		return;
+	}
+
+	if (GridCells.Num() != CraftGridCells)
+	{
+		GridCells.Init(FGridCell(), CraftGridCells);
+	}
+
+	bool bFailed = false;
+	auto PlaceIngredient = [this, &bFailed](const int32 CellIndex, const int32 ItemID)
+	{
+		if (bFailed || !GridCells.IsValidIndex(CellIndex))
+		{
+			return;
+		}
+		if (!TakeFromInventory(ItemID, 1))
+		{
+			bFailed = true;
+			return;
+		}
+		GridCells[CellIndex].ItemID = ItemID;
+		GridCells[CellIndex].Count = 1;
+	};
+
+	if (Recipe->bShapeless)
+	{
+		int32 NextCell = 0;
+		for (const TPair<int32, int32>& Ingredient : Recipe->GetIngredientCounts())
+		{
+			for (int32 Count = 0; Count < Ingredient.Value; ++Count)
+			{
+				PlaceIngredient(NextCell, Ingredient.Key);
+				++NextCell;
+			}
+		}
+	}
+	else
+	{
+		TArray<FString> Pattern;
+		FCraftingRecipeRegistry::GetTrimmedPattern(Recipe->Pattern, Pattern);
+		for (int32 Row = 0; Row < Pattern.Num(); ++Row)
+		{
+			for (int32 Column = 0; Column < Pattern[Row].Len(); ++Column)
+			{
+				const TCHAR Character = Pattern[Row][Column];
+				if (Character == TEXT(' ') || Character == TEXT('\t'))
+				{
+					continue;
+				}
+				if (const int32* ItemID = Recipe->Key.Find(Character))
+				{
+					PlaceIngredient(Row * 3 + Column, *ItemID);
+				}
+			}
+		}
+	}
+
+	if (bFailed)
+	{
+		ReturnAllGridItems();
+		if (StatusText)
+		{
+			StatusText->SetText(LOCTEXT("CraftFillFailed", "INGRÉDIENTS INDISPONIBLES"));
+		}
+	}
+	else if (StatusText)
+	{
+		StatusText->SetText(FText::FromString(FString::Printf(
+			TEXT("RECETTE PLACÉE : %s"),
+			*FItemRegistry::Get().GetDisplayName(Recipe->OutputItemID).ToString())));
+	}
+	RefreshAll();
 }
 
 void UCraftingWidget::BuildDragGhost()
@@ -619,6 +931,7 @@ void UCraftingWidget::RefreshAll()
 	RefreshGrid();
 	RefreshInventory();
 	RefreshOutput();
+	RefreshRecipeBook();
 	LastInventorySignature = ComputeInventorySignature();
 }
 

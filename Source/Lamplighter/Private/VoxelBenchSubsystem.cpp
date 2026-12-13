@@ -158,6 +158,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchCraftSplit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCraftSplit"));
 	bBenchInventoryDrag = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryDrag"));
 	bBenchInventoryCraft = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInventoryCraft"));
+	bBenchRecipeBook = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchRecipeBook"));
 	bQuitWhenDone = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchQuit"));
 	bApplyGodMode = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchGod"));
 	bNoMobs = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchNoMobs"));
@@ -583,6 +584,19 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				GameplayPC->ToggleInventory();
 			}
 		}
+		if (bBenchRecipeBook && Pawn)
+		{
+			int32 Remaining = 0;
+			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 6, 8, Remaining);
+			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
+			{
+				if (UCraftingWidget* Crafting = GameplayPC->GetCraftingWidget())
+				{
+					BenchCraftingWidget = Crafting;
+					Crafting->ShowCraftingTable(ResolveGenerator());
+				}
+			}
+		}
 	}
 
 	if (bBenchPowerTest || bBenchPowerShedTest)
@@ -676,6 +690,18 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchInventoryCraft && Rows.Num() == 560)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("inventory-craft-after"), true, false);
+	}
+	if (bBenchRecipeBook && Rows.Num() == 100)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("recipe-book-before"), true, false);
+	}
+	if (bBenchRecipeBook && Rows.Num() == 350)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("recipe-book-filled"), true, false);
+	}
+	if (bBenchRecipeBook && Rows.Num() == 560)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("recipe-book-crafted"), true, false);
 	}
 
 	if (NoUIAtFrame > 0 && Rows.Num() == NoUIAtFrame)

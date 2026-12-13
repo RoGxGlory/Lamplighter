@@ -37,6 +37,9 @@ struct LAMPLIGHTER_API FCraftingRecipe
 
 	/** Non-space cells; also the shaped-recipe priority key. */
 	int32 IngredientCount = 0;
+
+	/** Item id -> required count, ordered by item id (UI, auto-fill, craftable checks). */
+	TArray<TPair<int32, int32>> GetIngredientCounts() const;
 };
 
 /** Result of matching one 3x3 grid against the registry. */
@@ -72,6 +75,12 @@ public:
 
 	/** All recipe ids, sorted. */
 	TArray<FName> GetRecipeIds() const;
+
+	/** Copies of every recipe available at a station (hand recipes also work at the table). */
+	TArray<FCraftingRecipe> GetRecipesForStation(ECraftStation Station) const;
+
+	/** Trimmed pattern rows, exposed for auto-fill/UI (public wrapper around the matcher rule). */
+	static void GetTrimmedPattern(const TArray<FString>& Pattern, TArray<FString>& OutTrimmed);
 
 	/**
 	 * Match a 3x3 grid (row-major, 0 = empty) at a station.
