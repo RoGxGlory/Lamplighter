@@ -441,6 +441,7 @@ M0 and the current sprint, so the board does not re-open them:
 - CRAFT-01i - crafted table loop: C++ placement consumes the selected item and refreshes the HUD, then interaction opens ÉTABLI; `-VoxelBenchPlaceTable` log + `place-table-before/after/panel.png`, table purge 1→0; 103/103 (2026-12-13).
 - ITEM conservation - quick-slot totals across remove/split/merge never duplicate or lose items; 103/103 (2026-12-13).
 - ITEM conservation (containers/furnaces) - pure `TakeContainerStack` total conservation + rejection paths, and 7-ore furnace cooking with input+output=ore, fuel never rising, empty input creating nothing; 109/109 (2026-12-13).
+- HUD performance A/B - fixed pose 1440p no mobs: HUD +0.25 ms GT p50 / +0.47 ms p95, frame unchanged; 15-min soaks attributed to mob/weather variance (run 1 passes p95 11.93 / p99 16.35); 109/109 (2026-12-13).
 - UI layout - ÉTABLI and inventory panels verified at 21:9 (2560×1080) and 4:3 (1600×1200), book scrolls; screenshots `ui-craft-21x9/4x3.png`, `ui-inventory-21x9/4x3.png` (2026-12-13).
 - CRAFT-02 - per-voxel furnaces: `FItemFurnaceState` map keyed by block voxel, independent cooking, break drops, World.dat v7 with v6 migration; restore screenshot `furnace-per-voxel-restored.png`; 102/102; ADR-0044 (2026-12-13).
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).

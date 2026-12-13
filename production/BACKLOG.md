@@ -62,7 +62,7 @@ there is one source of truth.
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
 | UI | HUD, inventory, crafting, death, accessibility | Combat feedback, live inventory/threat rim, drag/drop, held stack, click-to-select, 2×2 book, authored icons done; full HUD restyle + accessibility next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
-| PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; async gate pending |
+| PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; HUD fixed-pose A/B +0.25 ms GT; async gate pending |
 | QA | Tests, CI, PIE automation, release gates | 105 automation tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
