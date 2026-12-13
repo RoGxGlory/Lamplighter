@@ -140,6 +140,14 @@ bool FPanelTextureTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("steel button height"), Button->GetSizeY(), 170);
 	}
 
+	UTexture2D* Header = LamplighterIcons::GetPanel(TEXT("world_creation_header"));
+	TestNotNull(TEXT("world creation banner imports"), Header);
+	if (Header)
+	{
+		TestEqual(TEXT("world creation banner width"), Header->GetSizeX(), 1024);
+		TestEqual(TEXT("world creation banner height"), Header->GetSizeY(), 341);
+	}
+
 	LamplighterIcons::FlushCache();
 	return true;
 }

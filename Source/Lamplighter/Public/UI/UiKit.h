@@ -84,6 +84,7 @@ namespace LamplighterUI
 	LAMPLIGHTER_API FSliderStyle MakeSliderStyle();
 	LAMPLIGHTER_API FCheckBoxStyle MakeCheckBoxStyle();
 	LAMPLIGHTER_API FComboBoxStyle MakeComboBoxStyle();
+	LAMPLIGHTER_API FTableRowStyle MakeTableRowStyle();
 	LAMPLIGHTER_API FProgressBarStyle MakeProgressBarStyle();
 	LAMPLIGHTER_API FScrollBarStyle MakeScrollBarStyle();
 	LAMPLIGHTER_API FEditableTextBoxStyle MakeTextBoxStyle(const FSlateFontInfo& Font);

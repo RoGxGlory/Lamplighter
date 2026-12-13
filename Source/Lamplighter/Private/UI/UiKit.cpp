@@ -355,6 +355,23 @@ FComboBoxStyle LamplighterUI::MakeComboBoxStyle()
 	return Style;
 }
 
+FTableRowStyle LamplighterUI::MakeTableRowStyle()
+{
+	FTableRowStyle Style = FTableRowStyle::GetDefault();
+	Style.EvenRowBackgroundBrush = SolidBrush(Surface() * 1.10f);
+	Style.OddRowBackgroundBrush = SolidBrush(Surface() * 0.95f);
+	Style.EvenRowBackgroundHoveredBrush = SolidBrush(Sodium() * 0.22f);
+	Style.OddRowBackgroundHoveredBrush = SolidBrush(Sodium() * 0.22f);
+	Style.ActiveBrush = SolidBrush(Sodium() * 0.30f);
+	Style.ActiveHoveredBrush = SolidBrush(Sodium() * 0.38f);
+	Style.InactiveBrush = SolidBrush(Surface());
+	Style.InactiveHoveredBrush = SolidBrush(Raised());
+	Style.SelectorFocusedBrush = SolidBrush(Sodium() * 0.28f);
+	Style.TextColor = FSlateColor(Bone());
+	Style.SelectedTextColor = FSlateColor(Bone());
+	return Style;
+}
+
 FProgressBarStyle LamplighterUI::MakeProgressBarStyle()
 {
 	FProgressBarStyle Style;

@@ -442,6 +442,12 @@ void AGameplayPlayerController::DebugSettingsPanel()
 	{
 		SettingsWidget->SetVisibility(ESlateVisibility::Visible);
 	}
+
+	// Keep the world ticking, but route input to the UI so the bench can open dropdowns.
+	bShowMouseCursor = true;
+	FInputModeUIOnly InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
 }
 
 void AGameplayPlayerController::HandleInventoryPressed()

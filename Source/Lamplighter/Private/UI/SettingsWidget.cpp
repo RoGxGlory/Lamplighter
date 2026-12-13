@@ -306,6 +306,10 @@ UComboBoxString* USettingsWidget::MakeDropdown(UVerticalBox* Container, const FT
 	Combo->ForegroundColor = FSlateColor(Bone());
 	PRAGMA_ENABLE_DEPRECATION_WARNINGS
 	Combo->SetWidgetStyle(MakeComboBoxStyle());
+	Combo->SetItemStyle(MakeTableRowStyle());
+	PRAGMA_DISABLE_DEPRECATION_WARNINGS
+	Combo->ScrollBarStyle = MakeScrollBarStyle();
+	PRAGMA_ENABLE_DEPRECATION_WARNINGS
 	for (const FString& Opt : Options)
 	{
 		Combo->AddOption(Opt);

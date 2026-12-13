@@ -64,6 +64,8 @@ private:
 	UFUNCTION() void HandleQuitClicked();
 	UFUNCTION() void HandleCreateWorldClicked();
 	UFUNCTION() void HandleBackClicked();
+	UFUNCTION() void HandleRandomizeSeed();
+	UFUNCTION() void HandleSeedChanged(const FText& NewText);
 	UFUNCTION() void HandleEntryHovered();
 
 	/** Tuning: pitch (degrees) the angel arm should point at for each menu entry,
@@ -98,6 +100,7 @@ private:
 	UPROPERTY() TObjectPtr<class UBorder> NewWorldPanel;
 	UPROPERTY() TObjectPtr<class UEditableTextBox> NameInput;
 	UPROPERTY() TObjectPtr<class UEditableTextBox> SeedInput;
+	UPROPERTY() TObjectPtr<class UTextBlock> SeedPreviewText;
 	UPROPERTY() TObjectPtr<class UButton> ContinueButton;
 	UPROPERTY() TObjectPtr<class UButton> SettingsButton;
 };
