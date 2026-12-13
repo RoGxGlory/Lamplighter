@@ -439,7 +439,7 @@ M0 and the current sprint, so the board does not re-open them:
 - SPWN-03 - spawn gate, loading screen held until the render ring is meshed, chunk audit and fall/respawn rescue (2026-12-12).
 - SPWN-04 - Phase A: loading gate in PIE, StateTree errors removed, mob placement/controllers, mesh audit skip, degenerate-triangle filter, 84/84 (2026-12-12).
 - PERF-03 - height-bounded generation/mesh/light loops; focused PIE 9.2 s load, 0 empty, >2 min soak (2026-12-12).
-- PERF-12 - 15-minute acceptance soak: 112,822 frames, avg 7.95 ms, p95 9.99, p99 11.02, 0 empty chunks/falls; EndPlay save + continue load 8.00 ms; evidence `acceptance-soak-15-min-2026-12-12.md` (2026-12-12).
+- PERF-12 - 15-minute acceptance soak: 2026-12-12 avg 7.95/p95 9.99/p99 11.02, 0 empty chunks/falls; 2026-12-13 revalidation after crafting/furnace work avg 8.28/p95 10.52/p99 11.58, continue 6.14 ms; evidence `acceptance-soak-15-min-2026-12-13.md` (2026-12-13).
 - PERF-04 - standalone runtime benchmark with GT/RT/GPU/draws and warmup/quit auto-run (2026-12-12).
 - UI idle invalidation guard: damage overlay and threat scan only write when values change (2026-12-12).
 - Research - extreme optimization catalog and 2010/UE5 feasibility report (2026-12-12).

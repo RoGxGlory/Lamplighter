@@ -131,7 +131,8 @@ Scope:
    - 60 FPS target on the reference machine; gameplay systems under 4 ms.
    - No new synchronous generation/remesh spikes in the 15-minute route.
    - [x] Standalone 15-minute soak: avg 7.95 ms, p95 9.99, p99 11.02, 0 empty chunks,
-     save/continue OK (PERF-12, 2026-12-12). Manual route remains.
+     save/continue OK (PERF-12, 2026-12-12); revalidated after crafting/furnace work:
+     avg 8.28, p95 10.52, p99 11.58 (2026-12-13). Manual route remains.
 
 Exit gate:
 
