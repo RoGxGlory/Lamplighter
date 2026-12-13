@@ -2114,6 +2114,10 @@ UTexture2D* AChunkActor::GetBlockIconTexture(int32 InBlockID)
 	case 25: TextureName = TEXT("stone"); break;                                   // Bedrock
 	case 26: TextureName = TEXT("glass"); break;                                   // Water
 	case 27: TextureName = TEXT("coal_ore"); break;                                // Coal Ore
+	case 28: TextureName = TEXT("furnace_front"); break;                           // Generator
+	case 29: TextureName = TEXT("gold_block"); break;                              // Electric Lamp
+	case 30: TextureName = TEXT("iron_block"); break;                              // Battery
+	case 31: TextureName = TEXT("iron_block"); break;                              // Cable
 	default:
 		TextureName = TEXT("dirt");
 		break;
