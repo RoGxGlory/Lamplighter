@@ -26,6 +26,27 @@ namespace
 	}
 }
 
+bool LamplighterPOI::TakeContainerStack(
+	FPOIContainerState& State,
+	const int32 StackIndex,
+	FPOIItemStack& OutTaken)
+{
+	if (!State.Remaining.IsValidIndex(StackIndex))
+	{
+		return false;
+	}
+
+	const FPOIItemStack& Stack = State.Remaining[StackIndex];
+	if (Stack.BlockID == 0 || Stack.Count <= 0)
+	{
+		return false;
+	}
+
+	OutTaken = Stack;
+	State.Remaining.RemoveAt(StackIndex);
+	return true;
+}
+
 void UPOIWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -295,19 +316,13 @@ bool UPOIWorldSubsystem::TakeContainerStackAtVoxel(
 	}
 
 	FPOIContainerState* State = FindOrCreateContainerState(*Instance, Spec);
-	if (!State->Remaining.IsValidIndex(StackIndex))
-	{
-		return false;
-	}
-
-	const FPOIItemStack Stack = State->Remaining[StackIndex];
-	if (Stack.BlockID == 0 || Stack.Count <= 0)
+	FPOIItemStack Stack;
+	if (!LamplighterPOI::TakeContainerStack(*State, StackIndex, Stack))
 	{
 		return false;
 	}
 
 	DeliverContainerStack(Player, WorldGenerator, Stack, Center, BlockScale);
-	State->Remaining.RemoveAt(StackIndex);
 
 	OutContainerId = Spec.Id;
 	OutTaken = Stack;

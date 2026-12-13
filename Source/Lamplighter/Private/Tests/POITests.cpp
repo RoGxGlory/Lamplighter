@@ -172,4 +172,71 @@ bool FPOIChunkIndexTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FContainerStackConservationTest,
+	"Lamplighter.POI.ContainerStackConservation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FContainerStackConservationTest::RunTest(const FString& Parameters)
+{
+	auto MakeStack = [](const uint8 BlockID, const int32 Count)
+	{
+		FPOIItemStack Stack;
+		Stack.BlockID = BlockID;
+		Stack.Count = Count;
+		return Stack;
+	};
+	auto TotalCount = [](const FPOIContainerState& State)
+	{
+		int32 Total = 0;
+		for (const FPOIItemStack& Stack : State.Remaining)
+		{
+			Total += Stack.Count;
+		}
+		return Total;
+	};
+
+	FPOIContainerState State;
+	State.Id = TEXT("Reliquary");
+	State.Remaining = {MakeStack(1, 1), MakeStack(2, 64), MakeStack(3, 2)};
+	const int32 InitialTotal = TotalCount(State);
+	TestEqual(TEXT("initial container total"), InitialTotal, 67);
+
+	FPOIItemStack Taken;
+	int32 TakenTotal = 0;
+	TestTrue(TEXT("take the middle stack"), LamplighterPOI::TakeContainerStack(State, 1, Taken));
+	TakenTotal += Taken.Count;
+	TestEqual(TEXT("taken block id"), static_cast<int32>(Taken.BlockID), 2);
+	TestEqual(TEXT("taken count"), Taken.Count, 64);
+	TestEqual(TEXT("two stacks remain"), State.Remaining.Num(), 2);
+	TestEqual(TEXT("taking conserves the total"), TotalCount(State) + Taken.Count, InitialTotal);
+
+	TestFalse(TEXT("out-of-range index is rejected"),
+		LamplighterPOI::TakeContainerStack(State, 7, Taken));
+	TestEqual(TEXT("rejected take leaves the state untouched"), TotalCount(State), 3);
+
+	TestTrue(TEXT("take the first stack"), LamplighterPOI::TakeContainerStack(State, 0, Taken));
+	TakenTotal += Taken.Count;
+	TestEqual(TEXT("taken first block"), static_cast<int32>(Taken.BlockID), 1);
+	TestTrue(TEXT("take the last stack"), LamplighterPOI::TakeContainerStack(State, 0, Taken));
+	TakenTotal += Taken.Count;
+	TestEqual(TEXT("container is empty"), State.Remaining.Num(), 0);
+	TestEqual(TEXT("all taken stacks sum to the initial total"), TakenTotal, InitialTotal);
+
+	TestFalse(TEXT("empty container rejects a take"),
+		LamplighterPOI::TakeContainerStack(State, 0, Taken));
+
+	State.Remaining = {MakeStack(0, 5)};
+	TestFalse(TEXT("zero block id is rejected"),
+		LamplighterPOI::TakeContainerStack(State, 0, Taken));
+	TestEqual(TEXT("rejected stack stays in the container"), State.Remaining.Num(), 1);
+
+	State.Remaining = {MakeStack(4, 0)};
+	TestFalse(TEXT("zero count is rejected"),
+		LamplighterPOI::TakeContainerStack(State, 0, Taken));
+	TestEqual(TEXT("zero-count stack stays"), State.Remaining.Num(), 1);
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

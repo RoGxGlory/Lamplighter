@@ -60,6 +60,19 @@ struct LAMPLIGHTER_API FPOIContainerState
 	TArray<FPOIItemStack> Remaining;
 };
 
+namespace LamplighterPOI
+{
+	/**
+	 * Move one non-empty remaining stack out of a container state.
+	 * Pure: no world, no player, no item grant. Returns false for an invalid index or an
+	 * empty/zero stack, and leaves the state untouched in that case.
+	 */
+	LAMPLIGHTER_API bool TakeContainerStack(
+		FPOIContainerState& State,
+		int32 StackIndex,
+		FPOIItemStack& OutTaken);
+}
+
 /**
  * Deterministic, value-only layout for one region.
  *

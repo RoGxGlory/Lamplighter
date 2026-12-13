@@ -262,4 +262,47 @@ bool FPerVoxelFurnaceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FFurnaceConservationTest,
+	"Lamplighter.Crafting.FurnaceConservation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFurnaceConservationTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	const int32 OreUnits = 7;
+	TestTrue(TEXT("load seven iron ore"), System->LoadItemFurnaceInput(7, OreUnits));
+	TestTrue(TEXT("load three coal"), System->LoadItemFurnaceFuel(1005, 3));
+	const int32 FuelStart = System->ItemFuelCount;
+
+	for (int32 Cook = 1; Cook <= OreUnits; ++Cook)
+	{
+		System->TickItemFurnace(8.0f);
+		TestEqual(*FString::Printf(TEXT("iron units conserved after cook %d"), Cook),
+			System->ItemInputCount + System->ItemOutputCount, OreUnits);
+		TestTrue(*FString::Printf(TEXT("fuel never increases after cook %d"), Cook),
+			System->ItemFuelCount <= FuelStart);
+		TestTrue(*FString::Printf(TEXT("output never exceeds the ore after cook %d"), Cook),
+			System->ItemOutputCount <= OreUnits);
+	}
+
+	TestEqual(TEXT("every ore produced one ingot"), System->ItemOutputCount, OreUnits);
+	TestEqual(TEXT("input is empty"), System->ItemInputCount, 0);
+
+	// A tick with an empty input must not create a free ingot or consume fuel for nothing.
+	const int32 FuelBeforeIdle = System->ItemFuelCount;
+	System->TickItemFurnace(8.0f);
+	TestEqual(TEXT("empty input cannot create output"), System->ItemOutputCount, OreUnits);
+	TestEqual(TEXT("empty input does not burn fuel"), System->ItemFuelCount, FuelBeforeIdle);
+
+	int32 TakenID = 0;
+	int32 TakenCount = 0;
+	TestTrue(TEXT("output can be taken"), System->TakeItemFurnaceOutput(TakenID, TakenCount));
+	TestEqual(TEXT("taken iron id"), TakenID, 1001);
+	TestEqual(TEXT("taken iron count conserves the ore"), TakenCount, OreUnits);
+	TestEqual(TEXT("output is empty after the take"), System->ItemOutputCount, 0);
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -123,7 +123,7 @@ there is one source of truth.
 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Done** | - | ADR-0030; v1 asset-free cues + PIE captures 2026-12-12 |
 | ITEM-01a | Item registry + item-id quick slots + save v3 | ITEM | L | **Done** | — | ADR-0040; 95/95; JSON registry, IDs 1000+, BlockID mirror, Iron Ingot screenshot |
 | ITEM-01b | Item-id smelting recipes/API + native furnace | ITEM | M | **Done** | ITEM-01a | 98/98; ore→ingot/charcoal, coal/charcoal fuel; `SmeltItemById`, `mdw.Smelt`, native furnace service on interaction; legacy BP path unchanged |
-| ITEM-01 | Item registry + stack/component model | ITEM | XL | **In progress** | ITEM-01a/01b | Furnace UI, HUD, containers, 3×3/2×2 crafting and quick-slot conservation test done; container/furnace conservation and drag/drop polish remain |
+| ITEM-01 | Item registry + stack/component model | ITEM | XL | **In progress** | ITEM-01a/01b | Furnace UI, HUD, containers, 3×3/2×2 crafting and quick-slot conservation test done; container/furnace conservation tests added; view-model/drag/drop polish remains |
 | ITEM-02a | Generic item pickups + non-block drops | ITEM | M | **Done** | ITEM-01a | 97/97; ItemID identity, icon-proxy mesh, merge by item id; authored visuals/containers remain |
 | ITEM-02b | Native item furnace service | ITEM | S | **Done** | ITEM-01b | 98/98; interaction loads ore/fuel and collects ingots; legacy BP panel still opens |
 | ITEM-02c | Native item furnace panel | ITEM | M | **Done** | ITEM-01b | 98/98; FOURNAGE panel (ore/fuel/output, progress, collect/close) opened on interaction; screenshot |
