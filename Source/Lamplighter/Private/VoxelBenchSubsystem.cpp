@@ -160,6 +160,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchMenuShots = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMenuShots"));
 	bBenchLowHpShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchLowHpShot"));
 	bBenchEcologyAudit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEcologyAudit"));
+	bBenchCombatTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCombatTest"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchIconGallery = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGallery"));
 	bBenchIconGalleryBlocks = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGalleryBlocks"));
@@ -968,6 +969,83 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			}
 		}
 		UE_LOG(LogVoxelBench, Display, TEXT("EcologyAudit: cleanup complete."));
+	}
+
+	if (bBenchCombatTest && Rows.Num() == 60)
+	{
+		AWorldGenerator* CombatGenerator = ResolveGenerator();
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+		UMobSpawnerSystem* Spawner = CombatGenerator
+			? CombatGenerator->FindComponentByClass<UMobSpawnerSystem>() : nullptr;
+		UDayNightCycleSystem* DayNight = CombatGenerator
+			? CombatGenerator->FindComponentByClass<UDayNightCycleSystem>() : nullptr;
+		if (Spawner && Pawn)
+		{
+			if (DayNight)
+			{
+				DayNight->SetTimeOfDay(0.75f);
+			}
+			if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+			{
+				Vitals->DebugSetHealthPercent(1.0f);
+			}
+			const FVector Spawn = Pawn->GetActorLocation()
+				+ Pawn->GetActorForwardVector() * 150.0f;
+			CombatMob = Spawner->SpawnMobByType(EMobType::RockElemental, Spawn);
+			if (AMobCharacter* Mob = CombatMob.Get())
+			{
+				Mob->ChaseTarget(Pawn);
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("CombatTest: Rock HP=%.1f damage=%.1f attackRange=%.0f dist=%.0f."),
+					Mob->MobDefinition.MaxHealth, Mob->MobDefinition.AttackDamage,
+					Mob->MobDefinition.AttackRange,
+					FVector::Dist(Pawn->GetActorLocation(), Mob->GetActorLocation()));
+			}
+		}
+	}
+
+	if (bBenchCombatTest && (Rows.Num() == 100 || Rows.Num() == 300
+		|| Rows.Num() == 500 || Rows.Num() == 700))
+	{
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+		if (AMobCharacter* Mob = CombatMob.Get())
+		{
+			if (Pawn)
+			{
+				Mob->PerformAttack(Pawn);
+			}
+			if (UPlayerVitalSystem* Vitals = Pawn ? Pawn->FindComponentByClass<UPlayerVitalSystem>() : nullptr)
+			{
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("CombatTest: hit at row %d -> HP %.1f/%.1f alive=%d."),
+					Rows.Num(), Vitals->CurrentHealth, Vitals->MaxHealth,
+					Vitals->bIsAlive ? 1 : 0);
+			}
+		}
+	}
+
+	if (bBenchCombatTest && Rows.Num() == 600)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("combat-test"), true, false);
+	}
+
+	if (bBenchCombatTest && Rows.Num() == 820)
+	{
+		if (AMobCharacter* Mob = CombatMob.Get())
+		{
+			Mob->Destroy();
+		}
+		CombatMob.Reset();
+		if (AWorldGenerator* CombatGenerator = ResolveGenerator())
+		{
+			if (UDayNightCycleSystem* DayNight = CombatGenerator->FindComponentByClass<UDayNightCycleSystem>())
+			{
+				DayNight->SetTimeOfDay(0.25f);
+			}
+		}
+		UE_LOG(LogVoxelBench, Display, TEXT("CombatTest: cleanup complete."));
 	}
 	if (bBenchHudShot && Rows.Num() == 120)
 	{

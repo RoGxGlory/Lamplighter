@@ -188,6 +188,10 @@ private:
 	bool bBenchEcologyAudit = false;
 	TArray<TWeakObjectPtr<AMobCharacter>> EcologyAuditMobs;
 
+	/** Spawn a Rock Elemental at melee range and log the HP loss from its real attacks. */
+	bool bBenchCombatTest = false;
+	TWeakObjectPtr<AMobCharacter> CombatMob;
+
 	bool bBenchSetupApplied = false;
 
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */

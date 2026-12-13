@@ -143,8 +143,9 @@ The build is intentionally not committed (≈ 1 GB); regenerate it with the comm
   synthesized procedural breathing loop fades in (to 30% hysteresis), and fades out when the
   meter recovers. It stops on death.
 - Runtime audit: day aggression `Rock=0, Spider=0`, night `Rock=1, Spider=1`, Eye spawn table
-  `day=3 / night=4`, 23 natural night spawns in the 24–128 block band, breath on at 5% and off
-  at 100%. Evidence: `production/evidence/ui-01o-survivability-ecology-2026-12-13.md`.
+  `day=3 / night=4`, 23 natural night spawns in the 24–128 block band, a Rock hit for 5 HP,
+  breath on at 5% and off at 100%. Evidence:
+  `production/evidence/ui-01o-survivability-ecology-2026-12-13.md`.
 
 ---
 

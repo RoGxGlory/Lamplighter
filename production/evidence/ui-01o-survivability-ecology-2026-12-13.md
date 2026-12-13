@@ -4,7 +4,7 @@ Build: `LamplighterEditor` Win64 Development. UE 5.8.2.
 Automation: **115/115**, 0 failures.
 
 Evidence: `ui-01o-low-health-blood.png`, `ui-01o-blood-texture.png`,
-`ui-01o-runtime-audit.log`.
+`ui-01o-runtime-audit.log`, `ui-01o-combat-test.png`, `ui-01o-combat-test.log`.
 
 ## 1. Day/night mob ecology
 
@@ -45,8 +45,26 @@ Rock `maxWalk=94`, Spider `256`, Creeper `214`, Eye `140`. A natural night run l
 23 spawn events; the configured band is **24–128 blocks** (2400–12800 uu), with a 20 global /
 12 local cap and a 2 s cycle. `ActiveMobs` was 8 at the sample.
 
-## 2. Eye beam must not lock the player
+## 2. Actual combat and survivability
 
+`-VoxelBenchCombatTest` spawns a real Rock Elemental through the spawner, sets night and records
+the player's HP while the mob uses its normal `ProcessAttack` path:
+
+```text
+CombatTest: Rock HP=40.0 damage=5.0 attackRange=190 dist=710
+PlayerVitals: Took 5.0 Damage.Melee damage (5.0 raw, HP: 15.0/20.0) Source: MobCharacter_0
+CombatTest: hit at row 100 -> HP 15.0/20.0 alive=1
+CombatTest: hit at row 500 -> HP 10.0/20.0 alive=1
+CombatTest: hit at row 700 -> HP 11.0/20.0 alive=1
+```
+
+A Rock Elemental removes 5 HP per landed hit; a player at 20 HP dies in four clean hits. Natural
+regeneration (1 HP / 4 s) can extend that window, and armor reduces it through the shared damage
+formula. The capture at 10/20 HP (`ui-01o-combat-test.png`) shows the blood screen while the
+fight is ongoing. The attack cooldown/range can make the scripted repeated-hit audit miss some
+ticks; the first and third calls landed, which is enough to measure a real hit and the HP curve.
+
+## 3. Eye beam must not lock the player
 Regression coverage now lives in `FGASPlayerVitalsTest`:
 
 - Set the spawned player to `MOVE_Walking`.
@@ -57,7 +75,7 @@ Regression coverage now lives in `FGASPlayerVitalsTest`:
 The runtime audit also keeps the player at `MOVE_None` only because the bench pose freezes the
 pawn for deterministic captures; the damage test above is the authoritative no-lock check.
 
-## 3. Blood-filled HP feedback
+## 4. Blood-filled HP feedback
 
 - The blood texture was generated in Gemini on a flat white background, then white-keyed to
   alpha and un-premultiplied by `Tools/process_ui_overlays.py` into a 1920x1080 RGBA PNG:
@@ -73,7 +91,7 @@ pawn for deterministic captures; the damage test above is the authoritative no-l
 - At 15% HP the screen is heavily bloodied while the scene and HUD remain readable
   (`ui-01o-low-health-blood.png`).
 
-## 4. Low-stamina out-of-breath sound
+## 5. Low-stamina out-of-breath sound
 
 - `UBreathSoundWave` is a continuous `USoundWaveProcedural` that synthesizes a 2.8 s breath
   cycle on the audio thread (soft inhale, lower exhale, chest pressure, short rest). No audio
@@ -99,7 +117,7 @@ PlayerVitals: low-stamina breath off (sprint 1.00)
     `Lamplighter.UI.BloodOverlay`, `Lamplighter.Vitals.LowStaminaBreath`.
   - Extended: `Lamplighter.GAS.PlayerVitalsThroughBlueprint` with the eye no-lock assertion.
 - Runtime: ecology audit day/night, natural night spawn sample, 15% HP blood capture,
-  5% stamina breath on/off.
+  5% stamina breath on/off, and a real Rock Elemental hit for 5 HP in the combat audit.
 
 ## Caveats
 

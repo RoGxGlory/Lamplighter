@@ -1,0 +1,10 @@
+﻿LogCsvProfiler: Display: Metadata set : commandline="" F:\Dev\MinecraftDeWish\Lamplighter.uproject /Game/FirstPerson/Lvl_FirstPersonTest -game -windowed -ResX=1600 -ResY=900 -VoxelBench -VoxelBenchWarmup=3 -VoxelBenchNoMobs -VoxelBenchPose=600,600,7898,0,-20 -VoxelBenchCombatTest -VoxelBenchFrames=900 -VoxelBenchQuit -log -ABSLOG=F:\Dev\MinecraftDeWish\Saved\Logs\CombatTest.log""
+LogInit: Command Line: /Game/FirstPerson/Lvl_FirstPersonTest -game -windowed -ResX=1600 -ResY=900 -VoxelBench -VoxelBenchWarmup=3 -VoxelBenchNoMobs -VoxelBenchPose=600,600,7898,0,-20 -VoxelBenchCombatTest -VoxelBenchFrames=900 -VoxelBenchQuit -log -ABSLOG=F:\Dev\MinecraftDeWish\Saved\Logs\CombatTest.log
+[2026.12.13-17.15.29:544][672]LogVoxelBench: Display: CombatTest: Rock HP=40.0 damage=5.0 attackRange=190 dist=710.
+[2026.12.13-17.15.29:774][712]LogTemp: PlayerVitals: Took 5.0 Damage.Melee damage (5.0 raw, HP: 15.0/20.0) Source: MobCharacter_0
+[2026.12.13-17.15.29:775][712]LogVoxelBench: Display: CombatTest: hit at row 100 -> HP 15.0/20.0 alive=1.
+[2026.12.13-17.15.30:950][912]LogVoxelBench: Display: CombatTest: hit at row 300 -> HP 15.0/20.0 alive=1.
+[2026.12.13-17.15.32:137][112]LogTemp: PlayerVitals: Took 5.0 Damage.Melee damage (5.0 raw, HP: 10.0/20.0) Source: MobCharacter_0
+[2026.12.13-17.15.32:139][112]LogVoxelBench: Display: CombatTest: hit at row 500 -> HP 10.0/20.0 alive=1.
+[2026.12.13-17.15.33:784][312]LogVoxelBench: Display: CombatTest: hit at row 700 -> HP 11.0/20.0 alive=1.
+[2026.12.13-17.15.34:513][432]LogVoxelBench: Display: CombatTest: cleanup complete.
