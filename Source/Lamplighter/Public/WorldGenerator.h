@@ -912,6 +912,12 @@ public:
 	 */
 	bool ServiceFurnaceFromInventory(AActor* Player, int32 MaxLoad = 8);
 
+	/** Service the per-voxel item furnace at a placed Furnace block (CRAFT-02b). */
+	bool ServiceFurnaceFromInventoryAtVoxel(
+		AActor* Player,
+		const FIntVector& Voxel,
+		int32 MaxLoad = 8);
+
 	/** Returns the targeted block type (for UI to decide what to open) */
 	UFUNCTION(BlueprintPure, Category = "World Generation|Interaction")
 	uint8 GetTargetedBlockType() const;

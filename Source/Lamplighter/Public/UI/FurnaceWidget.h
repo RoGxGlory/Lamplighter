@@ -23,8 +23,8 @@ class LAMPLIGHTER_API UFurnaceWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Show/refresh the panel for the given generator. */
-	void ShowFurnace(AWorldGenerator* Generator);
+	/** Show/refresh the panel for the given generator and placed furnace voxel. */
+	void ShowFurnace(AWorldGenerator* Generator, const FIntVector& Voxel);
 
 	void HideFurnace();
 
@@ -66,5 +66,6 @@ private:
 	TObjectPtr<UButton> CloseButton;
 
 	TWeakObjectPtr<AWorldGenerator> FurnaceGenerator;
+	FIntVector FurnaceVoxel = FIntVector::ZeroValue;
 	float RefreshAccumulator = 0.0f;
 };

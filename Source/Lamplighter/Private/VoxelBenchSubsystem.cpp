@@ -469,15 +469,16 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 		if (bBenchFurnaceTest && Pawn)
 		{
 			AWorldGenerator* BenchGenerator = ResolveGenerator();
+			const FIntVector BenchFurnaceVoxel(0, 0, 0);
 			int32 Remaining = 0;
 			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 7, 8, Remaining);
 			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 1005, 8, Remaining);
-			BenchGenerator->ServiceFurnaceFromInventory(Pawn);
+			BenchGenerator->ServiceFurnaceFromInventoryAtVoxel(Pawn, BenchFurnaceVoxel);
 			if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
 			{
 				if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
 				{
-					Furnace->ShowFurnace(BenchGenerator);
+					Furnace->ShowFurnace(BenchGenerator, BenchFurnaceVoxel);
 				}
 			}
 		}
@@ -487,7 +488,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 			{
 				if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
 				{
-					Furnace->ShowFurnace(ResolveGenerator());
+					Furnace->ShowFurnace(ResolveGenerator(), FIntVector(0, 0, 0));
 				}
 			}
 		}

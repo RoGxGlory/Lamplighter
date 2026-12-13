@@ -24,6 +24,45 @@ struct LAMPLIGHTER_API FSmeltRecipe
 };
 
 /**
+ * One item-mode furnace. Placed Furnace blocks each own a state keyed by their world voxel;
+ * the component keeps a default state for the legacy one-shot API and tests.
+ */
+USTRUCT(BlueprintType)
+struct LAMPLIGHTER_API FItemFurnaceState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 InputID = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 InputCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 FuelID = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 FuelCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 OutputID = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	int32 OutputCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	float BurnRemaining = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Smelting|ItemFurnace")
+	float CookProgress = 0.0f;
+
+	bool IsEmpty() const
+	{
+		return InputCount <= 0 && FuelCount <= 0 && OutputCount <= 0;
+	}
+};
+
+/**
  * UCraftingSmeltingSystem
  * 
  * Modular system handling:
@@ -183,9 +222,33 @@ public:
 	bool TakeItemFurnaceOutput(int32& OutItemID, int32& OutCount);
 	void TickItemFurnace(float DeltaTime);
 
+	// ---- Per-voxel item furnaces (CRAFT-02b) ------------------------------------------------
+	// The fields above remain the default/legacy state for one-shot calls and tests. Placed
+	// Furnace blocks use the map below, keyed by world voxel.
+
+	FItemFurnaceState& FindOrCreateItemFurnace(const FIntVector& Voxel);
+	const FItemFurnaceState* FindItemFurnace(const FIntVector& Voxel) const;
+	const TMap<FIntVector, FItemFurnaceState>& GetAllItemFurnaces() const { return ItemFurnaces; }
+	void RestoreItemFurnaces(const TMap<FIntVector, FItemFurnaceState>& InFurnaces);
+	void SetPendingLegacyFurnace(const FItemFurnaceState& State);
+	void ClearItemFurnaces();
+	bool RemoveItemFurnace(const FIntVector& Voxel);
+
+	bool LoadItemFurnaceInput(FItemFurnaceState& State, int32 ItemID, int32 Count = 1);
+	bool LoadItemFurnaceFuel(FItemFurnaceState& State, int32 ItemID, int32 Count = 1);
+	bool AddItemFurnaceOutput(FItemFurnaceState& State, int32 ItemID, int32 Count);
+	bool TakeItemFurnaceOutput(FItemFurnaceState& State, int32& OutItemID, int32& OutCount);
+	void TickItemFurnaceState(FItemFurnaceState& State, float DeltaTime);
+
+	/** Tick every placed furnace; returns true when any state changed. */
+	bool TickItemFurnaces(float DeltaTime);
+
 	/** True when the output slot can accept one more unit of ResultBlockID. */
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	bool HasOutputRoom(uint8 ResultBlockID) const;
+
+	/** State-based output-room check used by per-voxel servicing. */
+	bool HasOutputRoom(const FItemFurnaceState& State, int32 ResultItemID) const;
 
 	/**
 	 * One-shot legacy smelt used by simple callers that already own the input and fuel.
@@ -238,4 +301,11 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Smelting")
 	static bool IsValidFuel(uint8 BlockID);
+
+private:
+	FItemFurnaceState MakeDefaultState() const;
+	void ApplyDefaultState(const FItemFurnaceState& State);
+	TMap<FIntVector, FItemFurnaceState> ItemFurnaces;
+	FItemFurnaceState PendingLegacyFurnace;
+	bool bHasPendingLegacyFurnace = false;
 };

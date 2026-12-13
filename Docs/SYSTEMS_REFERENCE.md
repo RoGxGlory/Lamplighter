@@ -640,17 +640,17 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
 - **Files**: `Saved/SaveGames/World_<seed>/World.dat` (world/player/time/weather/quick slots,
   POIs, batteries, furnace), `Entities.dat` (mob records), `Chunk_<x>_<y>.dat` (modified chunk
   deltas).
-- **Format**: magic `LAMP`, version `6` (versions 1–5 still readable), bounded UTF-8 world name,
+- **Format**: magic `LAMP`, version `7` (versions 1–6 still readable), bounded UTF-8 world name,
   seed, player transform, health/stamina/armor/XP/level/tool tier, time/day/weather, 9 quick
-  slots, POI instances with looted ids and container states, battery voxel/charge table, and the
-  item-mode furnace (input/fuel/output stacks, burn and cook timers). All values are clamped and
-  every table is size-checked before allocation.
+  slots, POI instances with looted ids and container states, battery voxel/charge table, the v6
+  global item furnace and the v7 per-voxel furnace records. All values are clamped and every
+  table is size-checked before allocation.
 - **Atomic write**: encode to `World.dat.tmp`, then `Move` over `World.dat`. A truncated or
   corrupt file is rejected as a whole; the game logs the reason and starts a fresh world.
 - **Restore**: `AWorldGenerator::LoadWorldState` applies time/weather/quick slots and restores
-  the POI instances, batteries and furnace state immediately, and defers the player
-  transform/vitals to the first tick with a valid pawn, after GAS is initialized.
-  `UPlayerVitalSystem::RestoreSaveState` clamps health to `[1, MaxHealth]`.
+  the POI instances, batteries, the v6 global furnace and the v7 per-voxel furnace map
+  immediately, and defers the player transform/vitals to the first tick with a valid pawn, after
+  GAS is initialized. `UPlayerVitalSystem::RestoreSaveState` clamps health to `[1, MaxHealth]`.
 - **EndPlay**: if the pawn is already destroyed, the last captured/loaded player snapshot is
   preserved instead of writing an empty player record.
 - **Continue**: `LamplighterSave::FindLatestWorldDirectory` selects the newest valid world
@@ -658,14 +658,15 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   name and seed.
 - **New world**: without `World.dat`, quick slots are cleared instead of inheriting the static
   array from a previous world.
-- **Tests**: `Lamplighter.Save.WorldStateRoundTrip` (including POIs, container states, batteries
-  and the furnace), `Lamplighter.Save.CorruptFileFallsBack`,
+- **Tests**: `Lamplighter.Save.WorldStateRoundTrip` (including POIs, container states, batteries,
+  the v6 furnace and the v7 per-voxel furnace), `Lamplighter.Save.CorruptFileFallsBack`,
   `Lamplighter.Save.LatestWorldSelection`, plus the PIE resume evidence in
   `production/evidence/save-01-pie-2026-12-12.md` and the furnace restore evidence
-  `production/evidence/craft-02-furnace-save-2026-12-12.md`.
-- **ADR**: `Docs/architecture/adr-0026-world-save-v2.md`.
-- **Not yet saved**: active gameplay effects (COMBAT-04), per-voxel furnace records (the single
-  item furnace is saved globally).
+  `production/evidence/craft-02-furnace-save-2026-12-12.md` /
+  `production/evidence/craft-02b-per-voxel-furnaces-2026-12-13.md`.
+- **ADR**: `Docs/architecture/adr-0026-world-save-v2.md`,
+  `Docs/architecture/adr-0044-per-voxel-furnaces.md`.
+- **Not yet saved**: active gameplay effects (COMBAT-04).
 
 ### 16. Crafting and furnace (`UCraftingSmeltingSystem`)
 
@@ -1177,15 +1178,18 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   display/icon proxy (block id or provisional icon block). `InitializePickupById` uses the
   registry for identity/max stack and the proxy texture for the mini-cube; world merge and the
   inventory grant use ItemID. `DropItemFromInventory` now drops non-block items.
-- **Native furnace (ITEM-02b/c)**: a separate item-mode furnace state in
-  `UCraftingSmeltingSystem` (`ItemInput/Fuel/Output`, burn/cook timers). `TickItemFurnace` cooks
-  ore→ingot/charcoal; `ServiceFurnaceFromInventory` runs on Furnace interaction: collect output
-  into quick slots, then load up to 8 ore and 8 fuel. `UFurnaceWidget` is the native **FOURNAGE**
-  panel (ore/fuel/output, progress, flame countdown, RÉCUPÉRER/FERMER) opened on interaction;
-  screenshot `production/evidence/furnace-panel.png`. The legacy `OnFurnaceOpened` broadcast is
-  kept for Blueprint compatibility. The item furnace state is saved in `World.dat` v6
-  (CRAFT-02): stack ids/counts, burn and cook timers; a restored run shows the same ore/fuel/
-  output and flame countdown (`production/evidence/furnace-restored.png`).
+- **Native furnace (ITEM-02b/c, CRAFT-02b)**: a separate item-mode furnace state in
+  `UCraftingSmeltingSystem` (`FItemFurnaceState`: input/fuel/output, burn/cook timers), keyed by
+  the placed Furnace voxel. `TickItemFurnaceState` cooks each block independently; the legacy
+  fields remain the default for one-shot calls and tests. `ServiceFurnaceFromInventoryAtVoxel`
+  runs on Furnace interaction: collect output into quick slots, then load up to 8 ore and 8 fuel
+  for that voxel. `UFurnaceWidget` is the native **FOURNAGE** panel (ore/fuel/output, progress,
+  flame countdown, RÉCUPÉRER/FERMER) opened with the voxel; screenshot
+  `production/evidence/furnace-panel.png`. Breaking a furnace drops its contents and removes the
+  state. The per-voxel records are saved in `World.dat` v7 (v6 global record remains readable and
+  migrates to the first furnace opened); a restored run shows the same ore/fuel/output and flame
+  countdown (`production/evidence/furnace-per-voxel-restored.png`). The legacy `OnFurnaceOpened`
+  broadcast is kept for Blueprint compatibility.
 - **Containers (ITEM-02d/e)**: barrel interaction opens `UContainerWidget` (RELIQUAIRE etc.) with
   one row per stack and PRENDRE/TOUT PRENDRE; remaining stacks persist in save v5
   (`FPOIContainerState`).
@@ -1242,8 +1246,7 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   **101/101**. Evidence `production/evidence/craft-01-recipes-2026-12-12.md`,
   `production/evidence/craft-01b-crafting-panel-2026-12-12.md`,
   `production/evidence/craft-01c-drag-drop-2026-12-12.md`; ADR-0042.
-- **Not yet**: split/half stacks in the crafting table panel itself, recipe book, per-voxel
-  furnace records (CRAFT-02b).
+- **Not yet**: split/half stacks in the crafting table panel itself, recipe book.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

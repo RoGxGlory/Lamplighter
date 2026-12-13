@@ -451,6 +451,7 @@ void AWorldGenerator::Tick(float DeltaTime)
 	{
 		CraftingSmeltingSystem->TickFurnace(DeltaTime);
 		CraftingSmeltingSystem->TickItemFurnace(DeltaTime);
+		CraftingSmeltingSystem->TickItemFurnaces(DeltaTime);
 		FurnaceBurnTimeRemaining = CraftingSmeltingSystem->FurnaceBurnTimeRemaining;
 		FurnaceTotalBurnTime = CraftingSmeltingSystem->FurnaceTotalBurnTime;
 		FurnaceSmeltProgress = CraftingSmeltingSystem->FurnaceSmeltProgress;
@@ -3636,6 +3637,46 @@ bool AWorldGenerator::BreakBlockAtVoxel(int32 VoxelX, int32 VoxelY, int32 VoxelZ
 			{
 				bPowerStateDirty = true;
 			}
+			else if (OutDroppedBlockID == static_cast<uint8>(EBlockType::Furnace))
+			{
+				// A broken furnace drops its contents and forgets its per-voxel state.
+				const FIntVector FurnaceVoxel(VoxelX, VoxelY, VoxelZ);
+				if (CraftingSmeltingSystem)
+				{
+					if (const FItemFurnaceState* State =
+						CraftingSmeltingSystem->FindItemFurnace(FurnaceVoxel))
+					{
+						const FItemFurnaceState Contents = *State;
+						CraftingSmeltingSystem->RemoveItemFurnace(FurnaceVoxel);
+
+						const FVector DropLocation(
+							(static_cast<float>(VoxelX) + 0.5f) * BlockScale,
+							(static_cast<float>(VoxelY) + 0.5f) * BlockScale,
+							(static_cast<float>(VoxelZ) + 0.8f) * BlockScale);
+						auto DropStack = [this, &DropLocation](const int32 ItemID, const int32 Count)
+						{
+							if (ItemID <= 0 || Count <= 0 || !GetWorld())
+							{
+								return;
+							}
+							FActorSpawnParameters SpawnParams;
+							SpawnParams.SpawnCollisionHandlingOverride =
+								ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+							if (ABlockItemPickup* Pickup = GetWorld()->SpawnActor<ABlockItemPickup>(
+								ABlockItemPickup::StaticClass(),
+								DropLocation,
+								FRotator::ZeroRotator,
+								SpawnParams))
+							{
+								Pickup->InitializePickupById(ItemID, Count);
+							}
+						};
+						DropStack(Contents.InputID, Contents.InputCount);
+						DropStack(Contents.FuelID, Contents.FuelCount);
+						DropStack(Contents.OutputID, Contents.OutputCount);
+					}
+				}
+			}
 
 			// The block is gone: destroy any mining crack overlay that was sitting on it.
 			const FIntVector BrokenVoxel(VoxelX, VoxelY, VoxelZ);
@@ -4667,6 +4708,41 @@ bool AWorldGenerator::LoadWorldState()
 		CraftingSmeltingSystem->ItemOutputCount = Data.ItemFurnace.OutputCount;
 		CraftingSmeltingSystem->ItemBurnRemaining = Data.ItemFurnace.BurnRemaining;
 		CraftingSmeltingSystem->ItemCookProgress = Data.ItemFurnace.CookProgress;
+
+		if (Data.Furnaces.Num() > 0)
+		{
+			TMap<FIntVector, FItemFurnaceState> FurnaceMap;
+			for (const FSavedItemFurnaceRecord& Record : Data.Furnaces)
+			{
+				FItemFurnaceState State;
+				State.InputID = Record.State.InputID;
+				State.InputCount = Record.State.InputCount;
+				State.FuelID = Record.State.FuelID;
+				State.FuelCount = Record.State.FuelCount;
+				State.OutputID = Record.State.OutputID;
+				State.OutputCount = Record.State.OutputCount;
+				State.BurnRemaining = Record.State.BurnRemaining;
+				State.CookProgress = Record.State.CookProgress;
+				FurnaceMap.Add(Record.Voxel, State);
+			}
+			CraftingSmeltingSystem->RestoreItemFurnaces(FurnaceMap);
+		}
+		else if (Data.ItemFurnace.InputCount > 0 || Data.ItemFurnace.FuelCount > 0
+			|| Data.ItemFurnace.OutputCount > 0)
+		{
+			// v6 migration: one global furnace with no known voxel is applied to the first
+			// placed furnace the player opens.
+			FItemFurnaceState Legacy;
+			Legacy.InputID = Data.ItemFurnace.InputID;
+			Legacy.InputCount = Data.ItemFurnace.InputCount;
+			Legacy.FuelID = Data.ItemFurnace.FuelID;
+			Legacy.FuelCount = Data.ItemFurnace.FuelCount;
+			Legacy.OutputID = Data.ItemFurnace.OutputID;
+			Legacy.OutputCount = Data.ItemFurnace.OutputCount;
+			Legacy.BurnRemaining = Data.ItemFurnace.BurnRemaining;
+			Legacy.CookProgress = Data.ItemFurnace.CookProgress;
+			CraftingSmeltingSystem->SetPendingLegacyFurnace(Legacy);
+		}
 	}
 
 	if (Data.ToolTier <= static_cast<uint8>(EToolTier::Obsidian))
@@ -4822,6 +4898,23 @@ bool AWorldGenerator::SaveWorldState()
 		Data.ItemFurnace.OutputCount = CraftingSmeltingSystem->ItemOutputCount;
 		Data.ItemFurnace.BurnRemaining = CraftingSmeltingSystem->ItemBurnRemaining;
 		Data.ItemFurnace.CookProgress = CraftingSmeltingSystem->ItemCookProgress;
+
+		Data.Furnaces.Reset();
+		for (const TPair<FIntVector, FItemFurnaceState>& Pair
+			: CraftingSmeltingSystem->GetAllItemFurnaces())
+		{
+			FSavedItemFurnaceRecord Record;
+			Record.Voxel = Pair.Key;
+			Record.State.InputID = Pair.Value.InputID;
+			Record.State.InputCount = Pair.Value.InputCount;
+			Record.State.FuelID = Pair.Value.FuelID;
+			Record.State.FuelCount = Pair.Value.FuelCount;
+			Record.State.OutputID = Pair.Value.OutputID;
+			Record.State.OutputCount = Pair.Value.OutputCount;
+			Record.State.BurnRemaining = Pair.Value.BurnRemaining;
+			Record.State.CookProgress = Pair.Value.CookProgress;
+			Data.Furnaces.Add(Record);
+		}
 	}
 
 	FString Error;
@@ -5585,6 +5678,88 @@ bool AWorldGenerator::ServiceFurnaceFromInventory(AActor* Player, const int32 Ma
 	return bChanged;
 }
 
+bool AWorldGenerator::ServiceFurnaceFromInventoryAtVoxel(
+	AActor* Player, const FIntVector& Voxel, const int32 MaxLoad)
+{
+	if (!CraftingSmeltingSystem || !Player || MaxLoad <= 0)
+	{
+		return false;
+	}
+
+	FItemFurnaceState& State = CraftingSmeltingSystem->FindOrCreateItemFurnace(Voxel);
+	bool bChanged = false;
+
+	// 1. Collect cooked output; restore anything the inventory could not accept.
+	int32 OutItemID = 0;
+	int32 OutCount = 0;
+	if (CraftingSmeltingSystem->TakeItemFurnaceOutput(State, OutItemID, OutCount))
+	{
+		int32 Remaining = 0;
+		UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(
+			Player, OutItemID, OutCount, Remaining);
+		if (Remaining > 0)
+		{
+			CraftingSmeltingSystem->AddItemFurnaceOutput(State, OutItemID, Remaining);
+		}
+		bChanged = bChanged || Remaining < OutCount;
+	}
+
+	// 2. Load smeltable ore and fuel from the quick slots, capped per interaction.
+	TArray<FQuickSlotData> Slots = UQuickSlotsInventorySystem::GetAllQuickSlots();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		FQuickSlotData Slot = Slots[Index];
+		if (Slot.IsEmpty() || Slot.ItemID <= 0)
+		{
+			continue;
+		}
+
+		const int32 ItemID = Slot.ItemID;
+		const bool bSmeltable = UCraftingSmeltingSystem::GetSmeltResultItem(ItemID) != 0;
+		const bool bFuel = UCraftingSmeltingSystem::IsValidFuelItem(ItemID);
+		int32 Moved = 0;
+
+		if (bSmeltable
+			&& (State.InputCount == 0 || State.InputID == ItemID))
+		{
+			Moved = FMath::Min(MaxLoad, Slot.ItemCount);
+			if (Moved > 0 && CraftingSmeltingSystem->LoadItemFurnaceInput(State, ItemID, Moved))
+			{
+				Slot.ItemCount -= Moved;
+				if (Slot.ItemCount <= 0)
+				{
+					Slot.ItemID = 0;
+					Slot.BlockID = 0;
+					Slot.ItemCount = 0;
+				}
+				UQuickSlotsInventorySystem::SetQuickSlotData(Index, Slot);
+				bChanged = true;
+				continue;
+			}
+		}
+
+		if (bFuel
+			&& (State.FuelCount == 0 || State.FuelID == ItemID))
+		{
+			Moved = FMath::Min(MaxLoad, Slot.ItemCount);
+			if (Moved > 0 && CraftingSmeltingSystem->LoadItemFurnaceFuel(State, ItemID, Moved))
+			{
+				Slot.ItemCount -= Moved;
+				if (Slot.ItemCount <= 0)
+				{
+					Slot.ItemID = 0;
+					Slot.BlockID = 0;
+					Slot.ItemCount = 0;
+				}
+				UQuickSlotsInventorySystem::SetQuickSlotData(Index, Slot);
+				bChanged = true;
+			}
+		}
+	}
+
+	return bChanged;
+}
+
 bool AWorldGenerator::LootPOIContainerAtVoxel(const FIntVector& Voxel, AActor* Player)
 {
 	UPOIWorldSubsystem* POI = GetWorld() ? GetWorld()->GetSubsystem<UPOIWorldSubsystem>() : nullptr;
@@ -5679,12 +5854,14 @@ bool AWorldGenerator::InteractWithTargetBlock()
 				}
 				else if (BlockID == static_cast<uint8>(EBlockType::Furnace) || BlockID == 16)
 				{
-					const bool bServiced = ServiceFurnaceFromInventory(PC->GetPawn());
+					const FIntVector FurnaceVoxel(BX, BY, BZ);
+					const bool bServiced = ServiceFurnaceFromInventoryAtVoxel(
+						PC->GetPawn(), FurnaceVoxel);
 					if (AGameplayPlayerController* GameplayPC = Cast<AGameplayPlayerController>(PC))
 					{
 						if (UFurnaceWidget* Furnace = GameplayPC->GetFurnaceWidget())
 						{
-							Furnace->ShowFurnace(this);
+							Furnace->ShowFurnace(this, FurnaceVoxel);
 						}
 					}
 					UE_LOG(LogTemp, Log,

@@ -151,7 +151,7 @@ Scope:
   (UI-01b/c/d/e, 2026-12-13).
 - Data-driven recipe registry + native 3×3 crafting panel with drag/drop and half-stack split,
   plus the portable 2×2 hand-craft grid in the inventory (CRAFT-01, 2026-12-13), item furnace
-  persistence in save v6 (CRAFT-02, 2026-12-12), per-voxel furnace records remain future work.
+  persistence and per-voxel furnace states in save v7 (CRAFT-02b, 2026-12-13).
 - Loot tables with context (killer, tool, explosion), XP pipeline, death vs despawn distinction.
 - Generic status effects (duration/amplifier/immunity/stacking) on top of GAS.
 - Save schema v3: inventories, effects, furnaces, POI state; async save I/O foundation.

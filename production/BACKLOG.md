@@ -130,7 +130,7 @@ next. Update status on the board, not here, so there is one source of truth.
 | ITEM-02f | Non-block items in the legacy quick-slot HUD | ITEM | S | **Done** | ITEM-02e | 98/98; ItemID-aware icon/name, iron ingot screenshot; count text needs UI-01 asset change |
 | ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Next** (02f) | ITEM-01 | View model/drag-drop, split stacks, containers beyond the chapel, legacy HUD restyle |
 | CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Done** | ITEM-01 | 101/101; 13 recipes, matching/validation, native ÉTABLI 3×3 panel, real drag/drop, right-click split, portable 2×2 hand-craft grid in the inventory; screenshots; ADR-0042 |
-| CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Done** | CRAFT-01 | 101/101; global item furnace (stacks/burn/cook) in World.dat v6, v1–v5 readable; restore screenshot; per-voxel records remain future work |
+| CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Done** | CRAFT-01 | 102/102; per-voxel `FItemFurnaceState` map (independent cooking, break drops), World.dat v7 with v6 migration; restore screenshot; ADR-0044 |
 | LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
 | LOOT-02 | Chapel container interaction + persisted looted state | LOOT | M | **Done** | POI-02 | ADR-0032; Reliquary PIE 2026-12-12 |
 | SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Done** | ENT-03, POI-02 | Gap register §12, ADR-0026/0027 |

@@ -178,9 +178,10 @@ void UFurnaceWidget::BuildLayout()
 	Buttons->AddChildToHorizontalBox(CloseButton);
 }
 
-void UFurnaceWidget::ShowFurnace(AWorldGenerator* Generator)
+void UFurnaceWidget::ShowFurnace(AWorldGenerator* Generator, const FIntVector& Voxel)
 {
 	FurnaceGenerator = Generator;
+	FurnaceVoxel = Voxel;
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshAccumulator = 0.0f;
 	RefreshFromFurnace();
@@ -236,37 +237,41 @@ void UFurnaceWidget::RefreshFromFurnace()
 		return;
 	}
 
+	const FItemFurnaceState* FurnaceState = Smelting->FindItemFurnace(FurnaceVoxel);
+	const FItemFurnaceState EmptyState;
+	const FItemFurnaceState& State = FurnaceState ? *FurnaceState : EmptyState;
+
 	if (InputText)
 	{
-		InputText->SetText(Smelting->ItemInputCount > 0
-			? ItemStackText(Smelting->ItemInputID, Smelting->ItemInputCount)
+		InputText->SetText(State.InputCount > 0
+			? ItemStackText(State.InputID, State.InputCount)
 			: LOCTEXT("FurnaceEmpty", "VIDE"));
 	}
 	if (FuelText)
 	{
-		FuelText->SetText(Smelting->ItemFuelCount > 0
-			? ItemStackText(Smelting->ItemFuelID, Smelting->ItemFuelCount)
+		FuelText->SetText(State.FuelCount > 0
+			? ItemStackText(State.FuelID, State.FuelCount)
 			: LOCTEXT("FurnaceEmpty", "VIDE"));
 	}
 	if (OutputText)
 	{
-		OutputText->SetText(Smelting->ItemOutputCount > 0
-			? ItemStackText(Smelting->ItemOutputID, Smelting->ItemOutputCount)
+		OutputText->SetText(State.OutputCount > 0
+			? ItemStackText(State.OutputID, State.OutputCount)
 			: LOCTEXT("FurnaceEmpty", "VIDE"));
 	}
 
 	const float CookTime = FMath::Max(0.1f, Smelting->DefaultCookTimeSeconds);
 	if (CookBar)
 	{
-		CookBar->SetPercent(FMath::Clamp(Smelting->ItemCookProgress / CookTime, 0.0f, 1.0f));
+		CookBar->SetPercent(FMath::Clamp(State.CookProgress / CookTime, 0.0f, 1.0f));
 	}
 	if (StatusText)
 	{
-		if (Smelting->ItemBurnRemaining > 0.0f)
+		if (State.BurnRemaining > 0.0f)
 		{
 			StatusText->SetText(FText::FromString(FString::Printf(
 				TEXT("FLAMME %.0f s  ·  FOURNAISE ACTIVE"),
-				Smelting->ItemBurnRemaining)));
+				State.BurnRemaining)));
 		}
 		else
 		{
@@ -279,7 +284,7 @@ void UFurnaceWidget::HandleCollect()
 {
 	if (AWorldGenerator* Generator = FurnaceGenerator.Get())
 	{
-		Generator->ServiceFurnaceFromInventory(GetOwningPlayerPawn());
+		Generator->ServiceFurnaceFromInventoryAtVoxel(GetOwningPlayerPawn(), FurnaceVoxel);
 		RefreshFromFurnace();
 	}
 }

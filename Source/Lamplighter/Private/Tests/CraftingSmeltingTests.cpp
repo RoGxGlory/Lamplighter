@@ -210,4 +210,56 @@ bool FFurnaceCarryOverTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPerVoxelFurnaceTest,
+	"Lamplighter.Crafting.PerVoxelFurnaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPerVoxelFurnaceTest::RunTest(const FString& Parameters)
+{
+	UCraftingSmeltingSystem* System = NewObject<UCraftingSmeltingSystem>(GetTransientPackage());
+	const FIntVector VoxelA(10, 20, 30);
+	const FIntVector VoxelB(-5, 7, 70);
+
+	System->FindOrCreateItemFurnace(VoxelA);
+	System->FindOrCreateItemFurnace(VoxelB);
+	FItemFurnaceState& FurnaceA = System->FindOrCreateItemFurnace(VoxelA);
+	FItemFurnaceState& FurnaceB = System->FindOrCreateItemFurnace(VoxelB);
+	TestTrue(TEXT("iron input loads in furnace A"),
+		System->LoadItemFurnaceInput(FurnaceA, 7, 2));
+	TestTrue(TEXT("coal loads in furnace A"),
+		System->LoadItemFurnaceFuel(FurnaceA, 1005, 1));
+	TestTrue(TEXT("gold input loads in furnace B"),
+		System->LoadItemFurnaceInput(FurnaceB, 9, 1));
+	TestTrue(TEXT("coal loads in furnace B"),
+		System->LoadItemFurnaceFuel(FurnaceB, 1005, 1));
+
+	System->TickItemFurnaces(8.0f);
+	TestEqual(TEXT("furnace A produces iron"), FurnaceA.OutputID, 1001);
+	TestEqual(TEXT("furnace A output count"), FurnaceA.OutputCount, 1);
+	TestEqual(TEXT("furnace A keeps one ore"), FurnaceA.InputCount, 1);
+	TestEqual(TEXT("furnace B produces gold"), FurnaceB.OutputID, 1002);
+	TestEqual(TEXT("furnace B output count"), FurnaceB.OutputCount, 1);
+	TestEqual(TEXT("furnace B input is consumed"), FurnaceB.InputCount, 0);
+
+	TestNotNull(TEXT("furnace A is addressable"), System->FindItemFurnace(VoxelA));
+	TestTrue(TEXT("furnace A can be removed"), System->RemoveItemFurnace(VoxelA));
+	TestNull(TEXT("furnace A is gone"), System->FindItemFurnace(VoxelA));
+	TestNotNull(TEXT("furnace B survives"), System->FindItemFurnace(VoxelB));
+
+	// v6 migration: an unbound legacy state applies to the first created furnace.
+	FItemFurnaceState Legacy;
+	Legacy.InputID = 7;
+	Legacy.InputCount = 3;
+	System->SetPendingLegacyFurnace(Legacy);
+	FItemFurnaceState& Migrated = System->FindOrCreateItemFurnace(FIntVector(1, 1, 70));
+	TestEqual(TEXT("legacy furnace input migrated"), Migrated.InputCount, 3);
+	FItemFurnaceState& Fresh = System->FindOrCreateItemFurnace(FIntVector(2, 2, 70));
+	TestTrue(TEXT("legacy state is applied only once"), Fresh.IsEmpty());
+
+	System->ClearItemFurnaces();
+	TestEqual(TEXT("clear removes every furnace"), System->GetAllItemFurnaces().Num(), 0);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

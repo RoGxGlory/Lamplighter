@@ -31,6 +31,13 @@ struct LAMPLIGHTER_API FSavedItemFurnace
 	float CookProgress = 0.0f;
 };
 
+/** One placed furnace state (v7+), keyed by its world voxel. */
+struct LAMPLIGHTER_API FSavedItemFurnaceRecord
+{
+	FIntVector Voxel = FIntVector::ZeroValue;
+	FSavedItemFurnace State;
+};
+
 struct LAMPLIGHTER_API FSavedQuickSlot
 {
 	/** Stable item id (v3+). */
@@ -84,6 +91,9 @@ struct LAMPLIGHTER_API FWorldSaveData
 
 	/** Item-mode furnace contents and timers (v6+). */
 	FSavedItemFurnace ItemFurnace;
+
+	/** Per-voxel placed furnace states (v7+). */
+	TArray<FSavedItemFurnaceRecord> Furnaces;
 };
 
 /**
@@ -100,11 +110,12 @@ struct LAMPLIGHTER_API FWorldSaveData
  *                                container states) |
  *   int32 BatteryCount | BatteryCount * (int32 X, Y, Z, float Charge) |
  *   int32 InputID | int32 InputCount | int32 FuelID | int32 FuelCount |
- *   int32 OutputID | int32 OutputCount | float BurnRemaining | float CookProgress
+ *   int32 OutputID | int32 OutputCount | float BurnRemaining | float CookProgress |
+ *   int32 FurnaceCount | FurnaceCount * (int32 X, Y, Z, 8 state fields)
  *
  * Version 1 (no POI section), version 2 (uint8 BlockID per slot), version 3 (int32 ItemID),
- * version 4 (batteries) and version 5 (container states) are still readable; version 6 adds the
- * item-mode furnace state.
+ * version 4 (batteries), version 5 (container states) and version 6 (global item furnace) are
+ * still readable; version 7 adds the per-voxel placed-furnace records.
  *
  * Writes go to `World.dat.tmp` and are moved over `World.dat` only after the full encode
  * succeeded. A truncated or corrupted file is rejected as a whole and never partially applied.
@@ -112,7 +123,7 @@ struct LAMPLIGHTER_API FWorldSaveData
 namespace LamplighterSave
 {
 	/** Current on-disk schema version. Bump when the layout changes. */
-	inline constexpr int32 WorldSaveVersion = 6;
+	inline constexpr int32 WorldSaveVersion = 7;
 
 	/** Oldest schema still readable (v1 has no POI section). */
 	inline constexpr int32 MinWorldSaveVersion = 1;
@@ -137,6 +148,9 @@ namespace LamplighterSave
 
 	/** Maximum accepted furnace burn/cook timer. */
 	inline constexpr float MaxItemFurnaceTimer = 600.0f;
+
+	/** Maximum accepted per-voxel furnace records in a save file. */
+	inline constexpr int32 MaxSavedFurnaces = 4096;
 
 	/** Absolute path of `World.dat` inside a world directory. */
 	LAMPLIGHTER_API FString GetWorldSaveFilePath(const FString& WorldDirectory);

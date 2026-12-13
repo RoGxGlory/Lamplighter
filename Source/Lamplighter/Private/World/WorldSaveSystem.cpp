@@ -100,23 +100,36 @@ namespace
 				Battery.Charge, 0.0f, LamplighterPower::BatteryCapacitySeconds);
 		}
 
-		auto SanitizeFurnaceStack = [](int32& ItemID, int32& Count)
+		auto SanitizeFurnaceState = [](FSavedItemFurnace& Furnace)
 		{
-			Count = FMath::Clamp(Count, 0, LamplighterSave::MaxItemFurnaceCount);
-			ItemID = FMath::Clamp(ItemID, 0, 1000000);
-			if (Count <= 0 || ItemID <= 0)
+			auto SanitizeStack = [](int32& ItemID, int32& Count)
 			{
-				ItemID = 0;
-				Count = 0;
-			}
+				Count = FMath::Clamp(Count, 0, LamplighterSave::MaxItemFurnaceCount);
+				ItemID = FMath::Clamp(ItemID, 0, 1000000);
+				if (Count <= 0 || ItemID <= 0)
+				{
+					ItemID = 0;
+					Count = 0;
+				}
+			};
+			SanitizeStack(Furnace.InputID, Furnace.InputCount);
+			SanitizeStack(Furnace.FuelID, Furnace.FuelCount);
+			SanitizeStack(Furnace.OutputID, Furnace.OutputCount);
+			Furnace.BurnRemaining = FMath::Clamp(
+				Furnace.BurnRemaining, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
+			Furnace.CookProgress = FMath::Clamp(
+				Furnace.CookProgress, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
 		};
-		SanitizeFurnaceStack(Data.ItemFurnace.InputID, Data.ItemFurnace.InputCount);
-		SanitizeFurnaceStack(Data.ItemFurnace.FuelID, Data.ItemFurnace.FuelCount);
-		SanitizeFurnaceStack(Data.ItemFurnace.OutputID, Data.ItemFurnace.OutputCount);
-		Data.ItemFurnace.BurnRemaining = FMath::Clamp(
-			Data.ItemFurnace.BurnRemaining, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
-		Data.ItemFurnace.CookProgress = FMath::Clamp(
-			Data.ItemFurnace.CookProgress, 0.0f, LamplighterSave::MaxItemFurnaceTimer);
+		SanitizeFurnaceState(Data.ItemFurnace);
+
+		Data.Furnaces.SetNum(FMath::Min(Data.Furnaces.Num(), LamplighterSave::MaxSavedFurnaces));
+		for (FSavedItemFurnaceRecord& Record : Data.Furnaces)
+		{
+			Record.Voxel.X = FMath::Clamp(Record.Voxel.X, -1000000, 1000000);
+			Record.Voxel.Y = FMath::Clamp(Record.Voxel.Y, -1000000, 1000000);
+			Record.Voxel.Z = FMath::Clamp(Record.Voxel.Z, 0, 4096);
+			SanitizeFurnaceState(Record.State);
+		}
 
 		Data.POIs.SetNum(FMath::Min(Data.POIs.Num(), MaxSavedPOIs));
 		for (FPOIInstance& POI : Data.POIs)
@@ -323,6 +336,34 @@ bool LamplighterSave::SaveWorldState(
 	Archive << FurnaceOutputCount;
 	Archive << FurnaceBurnRemaining;
 	Archive << FurnaceCookProgress;
+
+	int32 FurnaceCount = Sanitized.Furnaces.Num();
+	Archive << FurnaceCount;
+	for (const FSavedItemFurnaceRecord& Record : Sanitized.Furnaces)
+	{
+		int32 X = Record.Voxel.X;
+		int32 Y = Record.Voxel.Y;
+		int32 Z = Record.Voxel.Z;
+		int32 InputID = Record.State.InputID;
+		int32 InputCount = Record.State.InputCount;
+		int32 FuelID = Record.State.FuelID;
+		int32 FuelCount = Record.State.FuelCount;
+		int32 OutputID = Record.State.OutputID;
+		int32 OutputCount = Record.State.OutputCount;
+		float BurnRemaining = Record.State.BurnRemaining;
+		float CookProgress = Record.State.CookProgress;
+		Archive << X;
+		Archive << Y;
+		Archive << Z;
+		Archive << InputID;
+		Archive << InputCount;
+		Archive << FuelID;
+		Archive << FuelCount;
+		Archive << OutputID;
+		Archive << OutputCount;
+		Archive << BurnRemaining;
+		Archive << CookProgress;
+	}
 
 	const FString FinalPath = GetWorldSaveFilePath(WorldDirectory);
 	const FString TempPath = FinalPath + TEXT(".tmp");
@@ -637,6 +678,36 @@ bool LamplighterSave::LoadWorldState(
 		Reader << Furnace.BurnRemaining;
 		Reader << Furnace.CookProgress;
 		Data.ItemFurnace = Furnace;
+	}
+
+	if (Version >= 7)
+	{
+		int32 FurnaceCount = 0;
+		Reader << FurnaceCount;
+		if (FurnaceCount < 0 || FurnaceCount > MaxSavedFurnaces)
+		{
+			OutError = TEXT("The per-voxel furnace count is out of range.");
+			return false;
+		}
+		Data.Furnaces.SetNum(FurnaceCount);
+		for (FSavedItemFurnaceRecord& Record : Data.Furnaces)
+		{
+			int32 X = 0;
+			int32 Y = 0;
+			int32 Z = 0;
+			Reader << X;
+			Reader << Y;
+			Reader << Z;
+			Record.Voxel = FIntVector(X, Y, Z);
+			Reader << Record.State.InputID;
+			Reader << Record.State.InputCount;
+			Reader << Record.State.FuelID;
+			Reader << Record.State.FuelCount;
+			Reader << Record.State.OutputID;
+			Reader << Record.State.OutputCount;
+			Reader << Record.State.BurnRemaining;
+			Reader << Record.State.CookProgress;
+		}
 	}
 
 	if (Reader.IsError())

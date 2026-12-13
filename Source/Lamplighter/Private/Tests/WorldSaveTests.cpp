@@ -70,6 +70,18 @@ namespace
 		Data.ItemFurnace.BurnRemaining = 42.5f;
 		Data.ItemFurnace.CookProgress = 3.25f;
 
+		FSavedItemFurnaceRecord FurnaceRecord;
+		FurnaceRecord.Voxel = FIntVector(1200, -1900, 78);
+		FurnaceRecord.State.InputID = 7;
+		FurnaceRecord.State.InputCount = 4;
+		FurnaceRecord.State.FuelID = 1005;
+		FurnaceRecord.State.FuelCount = 2;
+		FurnaceRecord.State.OutputID = 1001;
+		FurnaceRecord.State.OutputCount = 1;
+		FurnaceRecord.State.BurnRemaining = 30.5f;
+		FurnaceRecord.State.CookProgress = 2.25f;
+		Data.Furnaces.Add(FurnaceRecord);
+
 		FPOIInstance POI;
 		POI.RegionCoord = FIntPoint(1, -2);
 		POI.Type = EPOIType::Chapel;
@@ -184,6 +196,24 @@ bool FWorldSaveRoundTripTest::RunTest(const FString& Parameters)
 		FMath::IsNearlyEqual(Loaded.ItemFurnace.BurnRemaining, Expected.ItemFurnace.BurnRemaining, 0.01f));
 	TestTrue(TEXT("Furnace cook round-trips"),
 		FMath::IsNearlyEqual(Loaded.ItemFurnace.CookProgress, Expected.ItemFurnace.CookProgress, 0.01f));
+
+	TestEqual(TEXT("Per-voxel furnace count"), Loaded.Furnaces.Num(), Expected.Furnaces.Num());
+	if (Loaded.Furnaces.Num() == Expected.Furnaces.Num() && Loaded.Furnaces.Num() > 0)
+	{
+		const FSavedItemFurnaceRecord& LoadedRecord = Loaded.Furnaces[0];
+		const FSavedItemFurnaceRecord& ExpectedRecord = Expected.Furnaces[0];
+		TestTrue(TEXT("Per-voxel furnace voxel"), LoadedRecord.Voxel == ExpectedRecord.Voxel);
+		TestEqual(TEXT("Per-voxel furnace input"), LoadedRecord.State.InputID, ExpectedRecord.State.InputID);
+		TestEqual(TEXT("Per-voxel furnace input count"), LoadedRecord.State.InputCount, ExpectedRecord.State.InputCount);
+		TestEqual(TEXT("Per-voxel furnace fuel"), LoadedRecord.State.FuelID, ExpectedRecord.State.FuelID);
+		TestEqual(TEXT("Per-voxel furnace fuel count"), LoadedRecord.State.FuelCount, ExpectedRecord.State.FuelCount);
+		TestEqual(TEXT("Per-voxel furnace output"), LoadedRecord.State.OutputID, ExpectedRecord.State.OutputID);
+		TestEqual(TEXT("Per-voxel furnace output count"), LoadedRecord.State.OutputCount, ExpectedRecord.State.OutputCount);
+		TestTrue(TEXT("Per-voxel furnace burn"),
+			FMath::IsNearlyEqual(LoadedRecord.State.BurnRemaining, ExpectedRecord.State.BurnRemaining, 0.01f));
+		TestTrue(TEXT("Per-voxel furnace cook"),
+			FMath::IsNearlyEqual(LoadedRecord.State.CookProgress, ExpectedRecord.State.CookProgress, 0.01f));
+	}
 
 	TestEqual(TEXT("POI count"), Loaded.POIs.Num(), Expected.POIs.Num());
 	if (Loaded.POIs.Num() == Expected.POIs.Num() && Loaded.POIs.Num() > 0)

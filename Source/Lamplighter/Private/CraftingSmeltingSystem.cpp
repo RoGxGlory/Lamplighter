@@ -124,6 +124,17 @@ bool UCraftingSmeltingSystem::HasOutputRoom(const uint8 ResultBlockID) const
 		|| (FurnaceOutputBlockID == ResultBlockID && FurnaceOutputCount < FurnaceMaxStackSize);
 }
 
+bool UCraftingSmeltingSystem::HasOutputRoom(
+	const FItemFurnaceState& State, const int32 ResultItemID) const
+{
+	if (ResultItemID <= 0)
+	{
+		return false;
+	}
+	return State.OutputCount <= 0
+		|| (State.OutputID == ResultItemID && State.OutputCount < ItemFurnaceMaxStack);
+}
+
 int32 UCraftingSmeltingSystem::GetSmeltResultItem(const int32 ItemID)
 {
 	switch (ItemID)
@@ -238,163 +249,297 @@ bool UCraftingSmeltingSystem::SmeltItem(const uint8 InputBlockID, const uint8 Fu
 	return true;
 }
 
+FItemFurnaceState UCraftingSmeltingSystem::MakeDefaultState() const
+{
+	FItemFurnaceState State;
+	State.InputID = ItemInputID;
+	State.InputCount = ItemInputCount;
+	State.FuelID = ItemFuelID;
+	State.FuelCount = ItemFuelCount;
+	State.OutputID = ItemOutputID;
+	State.OutputCount = ItemOutputCount;
+	State.BurnRemaining = ItemBurnRemaining;
+	State.CookProgress = ItemCookProgress;
+	return State;
+}
+
+void UCraftingSmeltingSystem::ApplyDefaultState(const FItemFurnaceState& State)
+{
+	ItemInputID = State.InputID;
+	ItemInputCount = State.InputCount;
+	ItemFuelID = State.FuelID;
+	ItemFuelCount = State.FuelCount;
+	ItemOutputID = State.OutputID;
+	ItemOutputCount = State.OutputCount;
+	ItemBurnRemaining = State.BurnRemaining;
+	ItemCookProgress = State.CookProgress;
+}
+
 bool UCraftingSmeltingSystem::LoadItemFurnaceInput(const int32 ItemID, const int32 Count)
+{
+	FItemFurnaceState State = MakeDefaultState();
+	const bool bLoaded = LoadItemFurnaceInput(State, ItemID, Count);
+	ApplyDefaultState(State);
+	return bLoaded;
+}
+
+bool UCraftingSmeltingSystem::LoadItemFurnaceInput(
+	FItemFurnaceState& State, const int32 ItemID, const int32 Count)
 {
 	if (Count <= 0 || GetSmeltResultItem(ItemID) == 0)
 	{
 		return false;
 	}
-	if (ItemInputCount > 0 && ItemInputID != ItemID)
+	if (State.InputCount > 0 && State.InputID != ItemID)
 	{
 		return false;
 	}
-	if (ItemInputCount + Count > ItemFurnaceMaxStack)
+	if (State.InputCount + Count > ItemFurnaceMaxStack)
 	{
 		return false;
 	}
-	ItemInputID = ItemID;
-	ItemInputCount += Count;
+	State.InputID = ItemID;
+	State.InputCount += Count;
 	return true;
 }
 
 bool UCraftingSmeltingSystem::LoadItemFurnaceFuel(const int32 ItemID, const int32 Count)
 {
+	FItemFurnaceState State = MakeDefaultState();
+	const bool bLoaded = LoadItemFurnaceFuel(State, ItemID, Count);
+	ApplyDefaultState(State);
+	return bLoaded;
+}
+
+bool UCraftingSmeltingSystem::LoadItemFurnaceFuel(
+	FItemFurnaceState& State, const int32 ItemID, const int32 Count)
+{
 	if (Count <= 0 || !IsValidFuelItem(ItemID))
 	{
 		return false;
 	}
-	if (ItemFuelCount > 0 && ItemFuelID != ItemID)
+	if (State.FuelCount > 0 && State.FuelID != ItemID)
 	{
 		return false;
 	}
-	if (ItemFuelCount + Count > ItemFurnaceMaxStack)
+	if (State.FuelCount + Count > ItemFurnaceMaxStack)
 	{
 		return false;
 	}
-	ItemFuelID = ItemID;
-	ItemFuelCount += Count;
+	State.FuelID = ItemID;
+	State.FuelCount += Count;
 	return true;
 }
 
 bool UCraftingSmeltingSystem::AddItemFurnaceOutput(const int32 ItemID, const int32 Count)
 {
+	FItemFurnaceState State = MakeDefaultState();
+	const bool bAdded = AddItemFurnaceOutput(State, ItemID, Count);
+	ApplyDefaultState(State);
+	return bAdded;
+}
+
+bool UCraftingSmeltingSystem::AddItemFurnaceOutput(
+	FItemFurnaceState& State, const int32 ItemID, const int32 Count)
+{
 	if (Count <= 0 || ItemID <= 0)
 	{
 		return false;
 	}
-	if (ItemOutputCount > 0 && (ItemOutputID != ItemID
-		|| ItemOutputCount + Count > ItemFurnaceMaxStack))
+	if (State.OutputCount > 0 && (State.OutputID != ItemID
+		|| State.OutputCount + Count > ItemFurnaceMaxStack))
 	{
 		return false;
 	}
-	ItemOutputID = ItemID;
-	ItemOutputCount += Count;
+	State.OutputID = ItemID;
+	State.OutputCount += Count;
 	return true;
 }
 
 bool UCraftingSmeltingSystem::TakeItemFurnaceOutput(int32& OutItemID, int32& OutCount)
 {
-	if (ItemOutputCount <= 0 || ItemOutputID <= 0)
+	FItemFurnaceState State = MakeDefaultState();
+	const bool bTaken = TakeItemFurnaceOutput(State, OutItemID, OutCount);
+	ApplyDefaultState(State);
+	return bTaken;
+}
+
+bool UCraftingSmeltingSystem::TakeItemFurnaceOutput(
+	FItemFurnaceState& State, int32& OutItemID, int32& OutCount)
+{
+	if (State.OutputCount <= 0 || State.OutputID <= 0)
 	{
 		OutItemID = 0;
 		OutCount = 0;
 		return false;
 	}
-	OutItemID = ItemOutputID;
-	OutCount = ItemOutputCount;
-	ItemOutputID = 0;
-	ItemOutputCount = 0;
+	OutItemID = State.OutputID;
+	OutCount = State.OutputCount;
+	State.OutputID = 0;
+	State.OutputCount = 0;
 	return true;
 }
 
 void UCraftingSmeltingSystem::TickItemFurnace(const float DeltaTime)
+{
+	FItemFurnaceState State = MakeDefaultState();
+	TickItemFurnaceState(State, DeltaTime);
+	ApplyDefaultState(State);
+}
+
+void UCraftingSmeltingSystem::TickItemFurnaceState(
+	FItemFurnaceState& State, const float DeltaTime)
 {
 	if (DeltaTime <= 0.0f)
 	{
 		return;
 	}
 
-	const int32 Result = ItemInputID > 0 ? GetSmeltResultItem(ItemInputID) : 0;
-	if (ItemInputCount <= 0 || Result == 0)
+	const int32 Result = State.InputID > 0 ? GetSmeltResultItem(State.InputID) : 0;
+	if (State.InputCount <= 0 || Result == 0)
 	{
-		ItemCookProgress = 0.0f;
-		ItemBurnRemaining = FMath::Max(0.0f, ItemBurnRemaining - DeltaTime);
+		State.CookProgress = 0.0f;
+		State.BurnRemaining = FMath::Max(0.0f, State.BurnRemaining - DeltaTime);
 		return;
 	}
 
 	// Output gates the furnace: no fuel is spent while the result cannot be stored.
-	if (ItemOutputCount > 0
-		&& (ItemOutputID != Result || ItemOutputCount >= ItemFurnaceMaxStack))
+	if (State.OutputCount > 0
+		&& (State.OutputID != Result || State.OutputCount >= ItemFurnaceMaxStack))
 	{
 		return;
 	}
 
-	if (ItemBurnRemaining <= 0.0f)
+	if (State.BurnRemaining <= 0.0f)
 	{
-		if (ItemFuelCount <= 0 || !IsValidFuelItem(ItemFuelID))
+		if (State.FuelCount <= 0 || !IsValidFuelItem(State.FuelID))
 		{
 			return;
 		}
-		const float FuelSeconds = GetFuelBurnSecondsItem(ItemFuelID);
+		const float FuelSeconds = GetFuelBurnSecondsItem(State.FuelID);
 		if (FuelSeconds <= 0.0f)
 		{
 			return;
 		}
-		ItemBurnRemaining = FuelSeconds;
-		--ItemFuelCount;
-		if (ItemFuelCount <= 0)
+		State.BurnRemaining = FuelSeconds;
+		--State.FuelCount;
+		if (State.FuelCount <= 0)
 		{
-			ItemFuelID = 0;
+			State.FuelID = 0;
 		}
 	}
 
 	float TimeLeft = DeltaTime;
-	while (TimeLeft > KINDA_SMALL_NUMBER && ItemInputCount > 0 && ItemOutputCount < ItemFurnaceMaxStack)
+	while (TimeLeft > KINDA_SMALL_NUMBER && State.InputCount > 0
+		&& State.OutputCount < ItemFurnaceMaxStack)
 	{
-		if (ItemBurnRemaining <= 0.0f)
+		if (State.BurnRemaining <= 0.0f)
 		{
-			if (ItemFuelCount <= 0 || !IsValidFuelItem(ItemFuelID))
+			if (State.FuelCount <= 0 || !IsValidFuelItem(State.FuelID))
 			{
 				break;
 			}
-			const float FuelSeconds = GetFuelBurnSecondsItem(ItemFuelID);
+			const float FuelSeconds = GetFuelBurnSecondsItem(State.FuelID);
 			if (FuelSeconds <= 0.0f)
 			{
 				break;
 			}
-			ItemBurnRemaining = FuelSeconds;
-			--ItemFuelCount;
-			if (ItemFuelCount <= 0)
+			State.BurnRemaining = FuelSeconds;
+			--State.FuelCount;
+			if (State.FuelCount <= 0)
 			{
-				ItemFuelID = 0;
+				State.FuelID = 0;
 			}
 		}
 
-		const float Step = FMath::Min(TimeLeft, ItemBurnRemaining);
-		ItemCookProgress += Step;
-		ItemBurnRemaining -= Step;
+		const float Step = FMath::Min(TimeLeft, State.BurnRemaining);
+		State.CookProgress += Step;
+		State.BurnRemaining -= Step;
 		TimeLeft -= Step;
 
-		while (ItemCookProgress >= DefaultCookTimeSeconds
-			&& ItemInputCount > 0
-			&& ItemOutputCount < ItemFurnaceMaxStack)
+		while (State.CookProgress >= DefaultCookTimeSeconds
+			&& State.InputCount > 0
+			&& State.OutputCount < ItemFurnaceMaxStack)
 		{
-			ItemCookProgress -= DefaultCookTimeSeconds;
-			--ItemInputCount;
-			if (ItemOutputCount == 0)
+			State.CookProgress -= DefaultCookTimeSeconds;
+			--State.InputCount;
+			if (State.OutputCount == 0)
 			{
-				ItemOutputID = Result;
+				State.OutputID = Result;
 			}
-			++ItemOutputCount;
+			++State.OutputCount;
 		}
 
-		if (ItemInputCount <= 0)
+		if (State.InputCount <= 0)
 		{
-			ItemCookProgress = 0.0f;
-			ItemInputID = 0;
+			State.CookProgress = 0.0f;
+			State.InputID = 0;
 			break;
 		}
 	}
+}
+
+bool UCraftingSmeltingSystem::TickItemFurnaces(const float DeltaTime)
+{
+	if (DeltaTime <= 0.0f)
+	{
+		return false;
+	}
+
+	for (TPair<FIntVector, FItemFurnaceState>& Pair : ItemFurnaces)
+	{
+		TickItemFurnaceState(Pair.Value, DeltaTime);
+	}
+	return true;
+}
+
+FItemFurnaceState& UCraftingSmeltingSystem::FindOrCreateItemFurnace(const FIntVector& Voxel)
+{
+	if (FItemFurnaceState* Existing = ItemFurnaces.Find(Voxel))
+	{
+		return *Existing;
+	}
+
+	FItemFurnaceState& Created = ItemFurnaces.Add(Voxel, FItemFurnaceState());
+	if (bHasPendingLegacyFurnace)
+	{
+		Created = PendingLegacyFurnace;
+		PendingLegacyFurnace = FItemFurnaceState();
+		bHasPendingLegacyFurnace = false;
+	}
+	return Created;
+}
+
+const FItemFurnaceState* UCraftingSmeltingSystem::FindItemFurnace(const FIntVector& Voxel) const
+{
+	return ItemFurnaces.Find(Voxel);
+}
+
+void UCraftingSmeltingSystem::RestoreItemFurnaces(
+	const TMap<FIntVector, FItemFurnaceState>& InFurnaces)
+{
+	ItemFurnaces = InFurnaces;
+}
+
+void UCraftingSmeltingSystem::SetPendingLegacyFurnace(const FItemFurnaceState& State)
+{
+	if (!State.IsEmpty())
+	{
+		PendingLegacyFurnace = State;
+		bHasPendingLegacyFurnace = true;
+	}
+}
+
+void UCraftingSmeltingSystem::ClearItemFurnaces()
+{
+	ItemFurnaces.Reset();
+	PendingLegacyFurnace = FItemFurnaceState();
+	bHasPendingLegacyFurnace = false;
+}
+
+bool UCraftingSmeltingSystem::RemoveItemFurnace(const FIntVector& Voxel)
+{
+	return ItemFurnaces.Remove(Voxel) > 0;
 }
 
 void UCraftingSmeltingSystem::TickFurnace(const float DeltaTime)
