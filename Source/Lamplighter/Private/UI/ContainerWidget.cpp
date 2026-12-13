@@ -70,10 +70,9 @@ void UContainerWidget::BuildLayout()
 	}
 
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	Panel->SetBrushColor(Surface());
-	Panel->SetPadding(FMargin(32.f, 28.f));
-	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
+	ApplyPanelSkin(Panel, PanelSkin::Slim, FMargin(PanelSkin::SlimMargin));
+	Panel->SetPadding(FMargin(36.f, 32.f));
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -82,13 +81,6 @@ void UContainerWidget::BuildLayout()
 
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
 	Panel->SetContent(Box);
-
-	USizeBox* RailSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RailSize"));
-	RailSize->SetHeightOverride(2.f);
-	UBorder* Rail = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Rail"));
-	Rail->SetBrushColor(Sodium());
-	RailSize->SetContent(Rail);
-	Box->AddChildToVerticalBox(RailSize);
 
 	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Kicker"));
 	Kicker->SetText(LOCTEXT("ContainerKicker", "CHAPELLE ABANDONNÉE"));

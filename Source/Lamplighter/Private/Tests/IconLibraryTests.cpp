@@ -105,4 +105,35 @@ bool FIconTextureTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPanelTextureTest,
+	"Lamplighter.UI.PanelTextures",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPanelTextureTest::RunTest(const FString& Parameters)
+{
+	LamplighterIcons::FlushCache();
+
+	const FString Filename = LamplighterIcons::GetPanelFilename(TEXT("panel_steel_slim"));
+	TestTrue(TEXT("panel filename points into UI/Panels"), Filename.Contains(TEXT("UI/Panels")));
+	TestTrue(TEXT("panel PNG exists"), IFileManager::Get().FileExists(*Filename));
+
+	UTexture2D* Panel = LamplighterIcons::GetPanel(TEXT("panel_steel_slim"));
+	TestNotNull(TEXT("steel panel imports"), Panel);
+	if (Panel)
+	{
+		TestEqual(TEXT("steel panel width"), Panel->GetSizeX(), 512);
+		TestEqual(TEXT("steel panel height"), Panel->GetSizeY(), 512);
+		TestTrue(TEXT("steel panel is sRGB"), Panel->SRGB);
+		TestEqual(TEXT("steel panel is UI group"), static_cast<int32>(Panel->LODGroup), static_cast<int32>(TEXTUREGROUP_UI));
+	}
+
+	TestEqual(TEXT("the panel is cached"),
+		LamplighterIcons::GetPanel(TEXT("panel_steel_slim")), Panel);
+	TestNull(TEXT("unknown panel yields no texture"), LamplighterIcons::GetPanel(TEXT("not_a_panel")));
+
+	LamplighterIcons::FlushCache();
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

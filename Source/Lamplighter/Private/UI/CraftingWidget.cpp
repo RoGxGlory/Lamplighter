@@ -291,10 +291,9 @@ void UCraftingWidget::BuildLayout()
 	}
 
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	Panel->SetBrushColor(Surface());
-	Panel->SetPadding(FMargin(30.f, 24.f));
-	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
-	if (UCanvasPanelSlot* PanelSlot = RootCanvas->AddChildToCanvas(PanelFrame))
+	ApplyPanelSkin(Panel, PanelSkin::Slim, FMargin(PanelSkin::SlimMargin));
+	Panel->SetPadding(FMargin(34.f, 30.f));
+	if (UCanvasPanelSlot* PanelSlot = RootCanvas->AddChildToCanvas(Panel))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));

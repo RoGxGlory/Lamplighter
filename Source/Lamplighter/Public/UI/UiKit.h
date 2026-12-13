@@ -50,6 +50,25 @@ namespace LamplighterUI
 		const FText& Glyph,
 		const FSlateFontInfo& Font);
 
+	/** Authored nine-slice panel skins (Content/UI/Panels). */
+	namespace PanelSkin
+	{
+		inline const TCHAR* Slim = TEXT("panel_steel_slim");
+		inline const TCHAR* Heavy = TEXT("panel_steel_heavy");
+		/** Normalized nine-slice margins (25 px and 30 px on the 512 px skins). */
+		constexpr float SlimMargin = 25.0f / 512.0f;
+		constexpr float HeavyMargin = 30.0f / 512.0f;
+	}
+
+	/** Nine-slice brush for an authored panel skin; solid fallback if it is missing. */
+	LAMPLIGHTER_API FSlateBrush MakePanelBrush(
+		FName Key,
+		FMargin Margin,
+		FLinearColor Tint = FLinearColor::White);
+
+	/** Applies a nine-slice panel skin to a border (keeps its padding). */
+	LAMPLIGHTER_API void ApplyPanelSkin(UBorder* Panel, FName Key, FMargin Margin);
+
 	/** Native book glyph (spine + cover + pages), 20 x 18 by default. */
 	LAMPLIGHTER_API UWidget* MakeBookGlyph(UWidgetTree* Tree, FName Name, float Height = 18.0f);
 

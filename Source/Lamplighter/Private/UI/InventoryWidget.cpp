@@ -321,22 +321,13 @@ void UInventoryWidget::BuildLayout()
 	}
 
 	UBorder* PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	PanelBorder->SetBrushColor(Surface());
+	ApplyPanelSkin(PanelBorder, PanelSkin::Slim, FMargin(PanelSkin::SlimMargin));
 	PanelBorder->SetPadding(FMargin(36.f, 30.f));
-	ThreatBorder->SetContent(FramePanel(WidgetTree, PanelBorder, TEXT("PanelFrame")));
+	ThreatBorder->SetContent(PanelBorder);
 	Panel = PanelBorder;
 
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
 	PanelBorder->SetContent(PanelBox);
-
-	// Sodium rail.
-	USizeBox* RailSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RailSize"));
-	RailSize->SetHeightOverride(2.f);
-	UBorder* Rail = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Rail"));
-	Rail->SetBrushColor(Sodium());
-	Rail->SetPadding(FMargin(0.f));
-	RailSize->SetContent(Rail);
-	PanelBox->AddChildToVerticalBox(RailSize);
 
 	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Kicker"));
 	Kicker->SetText(LOCTEXT("InventoryKicker", "FIELD KIT"));

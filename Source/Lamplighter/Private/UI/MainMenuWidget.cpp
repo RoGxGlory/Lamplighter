@@ -139,8 +139,8 @@ void UMainMenuWidget::BuildLayout()
 
 	// ---------------------------------------------------------------- new world
 	NewWorldPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NewWorldPanel"));
-	NewWorldPanel->SetBrushColor(Raised() * 0.9f);
-	NewWorldPanel->SetPadding(FMargin(1.f));
+	ApplyPanelSkin(NewWorldPanel, PanelSkin::Slim, FMargin(PanelSkin::SlimMargin));
+	NewWorldPanel->SetPadding(FMargin(56.f, 46.f));
 	NewWorldPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(NewWorldPanel))
 	{
@@ -150,27 +150,8 @@ void UMainMenuWidget::BuildLayout()
 		PanelSlot->SetAutoSize(true);
 	}
 
-	UBorder* NewWorldInner = WidgetTree->ConstructWidget<UBorder>(
-		UBorder::StaticClass(), TEXT("NewWorldInner"));
-	NewWorldInner->SetBrushColor(Surface());
-	NewWorldInner->SetPadding(FMargin(56.f, 46.f));
-	NewWorldPanel->SetContent(NewWorldInner);
-
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
-	NewWorldInner->SetContent(PanelBox);
-
-	USizeBox* PanelRuleSize = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("NewWorldRuleSize"));
-	PanelRuleSize->SetHeightOverride(3.f);
-	UBorder* PanelRule = WidgetTree->ConstructWidget<UBorder>(
-		UBorder::StaticClass(), TEXT("NewWorldRule"));
-	PanelRule->SetBrushColor(Sodium() * 0.8f);
-	PanelRuleSize->SetContent(PanelRule);
-	if (UVerticalBoxSlot* RuleSlot = Cast<UVerticalBoxSlot>(
-		PanelBox->AddChildToVerticalBox(PanelRuleSize)))
-	{
-		RuleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
-	}
+	NewWorldPanel->SetContent(PanelBox);
 
 	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PanelKicker"));
 	Kicker->SetText(LOCTEXT("NewWorldKicker", "NOUVEAU MONDE"));

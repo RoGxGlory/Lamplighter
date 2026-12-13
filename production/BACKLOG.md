@@ -34,9 +34,10 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 The live board is `production/KANBAN.md` §4. S02 is the active sprint; the S11 UI/perf cards
 (UI-01a–f, PERF-12, CRAFT-01f–i) are being closed opportunistically. Latest slices: authored
-item/block icons (UI-01f), themed native UI kit (UI-01k), crafted table place/interact loop,
-conservation + 21:9/4:3 layout validation, per-voxel furnaces, and the 15-minute soak. Update
-status on the board, not here, so there is one source of truth.
+item/block icons (UI-01f), themed native UI kit (UI-01k), authored nine-slice steel panel skins
+(UI-01l), crafted table place/interact loop, conservation + 21:9/4:3 layout validation,
+per-voxel furnaces, and the 15-minute soak. Update status on the board, not here, so there is
+one source of truth.
 
 ---
 
@@ -143,6 +144,7 @@ status on the board, not here, so there is one source of truth.
 | UI-01i | HUD follow-ups: crosshair fade, light/fuel arc, subtitles | UI | S | **Later** | UI-01h | `ui-direction.md` §3.6 |
 | UI-01j | Retire WB_HUD/WB_QuickSlots + native C++ placement | UI | M | **Done** | UI-01h | 109/109; HUD nodes/variables removed, assets deleted, RMB C++ placement, place-table panel; ADR-0048 |
 | UI-01k | Themed native UI kit: panels, buttons, controls, glyphs | UI | M | **Done** | UI-01j | 109/109; framed panels, close/craft glyphs, themed sliders/checks/combos/scrollbars/progress, main-menu accent rails; 16:9/21:9/4:3 screenshots; ADR-0049 |
+| UI-01l | Authored nine-slice steel panel skins | UI | M | **Done** | UI-01k | 110/110; Gemini steel/sodium panels -> 512 px slim/heavy skins with normalized UV margins, applied to all panels; 16:9/21:9/4:3 screenshots; `ui-01l` evidence |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |

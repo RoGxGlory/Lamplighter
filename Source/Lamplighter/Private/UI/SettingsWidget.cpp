@@ -75,10 +75,9 @@ void USettingsWidget::BuildLayout()
 
 	// --- panel ---
 	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	Panel->SetBrushColor(Surface());
+	ApplyPanelSkin(Panel, PanelSkin::Heavy, FMargin(PanelSkin::HeavyMargin));
 	Panel->SetPadding(FMargin(56.f, 54.f));
-	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
@@ -87,18 +86,6 @@ void USettingsWidget::BuildLayout()
 
 	UVerticalBox* PanelBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBox"));
 	Panel->SetContent(PanelBox);
-
-	// --- sodium header rule (inside the panel) ---
-	USizeBox* RuleSize = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("SodiumRuleSize"));
-	RuleSize->SetHeightOverride(3.0f);
-	UBorder* Rule = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SodiumRule"));
-	Rule->SetBrushColor(Sodium() * 0.8f);
-	RuleSize->SetContent(Rule);
-	if (UVerticalBoxSlot* RuleSlot = Cast<UVerticalBoxSlot>(PanelBox->AddChildToVerticalBox(RuleSize)))
-	{
-		RuleSlot->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
-	}
 
 	// --- kicker ---
 	UTextBlock* Kicker = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Kicker"));

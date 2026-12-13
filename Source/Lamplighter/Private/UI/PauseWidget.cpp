@@ -68,10 +68,9 @@ void UPauseWidget::BuildLayout()
 
 	// --- panel ---
 	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	Panel->SetBrushColor(Surface());
+	ApplyPanelSkin(Panel, PanelSkin::Heavy, FMargin(PanelSkin::HeavyMargin));
 	Panel->SetPadding(FMargin(56.f, 54.f));
-	UBorder* PanelFrame = FramePanel(WidgetTree, Panel, TEXT("PanelFrame"));
-	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(PanelFrame))
+	if (UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));

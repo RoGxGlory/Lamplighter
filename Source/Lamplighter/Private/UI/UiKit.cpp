@@ -185,6 +185,36 @@ UButton* LamplighterUI::MakeGlyphButton(UWidgetTree* Tree, const FName Name,
 	return Button;
 }
 
+FSlateBrush LamplighterUI::MakePanelBrush(const FName Key, const FMargin Margin,
+	const FLinearColor Tint)
+{
+	if (UTexture2D* Texture = LamplighterIcons::GetPanel(Key))
+	{
+		FSlateBrush Brush;
+		Brush.SetResourceObject(Texture);
+		Brush.ImageSize = FVector2D(
+			static_cast<float>(Texture->GetSizeX()),
+			static_cast<float>(Texture->GetSizeY()));
+		Brush.DrawAs = ESlateBrushDrawType::Box;
+		Brush.Margin = Margin;
+		Brush.TintColor = FSlateColor(Tint);
+		return Brush;
+	}
+
+	return SolidBrush(Surface());
+}
+
+void LamplighterUI::ApplyPanelSkin(UBorder* Panel, const FName Key, const FMargin Margin)
+{
+	if (!Panel)
+	{
+		return;
+	}
+
+	Panel->SetBrush(MakePanelBrush(Key, Margin));
+	Panel->SetBrushColor(FLinearColor::White);
+}
+
 UButton* LamplighterUI::MakeCompactButton(UWidgetTree* Tree, const FName Name,
 	const FText& Label, const FSlateFontInfo& Font, const FName IconKey)
 {

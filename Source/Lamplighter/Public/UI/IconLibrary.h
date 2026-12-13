@@ -17,6 +17,9 @@ namespace LamplighterIcons
 	/** Directory scanned for `<key>.png`, relative to the project Content directory. */
 	LAMPLIGHTER_API const TCHAR* GetIconSubdirectory();
 
+	/** Directory scanned for authored nine-slice panel skins. */
+	LAMPLIGHTER_API const TCHAR* GetPanelSubdirectory();
+
 	/** True when `<key>.png` exists. Does not create a texture. */
 	LAMPLIGHTER_API bool HasIcon(FName Key);
 
@@ -26,8 +29,14 @@ namespace LamplighterIcons
 	 */
 	LAMPLIGHTER_API UTexture2D* GetIcon(FName Key);
 
+	/** Cached panel texture for `Key` under `UI/Panels`. Game Thread only. */
+	LAMPLIGHTER_API UTexture2D* GetPanel(FName Key);
+
 	/** Full path of `<key>.png`. Empty for a None key. */
 	LAMPLIGHTER_API FString GetIconFilename(FName Key);
+
+	/** Full path of the panel `<key>.png`. Empty for a None key. */
+	LAMPLIGHTER_API FString GetPanelFilename(FName Key);
 
 	/** Drops every cached texture (tests / live tuning). */
 	LAMPLIGHTER_API void FlushCache();
