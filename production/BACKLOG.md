@@ -1,7 +1,7 @@
 # LAMPLIGHTER Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 **Owner:** Producer
 **Technical detail:** `Docs/architecture/minecraft-gap-register.md`
 **Milestones:** `production/ROADMAP.md`
@@ -32,9 +32,11 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 ## 2. Current Sprint Focus
 
-The live board is `production/KANBAN.md` §4. S01 closed on 2026-12-12 and S02 has started:
-`POI-02` (chapel index/layout) and `SPWN-02` (nest tickets) are Done; `AI-02` convergence is
-next. Update status on the board, not here, so there is one source of truth.
+The live board is `production/KANBAN.md` §4. S02 is the active sprint; the S11 UI/perf cards
+(UI-01a–f, PERF-12, CRAFT-01f–i) are being closed opportunistically. Latest slices: authored
+item/block icons (UI-01f), crafted table place/interact loop, conservation + 21:9/4:3 layout
+validation, per-voxel furnaces, and the 15-minute soak. Update status on the board, not here, so
+there is one source of truth.
 
 ---
 
@@ -42,26 +44,26 @@ next. Update status on the board, not here, so there is one source of truth.
 
 | Epic | Scope | Current state |
 |---|---|---|
-| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0026 indexed |
+| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0045 indexed |
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
-| VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | Heightmaps done 2026-12-12; async gen/light/mesh remains the critical blocker |
+| VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | Heightmaps + async generation/mesh/light/collision done (ADR-0037/0038/0039); 192 height remains |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
 | AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; PIE validated; chapel nest + nightly convergence v1 done; multi-nest/ecology next |
 | NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
 | SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; chapel nest tickets done; convergence v1 done; other POI families next |
-| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + death pipeline + death screen + cue layer done; final assets/polish next |
-| ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
-| CRAFT | Recipes, furnaces, processing | Furnace slots/time gate done; grid + data-driven registry + per-furnace state pending |
-| LOOT | Loot tables, XP, context | Chapel container one-time loot done 2026-12-12; full tables/ITEM-01 pending |
-| SAVE | Snapshots, versioned schemas, async I/O | v2 world/player/time/weather/quick slots + records/chunks + POI state; async pending SAVE-02 |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 + typed damage + death pipeline + death screen + cue layer done; status effects (COMBAT-04) next |
+| ITEM | Item registry, stacks, inventories, containers | Registry + item-id quick slots + pickups + containers + conservation + authored icons done (ADR-0040/0045) |
+| CRAFT | Recipes, furnaces, processing | 18-recipe JSON registry, 3×3/2×2 panels, recipe book, per-voxel furnaces + save v7 done (ADR-0042/0043/0044) |
+| LOOT | Loot tables, XP, context | Chapel container one-time loot + per-stack take/persistence done; full tables next |
+| SAVE | Snapshots, versioned schemas, async I/O | v7 world/player/time/weather/quick slots, per-voxel furnaces, containers, records/chunks, POI state; async pending SAVE-02 |
 | POI | POI index, placement, structures, nests | Chapel v1 done 2026-12-12 (region grid, deterministic layout, chunk index, two-Angel nest); other families next |
-| LIGHT | Torches, generators, powered lights, power budget | Generator + powered lamp v1 done 2026-12-12; cables/battery/grid pending |
+| LIGHT | Torches, generators, powered lights, power budget | Generator/lamp/cables/battery + EU accounting/shedding/save done; multi-circuit soak next |
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
-| UI | HUD, inventory, crafting, death, accessibility | Damage vignette/death screen + live inventory/threat rim done 2026-12-12; crafting/ITEM-02 + HUD restyle pending |
+| UI | HUD, inventory, crafting, death, accessibility | Combat feedback, live inventory/threat rim, drag/drop, held stack, click-to-select, 2×2 book, authored icons done; full HUD restyle + accessibility next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
-| PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 79 tests; no CI |
+| PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; async gate pending |
+| QA | Tests, CI, PIE automation, release gates | 105 automation tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 

@@ -1,7 +1,7 @@
 # LAMPLIGHTER Kanban
 
 **Status:** Active
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 **Board owner:** Producer
 **Work source:** `production/BACKLOG.md`
 **Milestones:** `production/ROADMAP.md`
@@ -35,7 +35,7 @@
 ### Definition of Done
 
 - Code builds (`LamplighterEditor`).
-- Full automation suite green (currently **79/79**).
+- Full automation suite green (currently **105/105**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
 - No P0/P1 regression.
