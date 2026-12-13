@@ -23,6 +23,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
+#include "InputActionValue.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
@@ -302,6 +303,11 @@ void AGameplayPlayerController::SetupInputComponent()
 		{
 			EIC->BindAction(PlaceAction, ETriggerEvent::Started, this, &AGameplayPlayerController::HandlePlacePressed);
 		}
+
+		if (UInputAction* SwitchItemAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_SwitchItem.IA_SwitchItem")))
+		{
+			EIC->BindAction(SwitchItemAction, ETriggerEvent::Triggered, this, &AGameplayPlayerController::HandleSwitchItem);
+		}
 	}
 
 	// Raw number keys: the native quick-slot HUD owns selection, even when the legacy Blueprint
@@ -315,6 +321,10 @@ void AGameplayPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::Seven, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot7);
 	InputComponent->BindKey(EKeys::Eight, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot8);
 	InputComponent->BindKey(EKeys::Nine, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot9);
+
+	// Placement: right mouse button. IA_PlaceBlock is not mapped in any IMC, so the retired
+	// Blueprint placement graph had no trigger; the C++ pipeline owns placement now.
+	InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AGameplayPlayerController::HandlePlacePressed);
 }
 
 void AGameplayPlayerController::HandlePausePressed()
@@ -544,6 +554,40 @@ void AGameplayPlayerController::SelectQuickSlotByIndex(const int32 SlotIndex)
 	{
 		UQuickSlotsInventorySystem::SetSelectedQuickSlotIndex(HUD, SlotIndex);
 	}
+}
+
+void AGameplayPlayerController::HandleSwitchItem(const FInputActionValue& Value)
+{
+	if (bInventoryOpen || bIsPaused)
+	{
+		return;
+	}
+
+	UQuickSlotsWidget* HUD = GetQuickSlotsWidget();
+	if (!HUD)
+	{
+		return;
+	}
+
+	const float Axis = Value.Get<float>();
+	if (FMath::Abs(Axis) < KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	if (LastSwitchItemTime >= 0.0f && Now - LastSwitchItemTime < 0.08f)
+	{
+		return;
+	}
+	LastSwitchItemTime = Now;
+
+	const int32 Delta = Axis > 0.0f ? 1 : -1;
+	const int32 Next = FMath::Clamp(
+		HUD->SelectedID + Delta,
+		0,
+		UQuickSlotsInventorySystem::NUM_QUICK_SLOTS - 1);
+	HUD->SelectedSlotID(Next);
 }
 
 bool AGameplayPlayerController::IsAnyPanelOpen() const

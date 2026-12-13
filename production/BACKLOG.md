@@ -141,6 +141,7 @@ there is one source of truth.
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Done** | COMBAT-05 | Native hotbar/reticle/block tooltip, icon set, count/drag/split/held/click selection, damage vignette/death screen, no health bar (D10), 21:9/4:3 layout checks; follow-ups UI-01i; `design/ui/ui-direction.md` |
 | UI-01h | Native reticle + block tooltip; retire WB_HUD | UI | M | **Done** | UI-01g | 107/107; 4px dot, 120ms dwell/150ms fade, icon/name/durability, WB_HUD at opacity 0; ADR-0047 |
 | UI-01i | HUD follow-ups: crosshair fade, light/fuel arc, subtitles | UI | S | **Later** | UI-01h | `ui-direction.md` §3.6 |
+| UI-01j | Retire WB_HUD/WB_QuickSlots + native C++ placement | UI | M | **Done** | UI-01h | 109/109; HUD nodes/variables removed, assets deleted, RMB C++ placement, place-table panel; ADR-0048 |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |

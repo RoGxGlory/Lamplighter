@@ -12,6 +12,13 @@ public class Lamplighter : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "EngineCameras", "RenderCore", "RHI", "Json" });
 
+		if (Target.bBuildEditor)
+		{
+			// Editor-only Blueprint graph audit and legacy HUD port.
+			PrivateDependencyModuleNames.AddRange(
+				new string[] { "BlueprintGraph", "UnrealEd", "AssetRegistry" });
+		}
+
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		

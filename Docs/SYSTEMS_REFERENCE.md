@@ -1305,14 +1305,15 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   an `ItemImages` array and widgets named `ImageItem1..9`, `Count1..9`, `ItemName`, so the existing
   `RefreshQuickSlotVisual` / `SetSelectedQuickSlotIndex` / `GetSelectedQuickSlotIndex` code works
   unchanged. `ResolveQuickSlotsWidget` prefers the controller's native HUD.
-- **Legacy Blueprint**: `WB_QuickSlots` stays alive at render opacity 0 (its input/selection graph
-  still ticks), scanned once per second by the native HUD. Number keys 1–9 are also bound on
-  `AGameplayPlayerController` and routed through `SetSelectedQuickSlotIndex`.
-- **D10 bar removal**: `UI_Horror` (a single legacy health/stamina bar) is collapsed by the same
+- **Legacy Blueprint retired (UI-01i)**: `WB_HUD`/`WB_QuickSlots` and every HUD variable/node in
+  `AC_Inventory`, `AC_DestroySystem`, `AC_BlockPlacement`, `BP_HorrorCharacter` and `BPI_Inventory`
+  were removed and both assets deleted (ADR-0048). The mouse wheel now uses native `IA_SwitchItem`
+  selection; number keys 1–9 stay native.
+- **D10 bar removal**: `UI_Horror` (a single legacy health/stamina bar) is collapsed by the native
   scan; damage feedback remains the `UCombatFeedbackWidget` vignette. `UQuickSlotCountOverlay` is
   no longer created; the native HUD draws counts.
-- **Debug**: `-VoxelBenchDumpHud` logs every viewport widget class plus the `WB_HUD`,
-  `WB_QuickSlots` and `UI_Horror` child trees.
+- **Debug**: `-VoxelBenchDumpHud` logs every viewport widget class and the remaining `UI_Horror`
+  tree; `mdw.Debug.DumpBlueprintGraphs` / `mdw.Debug.PortLegacyHud` are the editor HUD-port tools.
 - **Tests/evidence**: `Lamplighter.UI.QuickSlotHudContract` (reflection names, nine slots,
   hit-test-invisible default); suite **106/106**. Evidence
   `production/evidence/ui-01g-native-hud-2026-12-13.md`; ADR-0046.
@@ -1329,12 +1330,29 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   `AChunkActor::GetBlockIconTexture` (authored icons for crafted/power blocks).
 - **Behaviour**: 120 ms dwell on a stable target, 150 ms fade (`FInterpConstantTo`), immediate hide
   while `AGameplayPlayerController::IsAnyPanelOpen()`; the reticle stays at the screen centre.
-- **Legacy HUD retired**: the native HUD scan now sets `WB_HUD` (and its `WB_QuickSlots` child)
-  render opacity to 0; the Blueprint stays alive for any input graph it owns but no visible HUD
-  element comes from it. `UI_Horror`'s bar remains collapsed per D10.
-- **Tests/evidence**: `Lamplighter.UI.ReticleHudContract`; suite **107/107**; standalone
-  galleries `ui-01h-hud-items.png`, `ui-01h-hud-blocks.png`, `ui-01h-hud-inventory.png`; ADR-0047.
+- **Legacy HUD retired**: `WB_HUD`/`WB_QuickSlots` were deleted by the UI-01i surgery; the reticle
+  and block tooltip are entirely native. `UI_Horror`'s bar remains collapsed per D10.
+- **Tests/evidence**: `Lamplighter.UI.ReticleHudContract`; suite **109/109**; standalone galleries
+  `ui-01h-hud-items.png`, `ui-01h-hud-blocks.png`, `ui-01h-hud-inventory.png`; ADR-0047.
 - **Not yet**: crosshair fade after 3 s without an interactable, light/fuel arc, subtitles.
+
+### 41. Legacy HUD retirement and native placement (UI-01i)
+
+- **Deletion**: `WB_HUD` and `WB_QuickSlots` are deleted. The editor command
+  `mdw.Debug.PortLegacyHud dry|apply|delete` removed the HUD nodes/variables from `AC_Inventory`,
+  `AC_DestroySystem`, `AC_BlockPlacement`, `BP_HorrorCharacter` and `BPI_Inventory` in two passes,
+  recompiled/saved, checked the asset-registry referencers and deleted both assets
+  (`delete result: 2`). ADR-0048.
+- **Input**: mouse wheel `IA_SwitchItem` (Axis1D) is bound natively with an 80 ms cooldown and a
+  clamped selected index. Right mouse button is bound to the C++ placement pipeline;
+  `bCppOwnsPlacement` defaults to true. `TryPlaceBlock` consumes the item.
+- **Residual**: the `AC_BlockPlacement` component still exists on the character (HUD-free,
+  `PlaceBlock` event dormant); `BPI_Inventory` is an empty interface asset after `GetHUDRef` was
+  removed. Both are cleanup candidates.
+- **Validation**: `ui-01i-hud-native.png`, `ui-01i-hud-inventory.png`,
+  `ui-01i-place-table-panel.png`; place-table at (3,2,78) and interaction return 1; purge removed
+  the two test tables; suite **109/109**; evidence
+  `production/evidence/ui-01i-legacy-hud-retired-2026-12-13.md`.
 
 ## Sky and Time-of-Day (Celestial Vault)
 

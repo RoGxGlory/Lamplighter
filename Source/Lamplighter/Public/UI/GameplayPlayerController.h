@@ -19,6 +19,7 @@ class UQuickSlotsWidget;
 class UReticleWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
+struct FInputActionValue;
 
 UCLASS()
 class LAMPLIGHTER_API AGameplayPlayerController : public APlayerController
@@ -31,12 +32,11 @@ public:
 	/**
 	 * Whether the C++ `HandlePlacePressed` runs the full placement pipeline.
 	 *
-	 * Off by default: a Blueprint binds IA_PlaceBlock and owns the placement graph. Leaving
-	 * this false is what prevents a double commit when both the C++ binding and a Blueprint
-	 * binding react to the same key. Turn it on only to test the C++ path alone.
+	 * On by default now that the legacy HUD/placement Blueprint graph is retired: right mouse
+	 * button triggers the C++ trace/place/consume path. Set false only to A/B the old graph.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
-	bool bCppOwnsPlacement = false;
+	bool bCppOwnsPlacement = true;
 
 	/** Trace the view and damage the first mob in reach. Returns true when a mob was hit. */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
@@ -111,6 +111,10 @@ protected:
 
 	/** Number keys 1-9 select the matching quick slot on the native HUD. */
 	void SelectQuickSlotByIndex(int32 SlotIndex);
+
+	/** Mouse wheel (IA_SwitchItem) cycles the native quick-slot selection. */
+	void HandleSwitchItem(const FInputActionValue& Value);
+
 	void HandleQuickSlot1();
 	void HandleQuickSlot2();
 	void HandleQuickSlot3();
@@ -171,6 +175,9 @@ protected:
 	TWeakObjectPtr<UPlayerVitalSystem> BoundVitals;
 
 	float LastCameraShakeScale = 0.0f;
+
+	/** Cooldown for the axis-based mouse-wheel quick-slot switch. */
+	float LastSwitchItemTime = -1.0f;
 
 	bool bInventoryOpen = false;
 
