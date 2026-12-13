@@ -78,7 +78,7 @@ jobs:
         run: |
           $buildBat = Join-Path $env:UE_ROOT 'Engine\Build\BatchFiles\Build.bat'
           & $buildBat "${{ env.PROJECT_NAME }}Editor" Win64 Development `
-            "-Project=$env:GITHUB_WORKSPACE\$env:UPROJECT" -WaitMutex -FromMsBuild
+            "-Project=$env:GITHUB_WORKSPACE\$env:UPROJECT" -WaitMutex -FromMsBuild -NoHotReloadFromIDE
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Build failed with exit code $LASTEXITCODE"
             exit $LASTEXITCODE
@@ -135,7 +135,7 @@ jobs:
         run: |
           $buildBat = Join-Path $env:UE_ROOT 'Engine\Build\BatchFiles\Build.bat'
           & $buildBat "${{ env.PROJECT_NAME }}Editor" Win64 Development `
-            "-Project=$env:GITHUB_WORKSPACE\$env:UPROJECT" -WaitMutex -FromMsBuild
+            "-Project=$env:GITHUB_WORKSPACE\$env:UPROJECT" -WaitMutex -FromMsBuild -NoHotReloadFromIDE
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Build failed with exit code $LASTEXITCODE"
             exit $LASTEXITCODE
