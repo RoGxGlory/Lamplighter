@@ -29,6 +29,7 @@
 #include "UI/LamplighterUIStyle.h"
 #include "UI/UiKit.h"
 #include "UI/RecipeBookWidget.h"
+#include "Input/LamplighterInputBindings.h"
 #include "UI/ThreatRules.h"
 #include "WorldGenerator.h"
 
@@ -279,6 +280,7 @@ void UInventorySlotWidget::NativeOnMouseLeave(const FPointerEvent& MouseEvent)
 UInventoryWidget::UInventoryWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	SetIsFocusable(true);
 }
 
 TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
@@ -1491,6 +1493,24 @@ void UInventoryWidget::NativeTick(const FGeometry& MyGeometry, const float InDel
 void UInventoryWidget::HandleCloseClicked()
 {
 	OnClosed.Broadcast();
+}
+
+FReply UInventoryWidget::NativeOnKeyDown(
+	const FGeometry& InGeometry,
+	const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if (LamplighterInputBindings::IsKeyBoundTo(this, ELamplighterInputAction::ClosePanel, Key))
+	{
+		OnClosed.Broadcast();
+		return FReply::Handled();
+	}
+	if (LamplighterInputBindings::IsKeyBoundTo(this, ELamplighterInputAction::DropItem, Key))
+	{
+		UQuickSlotsInventorySystem::DropItemFromInventory(GetOwningPlayerPawn());
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 #undef LOCTEXT_NAMESPACE

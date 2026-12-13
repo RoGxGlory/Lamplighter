@@ -18,6 +18,9 @@
 #include "Components/VerticalBoxSlot.h"
 #include "CraftingSmeltingSystem.h"
 #include "GameFramework/PlayerController.h"
+#include "Input/LamplighterInputBindings.h"
+#include "Input/Events.h"
+#include "Input/Reply.h"
 #include "Items/ItemRegistry.h"
 #include "UI/LamplighterUIStyle.h"
 #include "UI/UiKit.h"
@@ -337,6 +340,19 @@ void UFurnaceWidget::HandleCollect()
 void UFurnaceWidget::HandleClose()
 {
 	HideFurnace();
+}
+
+FReply UFurnaceWidget::NativeOnKeyDown(
+	const FGeometry& InGeometry,
+	const FKeyEvent& InKeyEvent)
+{
+	if (LamplighterInputBindings::IsKeyBoundTo(
+		this, ELamplighterInputAction::ClosePanel, InKeyEvent.GetKey()))
+	{
+		HideFurnace();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -21,6 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
+#include "Input/LamplighterInputBindings.h"
 #include "InputCoreTypes.h"
 #include "Items/ItemRegistry.h"
 #include "QuickSlotsInventorySystem.h"
@@ -1455,6 +1456,19 @@ void UCraftingWidget::HandleClear()
 void UCraftingWidget::HandleClose()
 {
 	HideCraftingTable();
+}
+
+FReply UCraftingWidget::NativeOnKeyDown(
+	const FGeometry& InGeometry,
+	const FKeyEvent& InKeyEvent)
+{
+	if (LamplighterInputBindings::IsKeyBoundTo(
+		this, ELamplighterInputAction::ClosePanel, InKeyEvent.GetKey()))
+	{
+		HideCraftingTable();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UCraftingWidget::ShowCraftingTable(AWorldGenerator* Generator)

@@ -20,6 +20,7 @@ class UReticleWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 struct FInputActionValue;
+struct FInputKeyEventArgs;
 
 UCLASS()
 class LAMPLIGHTER_API AGameplayPlayerController : public APlayerController
@@ -90,6 +91,19 @@ public:
 	UFUNCTION(Exec)
 	void DebugSettingsPanel();
 
+	/** Bench/debug: show Settings > Contrôles. `ActionIndex >= 0` starts a key capture. */
+	void DebugSettingsControls(int32 ActionIndex = INDEX_NONE);
+
+	/** Bench/debug: inject one simulated key press through the raw-key path. */
+	void DebugPressKey(const FKey& Key);
+
+	/** Bench/debug: inject the matching release for a simulated key. */
+	void DebugReleaseKey(const FKey& Key);
+
+	/** True while the inventory panel is open. */
+	UFUNCTION(BlueprintPure, Category = "UI")
+	bool IsInventoryOpen() const { return bInventoryOpen; }
+
 	/** Native quick-slot HUD created by this controller; null before BeginPlay. */
 	UQuickSlotsWidget* GetQuickSlotsWidget() const { return QuickSlotsWidget; }
 
@@ -100,6 +114,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	virtual void OnPossess(APawn* InPawn) override;
 
 	/** Bind the combat overlay to the current pawn's vitals. */
@@ -122,6 +137,12 @@ protected:
 
 	/** Number keys 1-9 select the matching quick slot on the native HUD. */
 	void SelectQuickSlotByIndex(int32 SlotIndex);
+
+	/** Execute the configured hotkey, if it belongs to a rebindable action. */
+	bool TryExecuteBoundAction(const FKey& Key);
+
+	/** Close inventory/crafting/furnace/container panels. Returns true if one was open. */
+	bool CloseGameplayPanels();
 
 	/** Mouse wheel (IA_SwitchItem) cycles the native quick-slot selection. */
 	void HandleSwitchItem(const FInputActionValue& Value);

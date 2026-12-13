@@ -69,7 +69,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Voxel|Benchmark")
 	FString GetLastOutputPath() const { return LastOutputPath; }
 
+	/** Bench: log a block mined through the Enhanced Input break action. */
+	UFUNCTION()
+	void HandleBenchBlockMined(const FIntVector& VoxelCoord, uint8 BlockID);
+
+	/** Bench: log the crack stages driven by the mining action. */
+	UFUNCTION()
+	void HandleBenchCrackStageChanged(FIntVector VoxelCoord, int32 Stage);
+
 private:
+	FVector MovementTestStart = FVector::ZeroVector;
 	/** Append one CSV row describing this frame. Marker may be null. */
 	void AppendRow(const AWorldGenerator& Generator, float DeltaTime, const TCHAR* Marker);
 
@@ -181,6 +190,33 @@ private:
 	bool bBenchContainerTest = false;
 	bool bBenchMenuShots = false;
 
+	/** Exercise quick slots, inventory, close and drop through the controller's raw key path. */
+	bool bBenchInputTest = false;
+
+	/** Remap jump/mine/place and verify the new keys drive the real gameplay paths. */
+	bool bBenchEnhancedInputTest = false;
+
+	/** Remap a movement direction and verify the new key moves the pawn, the old key does not. */
+	bool bBenchMovementTest = false;
+
+	/** Persist Jump=J and quit (run 1), then verify it reloads after a restart (run 2). */
+	bool bBenchEnhancedPersistSet = false;
+	bool bBenchEnhancedPersistCheck = false;
+
+	/** Persist MoveForward=W and quit (run 1), then verify the IA_Move key after a restart. */
+	bool bBenchMovePersistSet = false;
+	bool bBenchMovePersistCheck = false;
+
+	/** Open Settings > Contrôles (optionally mid-capture) for the rebinding screenshots. */
+	bool bBenchControlsShot = false;
+
+	/** Rebind QuickSlot3 to Q during the input test, then restore the defaults. */
+	bool bBenchInputRebind = false;
+
+	/** Run 1: persist Inventory=K and quit. Run 2: verify it reloads after a restart. */
+	bool bBenchInputPersistSet = false;
+	bool bBenchInputPersistCheck = false;
+
 	/** Drive the player to 15% HP and 5% stamina, capture the blood overlay and breath state. */
 	bool bBenchLowHpShot = false;
 
@@ -196,6 +232,9 @@ private:
 
 	/** Teleport the pawn to BenchPose and freeze/walk it; applied before the warmup. */
 	void ApplyBenchPose();
+
+	/** Put the pawn on the terrain surface at BenchPose (X,Y) so jump/mine/place are valid. */
+	void ApplyGroundedBenchPose();
 
 	bool bBenchPoseApplied = false;
 	FString PendingLabel;

@@ -15,6 +15,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Input/Events.h"
+#include "Input/Reply.h"
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
 #include "UI/LamplighterUIStyle.h"
@@ -45,6 +47,7 @@ namespace
 USettingsWidget::USettingsWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	SetIsFocusable(true);
 }
 
 TSharedRef<SWidget> USettingsWidget::RebuildWidget()
@@ -481,12 +484,285 @@ void USettingsWidget::BuildControlsPage(UVerticalBox* Container)
 {
 	using namespace LamplighterUI;
 
-	UTextBlock* Placeholder = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Placeholder->SetText(LOCTEXT("ControlsPlaceholder", "Remappage des touches — à venir (Enhanced Input User Settings)."));
-	Placeholder->SetFont(UIFont(14));
-	Placeholder->SetColorAndOpacity(FSlateColor(Ash()));
-	Placeholder->SetAutoWrapText(true);
-	Container->AddChildToVerticalBox(Placeholder);
+	UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ControlsHint"));
+	Hint->SetText(LOCTEXT("ControlsHint",
+		"Cliquez sur une action, puis appuyez sur une touche (ou un clic pour les actions de jeu). ÉCHAP annule."));
+	Hint->SetFont(UIFont(13));
+	Hint->SetColorAndOpacity(FSlateColor(Ash()));
+	Hint->SetAutoWrapText(true);
+	Container->AddChildToVerticalBox(Hint);
+	ControlsHintText = Hint;
+
+	// Three columns keep the nineteen actions inside the panel at 4:3 and 900p.
+	UHorizontalBox* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("RebindColumns"));
+	if (UVerticalBoxSlot* ColumnsSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(Columns)))
+	{
+		ColumnsSlot->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f));
+	}
+
+	TArray<UVerticalBox*> RebindColumns;
+	for (int32 ColumnIndex = 0; ColumnIndex < 3; ++ColumnIndex)
+	{
+		UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(
+			UVerticalBox::StaticClass(),
+			FName(*FString::Printf(TEXT("RebindColumn%d"), ColumnIndex)));
+		if (UHorizontalBoxSlot* ColumnSlot = Columns->AddChildToHorizontalBox(Column))
+		{
+			ColumnSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			ColumnSlot->SetPadding(FMargin(0.f, 0.f, ColumnIndex < 2 ? 16.f : 0.f, 0.f));
+		}
+		RebindColumns.Add(Column);
+	}
+
+	const TArray<ELamplighterInputAction> Actions = UInputBindingSubsystem::GetAllActions();
+	const int32 RowsPerColumn = FMath::DivideAndRoundUp(Actions.Num(), RebindColumns.Num());
+	for (int32 Index = 0; Index < Actions.Num(); ++Index)
+	{
+		MakeRebindRow(RebindColumns[Index / RowsPerColumn], Actions[Index]);
+	}
+
+	UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("RebindFooter"));
+	if (UVerticalBoxSlot* FooterSlot = Cast<UVerticalBoxSlot>(Container->AddChildToVerticalBox(Footer)))
+	{
+		FooterSlot->SetPadding(FMargin(0.f, 24.f, 0.f, 0.f));
+	}
+
+	UButton* ResetButton = MakeCompactButton(
+		WidgetTree,
+		TEXT("ResetBindingsButton"),
+		LOCTEXT("ResetBindings", "RÉINITIALISER LES TOUCHES"),
+		MonoFont(12));
+	ResetButton->OnClicked.AddDynamic(this, &USettingsWidget::HandleResetBindingsClicked);
+	if (UHorizontalBoxSlot* ResetSlot = Footer->AddChildToHorizontalBox(ResetButton))
+	{
+		ResetSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UTextBlock* PersistNote = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RebindPersistNote"));
+	PersistNote->SetText(LOCTEXT("RebindPersistNote", "Enregistré automatiquement."));
+	PersistNote->SetFont(UIFont(12));
+	PersistNote->SetColorAndOpacity(FSlateColor(Ash()));
+	if (UHorizontalBoxSlot* NoteSlot = Footer->AddChildToHorizontalBox(PersistNote))
+	{
+		NoteSlot->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
+		NoteSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	RefreshBindingLabels();
+
+	if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this))
+	{
+		if (!Bindings->OnBindingChanged.IsAlreadyBound(this, &USettingsWidget::HandleBindingChanged))
+		{
+			Bindings->OnBindingChanged.AddDynamic(this, &USettingsWidget::HandleBindingChanged);
+		}
+	}
+}
+
+UButton* USettingsWidget::MakeRebindRow(UVerticalBox* Column, const ELamplighterInputAction Action)
+{
+	using namespace LamplighterUI;
+
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Column->AddChildToVerticalBox(Row)))
+	{
+		RowSlot->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));
+	}
+
+	UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	Label->SetText(UInputBindingSubsystem::GetActionLabel(Action));
+	Label->SetFont(UIFont(13));
+	Label->SetColorAndOpacity(FSlateColor(TextRest()));
+	if (UHorizontalBoxSlot* LabelSlot = Row->AddChildToHorizontalBox(Label))
+	{
+		LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		LabelSlot->SetVerticalAlignment(VAlign_Center);
+		LabelSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	UButton* KeyButton = WidgetTree->ConstructWidget<UButton>(
+		UButton::StaticClass(),
+		FName(*FString::Printf(TEXT("RebindButton%d"), static_cast<int32>(Action))));
+	KeyButton->SetStyle(MakeButtonStyle());
+
+	UTextBlock* KeyText = WidgetTree->ConstructWidget<UTextBlock>(
+		UTextBlock::StaticClass(),
+		FName(*FString::Printf(TEXT("RebindText%d"), static_cast<int32>(Action))));
+	KeyText->SetFont(MonoFont(13));
+	KeyText->SetColorAndOpacity(FSlateColor(Bone()));
+	KeyText->SetJustification(ETextJustify::Center);
+	KeyButton->SetContent(KeyText);
+
+	USizeBox* KeySize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	KeySize->SetMinDesiredWidth(96.0f);
+	KeySize->SetContent(KeyButton);
+	if (UHorizontalBoxSlot* KeySlot = Row->AddChildToHorizontalBox(KeySize))
+	{
+		KeySlot->SetVerticalAlignment(VAlign_Center);
+		KeySlot->SetHorizontalAlignment(HAlign_Right);
+	}
+
+	URebindKeyProxy* Proxy = NewObject<URebindKeyProxy>(this);
+	Proxy->Owner = this;
+	Proxy->Action = Action;
+	RebindProxies.Add(Proxy);
+	KeyButton->OnClicked.AddDynamic(Proxy, &URebindKeyProxy::HandleClicked);
+
+	RebindKeyLabels.Add(Action, KeyText);
+	return KeyButton;
+}
+
+void USettingsWidget::RefreshBindingLabels()
+{
+	const UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this);
+	if (!Bindings)
+	{
+		return;
+	}
+
+	for (const TPair<ELamplighterInputAction, TObjectPtr<UTextBlock>>& Pair : RebindKeyLabels)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->SetText(UInputBindingSubsystem::GetKeyLabel(Bindings->GetKey(Pair.Key)));
+		}
+	}
+}
+
+void USettingsWidget::DebugShowControlsPage(const int32 ActionIndex)
+{
+	ShowPage(3);
+	if (ActionIndex >= 0)
+	{
+		const TArray<ELamplighterInputAction> Actions = UInputBindingSubsystem::GetAllActions();
+		if (Actions.IsValidIndex(ActionIndex))
+		{
+			BeginRebind(Actions[ActionIndex]);
+		}
+	}
+}
+
+void USettingsWidget::BeginRebind(const ELamplighterInputAction Action)
+{
+	PendingRebindAction = Action;
+	bListeningForRebind = true;
+
+	if (ControlsHintText)
+	{
+		ControlsHintText->SetText(LOCTEXT("ControlsHint",
+			"Cliquez sur une action, puis appuyez sur une touche (ou un clic pour les actions de jeu). ÉCHAP annule."));
+		ControlsHintText->SetColorAndOpacity(FSlateColor(LamplighterUI::Ash()));
+	}
+
+	if (const TObjectPtr<UTextBlock>* Label = RebindKeyLabels.Find(Action); Label && *Label)
+	{
+		(*Label)->SetText(LOCTEXT("RebindWaiting", "APPUYEZ…"));
+	}
+
+	// Move focus off the clicked chip so the next key reaches NativeOnKeyDown directly.
+	SetKeyboardFocus();
+}
+
+void USettingsWidget::CancelRebind()
+{
+	bListeningForRebind = false;
+	RefreshBindingLabels();
+}
+
+void USettingsWidget::CompleteRebind(const FKey& Key)
+{
+	bool bApplied = false;
+	if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this))
+	{
+		bApplied = Bindings->SetKey(PendingRebindAction, Key);
+	}
+
+	if (!bApplied)
+	{
+		// Keep listening so the player can pick another key; explain why this one was refused.
+		if (ControlsHintText)
+		{
+			ControlsHintText->SetText(LOCTEXT("RebindRejected",
+				"Cette touche est réservée : elle ferait perdre un clic de jeu."));
+			ControlsHintText->SetColorAndOpacity(FSlateColor(LamplighterUI::Rust()));
+		}
+		return;
+	}
+
+	bListeningForRebind = false;
+	RefreshBindingLabels();
+}
+
+FReply USettingsWidget::NativeOnKeyDown(
+	const FGeometry& InGeometry,
+	const FKeyEvent& InKeyEvent)
+{
+	if (bListeningForRebind)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (Key == EKeys::Escape)
+		{
+			CancelRebind();
+			return FReply::Handled();
+		}
+
+		if (UInputBindingSubsystem::IsKeyAllowedForAction(PendingRebindAction, Key))
+		{
+			CompleteRebind(Key);
+		}
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply USettingsWidget::NativeOnMouseButtonDown(
+	const FGeometry& InGeometry,
+	const FPointerEvent& InMouseEvent)
+{
+	// Jump/mine/place keep their mouse defaults and may be swapped back to a mouse button.
+	// Raw hotkeys reject mouse keys, so a click there falls through to normal UI handling.
+	if (bListeningForRebind
+		&& UInputBindingSubsystem::IsEnhancedAction(PendingRebindAction))
+	{
+		const FKey Key = InMouseEvent.GetEffectingButton();
+		if (UInputBindingSubsystem::IsKeyAllowedForAction(PendingRebindAction, Key))
+		{
+			CompleteRebind(Key);
+		}
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+void USettingsWidget::HandleResetBindingsClicked()
+{
+	bListeningForRebind = false;
+	if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this))
+	{
+		Bindings->ResetToDefaults();
+	}
+	RefreshBindingLabels();
+}
+
+void USettingsWidget::HandleBindingChanged(const ELamplighterInputAction Action, const FKey NewKey)
+{
+	// The chip that is waiting shows its prompt; it refreshes when the capture ends.
+	if (!bListeningForRebind)
+	{
+		RefreshBindingLabels();
+	}
+}
+
+void URebindKeyProxy::HandleClicked()
+{
+	if (Owner)
+	{
+		Owner->BeginRebind(Action);
+	}
 }
 
 void USettingsWidget::RefreshValues()

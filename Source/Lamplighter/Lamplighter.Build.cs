@@ -16,7 +16,7 @@ public class Lamplighter : ModuleRules
 		{
 			// Editor-only Blueprint graph audit and legacy HUD port.
 			PrivateDependencyModuleNames.AddRange(
-				new string[] { "BlueprintGraph", "UnrealEd", "AssetRegistry" });
+				new string[] { "BlueprintGraph", "UnrealEd", "AssetRegistry", "InputBlueprintNodes" });
 		}
 
 		// Uncomment if you are using Slate UI

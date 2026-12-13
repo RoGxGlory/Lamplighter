@@ -16,6 +16,9 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "GameFramework/PlayerController.h"
+#include "Input/LamplighterInputBindings.h"
+#include "Input/Events.h"
+#include "Input/Reply.h"
 #include "Items/ItemRegistry.h"
 #include "UI/LamplighterUIStyle.h"
 #include "UI/UiKit.h"
@@ -381,6 +384,19 @@ void UContainerWidget::HandleTakeAll()
 void UContainerWidget::HandleClose()
 {
 	HideContainer();
+}
+
+FReply UContainerWidget::NativeOnKeyDown(
+	const FGeometry& InGeometry,
+	const FKeyEvent& InKeyEvent)
+{
+	if (LamplighterInputBindings::IsKeyBoundTo(
+		this, ELamplighterInputAction::ClosePanel, InKeyEvent.GetKey()))
+	{
+		HideContainer();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 #undef LOCTEXT_NAMESPACE

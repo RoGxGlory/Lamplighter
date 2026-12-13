@@ -6,6 +6,8 @@
 #include "Combat/CombatCueSubsystem.h"
 #include "Combat/DeathPipelineSubsystem.h"
 #include "Components/InputComponent.h"
+#include "Input/LamplighterInputBindings.h"
+#include "InputKeyEventArgs.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -28,6 +30,8 @@
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogLamplighterUI, Log, All);
 
 AGameplayPlayerController::AGameplayPlayerController()
 {
@@ -287,17 +291,25 @@ void AGameplayPlayerController::SetupInputComponent()
 						UE_LOG(LogTemp, Warning, TEXT("GameplayPlayerController: failed to load %s"), Path);
 					}
 				}
+
+				// Apply the player's jump/mine/place keys to the authored context. The raw
+				// hotkeys do not need it; these three stay on Enhanced Input and are rebound
+				// by rewriting IMC_Default and rebuilding the control mappings.
+				if (UInputMappingContext* DefaultContext = LoadObject<UInputMappingContext>(
+					nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+				{
+					if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this))
+					{
+						Bindings->ApplyToMappingContext(DefaultContext);
+						UE_LOG(LogTemp, Log, TEXT("GameplayPlayerController: applied rebindable jump/mine/place keys"));
+					}
+				}
 			}
 		}
 
 		if (UInputAction* PauseAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_PauseMenu.IA_PauseMenu")))
 		{
 			EIC->BindAction(PauseAction, ETriggerEvent::Started, this, &AGameplayPlayerController::HandlePausePressed);
-		}
-
-		if (UInputAction* InventoryAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Inventory.IA_Inventory")))
-		{
-			EIC->BindAction(InventoryAction, ETriggerEvent::Started, this, &AGameplayPlayerController::HandleInventoryPressed);
 		}
 
 		if (UInputAction* PlaceAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_PlaceBlock.IA_PlaceBlock")))
@@ -311,21 +323,123 @@ void AGameplayPlayerController::SetupInputComponent()
 		}
 	}
 
-	// Raw number keys: the native quick-slot HUD owns selection, even when the legacy Blueprint
-	// widget is hidden. BindKey is safe alongside Enhanced Input because 1-9 are not mapped.
-	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot1);
-	InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot2);
-	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot3);
-	InputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot4);
-	InputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot5);
-	InputComponent->BindKey(EKeys::Six, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot6);
-	InputComponent->BindKey(EKeys::Seven, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot7);
-	InputComponent->BindKey(EKeys::Eight, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot8);
-	InputComponent->BindKey(EKeys::Nine, IE_Pressed, this, &AGameplayPlayerController::HandleQuickSlot9);
+	// Raw number keys and the four hotkeys are handled by InputKey through the persistent
+	// binding subsystem. Placement is bound to IA_PlaceBlock, which the subsystem maps to the
+	// player's Place key at runtime (see ApplyToMappingContext).
+}
 
-	// Placement: right mouse button. IA_PlaceBlock is not mapped in any IMC, so the retired
-	// Blueprint placement graph had no trigger; the C++ pipeline owns placement now.
-	InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AGameplayPlayerController::HandlePlacePressed);
+bool AGameplayPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	// Our hotkeys are read on every event, so rebinding needs no input-component rebuild.
+	// Handling before Super also prevents a still-present Enhanced Input mapping from
+	// consuming or double-firing the same key.
+	if (Params.Event == IE_Pressed && !Params.IsGamepad() && TryExecuteBoundAction(Params.Key))
+	{
+		return true;
+	}
+	return Super::InputKey(Params);
+}
+
+bool AGameplayPlayerController::TryExecuteBoundAction(const FKey& Key)
+{
+	const UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(this);
+	if (!Bindings)
+	{
+		return false;
+	}
+
+	for (const ELamplighterInputAction Action : UInputBindingSubsystem::GetAllActions())
+	{
+		// Jump/mine/place are executed by Enhanced Input, not by this raw-key path.
+		if (!UInputBindingSubsystem::IsRawAction(Action))
+		{
+			continue;
+		}
+		if (Bindings->GetKey(Action) != Key)
+		{
+			continue;
+		}
+		UE_LOG(LogLamplighterUI, Verbose, TEXT("Raw key %s executes %s."),
+			*Key.ToString(), *UInputBindingSubsystem::GetActionLabel(Action).ToString());
+
+		switch (Action)
+		{
+		case ELamplighterInputAction::QuickSlot1: SelectQuickSlotByIndex(0); break;
+		case ELamplighterInputAction::QuickSlot2: SelectQuickSlotByIndex(1); break;
+		case ELamplighterInputAction::QuickSlot3: SelectQuickSlotByIndex(2); break;
+		case ELamplighterInputAction::QuickSlot4: SelectQuickSlotByIndex(3); break;
+		case ELamplighterInputAction::QuickSlot5: SelectQuickSlotByIndex(4); break;
+		case ELamplighterInputAction::QuickSlot6: SelectQuickSlotByIndex(5); break;
+		case ELamplighterInputAction::QuickSlot7: SelectQuickSlotByIndex(6); break;
+		case ELamplighterInputAction::QuickSlot8: SelectQuickSlotByIndex(7); break;
+		case ELamplighterInputAction::QuickSlot9: SelectQuickSlotByIndex(8); break;
+
+		case ELamplighterInputAction::Inventory:
+			if (bInventoryOpen)
+			{
+				HideInventory();
+			}
+			else if (!bIsPaused && !IsAnyPanelOpen())
+			{
+				ShowInventory();
+			}
+			break;
+
+		case ELamplighterInputAction::ClosePanel:
+			CloseGameplayPanels();
+			break;
+
+		case ELamplighterInputAction::DropItem:
+			if (!bIsPaused)
+			{
+				// Pass the active slot explicitly: the legacy drop helper treats any
+				// in-viewport WB_Inventory widget as an open panel and then looks for a
+				// hovered slot, so the plain in-game hotkey dropped nothing.
+				const int32 ActiveSlot =
+					UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(GetQuickSlotsWidget());
+				const bool bDropped =
+					UQuickSlotsInventorySystem::DropItemFromInventory(GetPawn(), ActiveSlot);
+				UE_LOG(LogLamplighterUI, Log,
+					TEXT("Drop hotkey: active slot %d, dropped=%d."),
+					ActiveSlot + 1, bDropped ? 1 : 0);
+			}
+			break;
+
+		default:
+			break;
+		}
+		return true;
+	}
+
+	return false;
+}
+
+bool AGameplayPlayerController::CloseGameplayPanels()
+{
+	bool bClosed = false;
+
+	if (bInventoryOpen)
+	{
+		HideInventory();
+		bClosed = true;
+	}
+	if (CraftingWidget && CraftingWidget->IsVisible())
+	{
+		CraftingWidget->HideCraftingTable();
+		bClosed = true;
+	}
+	if (FurnaceWidget && FurnaceWidget->IsVisible())
+	{
+		FurnaceWidget->HideFurnace();
+		bClosed = true;
+	}
+	if (ContainerWidget && ContainerWidget->IsVisible())
+	{
+		ContainerWidget->HideContainer();
+		bClosed = true;
+	}
+
+	return bClosed;
 }
 
 void AGameplayPlayerController::HandlePausePressed()
@@ -450,6 +564,41 @@ void AGameplayPlayerController::DebugSettingsPanel()
 	SetInputMode(InputMode);
 }
 
+void AGameplayPlayerController::DebugPressKey(const FKey& Key)
+{
+	// Simulated events use INPUTDEVICEID_NONE; the engine ignores that only when
+	// bFilterInputByPlatformUser is enabled (off by default), which is this project's setting.
+	InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.0f));
+}
+
+void AGameplayPlayerController::DebugReleaseKey(const FKey& Key)
+{
+	InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.0f));
+}
+
+void AGameplayPlayerController::DebugSettingsControls(const int32 ActionIndex)
+{
+	if (PauseWidget)
+	{
+		// The pause plaque sits behind the settings panel; hide it for a clean capture.
+		PauseWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (SettingsWidget)
+	{
+		SettingsWidget->SetVisibility(ESlateVisibility::Visible);
+		SettingsWidget->DebugShowControlsPage(ActionIndex);
+	}
+
+	bShowMouseCursor = true;
+	FInputModeUIOnly InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+	if (SettingsWidget)
+	{
+		SettingsWidget->SetKeyboardFocus();
+	}
+}
+
 void AGameplayPlayerController::HandleInventoryPressed()
 {
 	if (bInventoryOpen)
@@ -569,7 +718,14 @@ void AGameplayPlayerController::HandlePlacePressed()
 
 	if (Result != EPlaceBlockResult::Success)
 	{
-		UE_LOG(LogTemp, Log, TEXT("PlaceBlock failed: %s"), FPlacementRules::ToString(Result));
+		UE_LOG(LogLamplighterUI, Log, TEXT("Place hotkey: failed: %s"),
+			FPlacementRules::ToString(Result));
+	}
+	else
+	{
+		UE_LOG(LogLamplighterUI, Log,
+			TEXT("Place hotkey: placed block %d at voxel %d,%d,%d."),
+			BlockToPlace, Voxel.X, Voxel.Y, Voxel.Z);
 	}
 }
 

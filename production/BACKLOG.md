@@ -84,7 +84,7 @@ one source of truth.
 | AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **Done** | — | `production/evidence/ai-01-angel-pie-2026-12-12.md` |
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
 | REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
-| REL-02 | v0.4.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | UI-01n | 110/110; 812 MB build / 563 MB zip, SHA recorded; packaged main menu, New World screen and gameplay verified |
+| REL-02 | v0.4.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | UI-01n | 116/116; 820 MB build / 572 MB zip, SHA recorded; packaged main menu, New World screen and gameplay verified; rebuilt after UI-01p |
 | POI-01 | First POI + Angel nest authoring brief | POI | S | **Done** | AI-01 | `design/levels/poi-01-abandoned-chapel.md` |
 | SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
 | ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |
@@ -148,6 +148,7 @@ one source of truth.
 | UI-01l | Authored nine-slice steel panel skins | UI | M | **Done** | UI-01k | 110/110; Gemini steel/sodium panels + button plaque -> 512 px slim/heavy skins with normalized UV margins, applied to panels and action buttons; 16:9/21:9/4:3 screenshots; `ui-01l` evidence |
 | UI-01m | New World creation screen: hero banner + live seed readout | UI | M | **Done** | UI-01l | 110/110; 3:1 Gemini banner, 680 px panel, seed card, randomize button, plaque actions; `ui-01m-new-world.png` |
 | UI-01n | Themed combo-box popup | UI | S | **Done** | UI-01k | 110/110; dark table rows, sodium hover/selection, themed scrollbar; `ui-01n-settings-dropdown.png` |
+| UI-01p | Rebindable, persistent gameplay input (movement, jump/mine/place, hotkeys) | UI/INPUT | M | **Done** | UI-01n | 116/116; 12 raw hotkeys work without Enhanced Input mappings; movement/jump/mine/place remap `IMC_Default` and rebuild Enhanced Input; nineteen inputs rebindable with conflict swap, ÉCHAP cancel, reset, mouse capture for enhanced actions, persisted in `GameUserSettings.ini` and verified across processes; ADR-0051; `ui-01p` evidence |
 | SURV-01 | Day/night ecology, Eye balance, blood HP overlay, low-stamina breath | GAMEPLAY/UI | M | **Done** | UI-01n | 115/115; Rock/Spider day-neutral, Eye night-only + 1.5 damage + no-lock test, blood screen, procedural breath; ADR-0050; `ui-01o` evidence |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |

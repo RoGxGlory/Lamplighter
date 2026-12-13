@@ -6,9 +6,13 @@
 #include "DynamicRHI.h"
 #include "Blueprint/UserWidget.h"
 #include "BlockItemPickup.h"
+#include "ChunkActor.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -16,7 +20,12 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Input/Events.h"
+#include "Input/LamplighterInputBindings.h"
+#include "InputModifiers.h"
+#include "InputMappingContext.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "UObject/UObjectIterator.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
@@ -158,6 +167,17 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchFurnaceShow = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceShow"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bBenchMenuShots = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMenuShots"));
+	bBenchInputTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInputTest"));
+	bBenchEnhancedInputTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedInputTest"));
+	bBenchMovementTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMovementTest"));
+	bBenchEnhancedPersistSet = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedPersistSet"));
+	bBenchEnhancedPersistCheck = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedPersistCheck"));
+	bBenchMovePersistSet = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMovePersistSet"));
+	bBenchMovePersistCheck = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMovePersistCheck"));
+	bBenchInputRebind = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInputRebind"));
+	bBenchInputPersistSet = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInputPersistSet"));
+	bBenchInputPersistCheck = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInputPersistCheck"));
+	bBenchControlsShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchControlsShot"));
 	bBenchLowHpShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchLowHpShot"));
 	bBenchEcologyAudit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEcologyAudit"));
 	bBenchCombatTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchCombatTest"));
@@ -289,6 +309,56 @@ void UVoxelBenchSubsystem::ApplyBenchPose()
 		Movement->SetMovementMode(bBenchWalk ? MOVE_Walking : MOVE_None);
 	}
 	PC->SetControlRotation(BenchPoseRotation);
+}
+
+void UVoxelBenchSubsystem::ApplyGroundedBenchPose()
+{
+	UWorld* World = GetWorld();
+	AWorldGenerator* Generator = ResolveGenerator();
+	if (!World || !Generator)
+	{
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+
+	int32 VX = 0, VY = 0, VZ = 0;
+	Generator->WorldLocationToVoxelCoord(BenchPoseLocation, VX, VY, VZ);
+	const int32 Height = Generator->GetHeightAtVoxel(VX, VY);
+	const float Scale = Generator->GetBlockScale();
+
+	float HalfHeight = 88.0f;
+	if (const ACharacter* Character = Cast<ACharacter>(Pawn))
+	{
+		if (const UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+		{
+			HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+		}
+	}
+
+	FVector Location = BenchPoseLocation;
+	if (Height >= 0)
+	{
+		Location.Z = (Height + 1) * Scale + HalfHeight + 2.0f;
+	}
+
+	Pawn->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+	Pawn->SetActorRotation(FRotator(0.0f, BenchPoseRotation.Yaw, 0.0f));
+	if (UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>())
+	{
+		Movement->StopMovementImmediately();
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+	PC->SetControlRotation(BenchPoseRotation);
+
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("Voxel benchmark grounded pose at %s (surface height %d)."),
+		*Location.ToString(), Height);
 }
 
 void UVoxelBenchSubsystem::Tick(float DeltaTime)
@@ -655,7 +725,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
-		if (bBenchPlaceTable && Pawn)
+		if ((bBenchPlaceTable || bBenchEnhancedInputTest) && Pawn)
 		{
 			int32 Remaining = 0;
 			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 15, 1, Remaining);
@@ -747,6 +817,756 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchMenuShots && Rows.Num() == 240)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("settings-panel"), true, false);
+	}
+	if (bBenchInputTest && Rows.Num() == 55)
+	{
+		const TCHAR* Contexts[] = {
+			TEXT("/Game/Input/IMC_Default.IMC_Default"),
+			TEXT("/Game/Input/IMC_MouseLook.IMC_MouseLook"),
+			TEXT("/Game/Variant_Horror/Input/IMC_Horror.IMC_Horror"),
+			TEXT("/Game/Input/IMC_UI.IMC_UI")
+		};
+		for (const TCHAR* ContextPath : Contexts)
+		{
+			if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(nullptr, ContextPath))
+			{
+				for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+				{
+					const FString ActionName = Mapping.Action
+						? Mapping.Action->GetName()
+						: FString(TEXT("None"));
+					if (ActionName.Contains(TEXT("IA_Move")))
+					{
+						FString Modifiers;
+						for (const TObjectPtr<UInputModifier>& Modifier : Mapping.Modifiers)
+						{
+							Modifiers += Modifier
+								? Modifier->GetClass()->GetName()
+								: FString(TEXT("None"));
+							Modifiers += TEXT("|");
+						}
+						UE_LOG(LogVoxelBench, Display,
+							TEXT("InputTest: IMC %s %s key=%s mods=%s."),
+							*IMC->GetName(), *ActionName, *Mapping.Key.ToString(),
+							Modifiers.IsEmpty() ? TEXT("none") : *Modifiers);
+					}
+				}
+			}
+		}
+	}
+	if (bBenchInputTest && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			auto PressKey = [GameplayPC](const FKey& Key)
+			{
+				GameplayPC->DebugPressKey(Key);
+			};
+
+			UQuickSlotsWidget* HUD = GameplayPC->GetQuickSlotsWidget();
+			auto SelectedSlot = [HUD]()
+			{
+				return UQuickSlotsInventorySystem::GetSelectedQuickSlotIndex(HUD) + 1;
+			};
+
+			PressKey(EKeys::Five);
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: key 5 -> slot %d."), SelectedSlot());
+			PressKey(EKeys::Seven);
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: key 7 -> slot %d."), SelectedSlot());
+
+			PressKey(EKeys::E);
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: E -> inventory open=%d."),
+				GameplayPC->IsInventoryOpen() ? 1 : 0);
+			PressKey(EKeys::E);
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: E again -> inventory open=%d."),
+				GameplayPC->IsInventoryOpen() ? 1 : 0);
+			PressKey(EKeys::E);
+			PressKey(EKeys::Tab);
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: E then Tab -> inventory open=%d."),
+				GameplayPC->IsInventoryOpen() ? 1 : 0);
+
+			if (bBenchInputRebind)
+			{
+				if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+				{
+					Bindings->SetKey(ELamplighterInputAction::QuickSlot3, EKeys::Q);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("InputTest: rebound slot 3 to %s (saved to GameUserSettings.ini)."),
+						*Bindings->GetKey(ELamplighterInputAction::QuickSlot3).ToString());
+
+					PressKey(EKeys::Seven);
+					PressKey(EKeys::Three);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("InputTest: old key 3 -> slot %d (must stay 7)."), SelectedSlot());
+					PressKey(EKeys::Q);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("InputTest: new key Q -> slot %d (must be 3)."), SelectedSlot());
+
+					// Q already belongs to slot 3, so rebinding slot 4 to Q must swap the two keys.
+					Bindings->SetKey(ELamplighterInputAction::QuickSlot4, EKeys::Q);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("InputTest: conflict swap -> slot 3=%s, slot 4=%s."),
+						*Bindings->GetKey(ELamplighterInputAction::QuickSlot3).ToString(),
+						*Bindings->GetKey(ELamplighterInputAction::QuickSlot4).ToString());
+					PressKey(EKeys::Four);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("InputTest: key 4 after swap -> slot %d (must be 3)."), SelectedSlot());
+				}
+			}
+
+			PressKey(EKeys::One);
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("InputTest: slot 1 before drop = item %d x%d, selected=%d."),
+				UQuickSlotsInventorySystem::GetQuickSlotItemID(0),
+				UQuickSlotsInventorySystem::GetQuickSlotItemCount(0),
+				SelectedSlot());
+			PressKey(EKeys::A);
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("InputTest: after A, slot 1 = item %d x%d (selected=%d)."),
+				UQuickSlotsInventorySystem::GetQuickSlotItemID(0),
+				UQuickSlotsInventorySystem::GetQuickSlotItemCount(0),
+				SelectedSlot());
+
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				Bindings->ResetToDefaults();
+			}
+			UE_LOG(LogVoxelBench, Display, TEXT("InputTest: default bindings restored."));
+		}
+	}
+	if ((bBenchInputPersistSet || bBenchInputPersistCheck) && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				if (bBenchInputPersistSet)
+				{
+					Bindings->SetKey(ELamplighterInputAction::Inventory, EKeys::K);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("PersistSet: Inventory=K written to GameUserSettings.ini."));
+				}
+				else
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("PersistCheck: loaded Inventory=%s (expected K)."),
+						*Bindings->GetKey(ELamplighterInputAction::Inventory).ToString());
+					GameplayPC->DebugPressKey(EKeys::K);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("PersistCheck: key K -> inventory open=%d."),
+						GameplayPC->IsInventoryOpen() ? 1 : 0);
+					Bindings->ResetToDefaults();
+					UE_LOG(LogVoxelBench, Display, TEXT("PersistCheck: defaults restored."));
+				}
+			}
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				Bindings->SetKey(ELamplighterInputAction::MoveForward, EKeys::W);
+				UE_LOG(LogVoxelBench, Display, TEXT("MovementTest: MoveForward rebound to W."));
+
+				if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(
+					nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+				{
+					for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+					{
+						if (!Mapping.Action || !Mapping.Action->GetName().Contains(TEXT("IA_Move")))
+						{
+							continue;
+						}
+						FString Modifiers;
+						for (const TObjectPtr<UInputModifier>& Modifier : Mapping.Modifiers)
+						{
+							Modifiers += Modifier ? Modifier->GetClass()->GetName() : FString(TEXT("None"));
+							Modifiers += TEXT("|");
+						}
+						UE_LOG(LogVoxelBench, Display,
+							TEXT("MovementTest: IA_Move key=%s mods=%s."),
+							*Mapping.Key.ToString(),
+							Modifiers.IsEmpty() ? TEXT("none") : *Modifiers);
+					}
+				}
+
+				ApplyGroundedBenchPose();
+				if (APawn* BenchPawn = GameplayPC->GetPawn())
+				{
+					// Fly so slope sliding cannot pollute the displacement measurement.
+					if (UCharacterMovementComponent* Movement =
+						BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+					{
+						Movement->StopMovementImmediately();
+						Movement->SetMovementMode(MOVE_Flying);
+					}
+					MovementTestStart = BenchPawn->GetActorLocation();
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("MovementTest: start=%s mode=flying."),
+						*MovementTestStart.ToString());
+				}
+			}
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() >= 62 && Rows.Num() <= 120 && (Rows.Num() % 2) == 0)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::W);
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() == 122)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::W);
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				const FVector Delta = BenchPawn->GetActorLocation() - MovementTestStart;
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("MovementTest: after new W delta=%s |dX|=%.1f (must move)."),
+					*Delta.ToString(), FMath::Abs(Delta.X));
+			}
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() == 160)
+	{
+		ApplyGroundedBenchPose();
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				if (UCharacterMovementComponent* Movement =
+					BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+				{
+					Movement->StopMovementImmediately();
+					Movement->SetMovementMode(MOVE_Flying);
+				}
+				MovementTestStart = BenchPawn->GetActorLocation();
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("MovementTest: old-key start=%s mode=flying."), *MovementTestStart.ToString());
+			}
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() >= 200 && Rows.Num() <= 260 && (Rows.Num() % 2) == 0)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::Z);
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() == 262)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::Z);
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				const FVector Delta = BenchPawn->GetActorLocation() - MovementTestStart;
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("MovementTest: after old Z delta=%s |dX|=%.1f (must stay still)."),
+					*Delta.ToString(), FMath::Abs(Delta.X));
+			}
+		}
+	}
+	if (bBenchMovementTest && Rows.Num() == 290)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				Bindings->ResetToDefaults();
+				UE_LOG(LogVoxelBench, Display, TEXT("MovementTest: defaults restored."));
+			}
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 60)
+	{
+		AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
+		AWorldGenerator* BenchGenerator = ResolveGenerator();
+		if (GameplayPC && BenchGenerator)
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				BenchGenerator->OnBlockMiningCompleted.RemoveDynamic(
+					this, &UVoxelBenchSubsystem::HandleBenchBlockMined);
+				BenchGenerator->OnBlockMiningCompleted.AddDynamic(
+					this, &UVoxelBenchSubsystem::HandleBenchBlockMined);
+				BenchGenerator->OnCrackStageChanged.RemoveDynamic(
+					this, &UVoxelBenchSubsystem::HandleBenchCrackStageChanged);
+				BenchGenerator->OnCrackStageChanged.AddDynamic(
+					this, &UVoxelBenchSubsystem::HandleBenchCrackStageChanged);
+
+				Bindings->SetKey(ELamplighterInputAction::Jump, EKeys::J);
+				Bindings->SetKey(ELamplighterInputAction::Mine, EKeys::K);
+				Bindings->SetKey(ELamplighterInputAction::Place, EKeys::V);
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("EnhancedTest: rebound Jump=J, Mine=K, Place=V."));
+
+				if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(
+					nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+				{
+					for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+					{
+						const FString ActionName = Mapping.Action
+							? Mapping.Action->GetName()
+							: FString(TEXT("None"));
+						if (ActionName.Contains(TEXT("IA_Jump"))
+							|| ActionName.Contains(TEXT("IA_Break"))
+							|| ActionName.Contains(TEXT("IA_Interact"))
+							|| ActionName.Contains(TEXT("IA_PlaceBlock")))
+						{
+							UE_LOG(LogVoxelBench, Display,
+								TEXT("EnhancedTest: IMC %s -> %s."),
+								*ActionName, *Mapping.Key.ToString());
+						}
+					}
+				}
+
+				if (const ACharacter* Character = Cast<ACharacter>(GameplayPC->GetPawn()))
+				{
+					const UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EnhancedTest: before jump grounded=%d falling=%d z=%.1f."),
+						Movement && Movement->IsMovingOnGround() ? 1 : 0,
+						Movement && Movement->IsFalling() ? 1 : 0,
+						Character->GetVelocity().Z);
+				}
+			}
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 62)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::J);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 64)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::J);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 75)
+	{
+		if (const ACharacter* Character = Cast<ACharacter>(
+			GetWorld() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr))
+		{
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: after J falling=%d z=%.1f (new jump key must fire)."),
+				Character->GetCharacterMovement() && Character->GetCharacterMovement()->IsFalling() ? 1 : 0,
+				Character->GetVelocity().Z);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 120)
+	{
+		ApplyGroundedBenchPose();
+		UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: reset pose for the old-key test."));
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 140)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			const ACharacter* Character = Cast<ACharacter>(GameplayPC->GetPawn());
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: grounded=%d; pressing old Space."),
+				Character && Character->GetCharacterMovement()
+					&& Character->GetCharacterMovement()->IsMovingOnGround() ? 1 : 0);
+			GameplayPC->DebugPressKey(EKeys::SpaceBar);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 142)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::SpaceBar);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 155)
+	{
+		if (const ACharacter* Character = Cast<ACharacter>(
+			GetWorld() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr))
+		{
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: after old Space falling=%d z=%.1f (must stay grounded)."),
+				Character->GetCharacterMovement() && Character->GetCharacterMovement()->IsFalling() ? 1 : 0,
+				Character->GetVelocity().Z);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 170)
+	{
+		ApplyGroundedBenchPose();
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			// Aim at the ground in front: -20° lands beyond the 300 uu reach, -60° places
+			// under the capsule. -40° lands ~200 uu ahead, inside reach and outside the pawn.
+			GameplayPC->SetControlRotation(FRotator(-40.0f, 0.0f, 0.0f));
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				if (UCharacterMovementComponent* Movement =
+					BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+				{
+					Movement->StopMovementImmediately();
+					Movement->SetMovementMode(MOVE_None);
+				}
+			}
+		}
+		UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: reset pose for the place test."));
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 180)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::V);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 182)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::V);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 220)
+	{
+		AWorldGenerator* BenchGenerator = ResolveGenerator();
+		if (BenchGenerator)
+		{
+			int32 PX = 0, PY = 0, PZ = 0;
+			BenchGenerator->WorldLocationToVoxelCoord(BenchPoseLocation, PX, PY, PZ);
+			int32 Found = 0;
+			for (int32 Dz = -4; Dz <= 2; ++Dz)
+			{
+				for (int32 Dy = -4; Dy <= 4; ++Dy)
+				{
+					for (int32 Dx = -4; Dx <= 4; ++Dx)
+					{
+						uint8 BlockID = 0;
+						if (BenchGenerator->GetVoxelAt(PX + Dx, PY + Dy, PZ + Dz, BlockID)
+							&& BlockID == 15)
+						{
+							++Found;
+						}
+					}
+				}
+			}
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: after V found %d crafting table block(s) (must be >= 1)."), Found);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 165)
+	{
+		if (AWorldGenerator* BenchGenerator = ResolveGenerator())
+		{
+			int32 PX = 0, PY = 0, PZ = 0;
+			BenchGenerator->WorldLocationToVoxelCoord(BenchPoseLocation, PX, PY, PZ);
+			int32 Removed = 0;
+			for (int32 Dz = -4; Dz <= 2; ++Dz)
+			{
+				for (int32 Dy = -4; Dy <= 4; ++Dy)
+				{
+					for (int32 Dx = -4; Dx <= 4; ++Dx)
+					{
+						uint8 BlockID = 0;
+						if (BenchGenerator->GetVoxelAt(PX + Dx, PY + Dy, PZ + Dz, BlockID)
+							&& BlockID == 15)
+						{
+							uint8 Dropped = 0;
+							if (BenchGenerator->BreakBlockAtVoxel(PX + Dx, PY + Dy, PZ + Dz, Dropped))
+							{
+								++Removed;
+							}
+						}
+					}
+				}
+			}
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: removed %d pre-existing table block(s) near the pose."), Removed);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 240)
+	{
+		ApplyGroundedBenchPose();
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			// Aim steeply at the ground so the mining trace hits within the 600 uu reach.
+			GameplayPC->SetControlRotation(FRotator(-60.0f, 0.0f, 0.0f));
+			// Freeze the pawn so the target block does not drift while the crack progresses.
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				if (UCharacterMovementComponent* Movement =
+					BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+				{
+					Movement->StopMovementImmediately();
+					Movement->SetMovementMode(MOVE_None);
+				}
+			}
+		}
+		UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: reset pose for the mine test."));
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 245)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			const FIntVector Target = AChunkActor::GetGlobalTargetedBlockVoxel(this, GameplayPC);
+			const uint8 TargetID = AChunkActor::GetGlobalTargetedBlockID(this, GameplayPC);
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: targeted voxel=%s block=%d camera=%s rot=%s."),
+				*Target.ToString(), TargetID,
+				GameplayPC->PlayerCameraManager
+					? *GameplayPC->PlayerCameraManager->GetCameraLocation().ToString()
+					: TEXT("none"),
+				GameplayPC->PlayerCameraManager
+					? *GameplayPC->PlayerCameraManager->GetCameraRotation().ToString()
+					: TEXT("none"));
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 250)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::K);
+			UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: holding new Mine key K."));
+		}
+	}
+	if (bBenchEnhancedInputTest && (Rows.Num() == 300 || Rows.Num() == 500 || Rows.Num() == 700))
+	{
+		if (AWorldGenerator* BenchGenerator = ResolveGenerator())
+		{
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EnhancedTest: mining queue=%d active=%d."),
+				BenchGenerator->GetMiningQueueCount(),
+				BenchGenerator->GetActiveMiningTasks().Num());
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() >= 250 && Rows.Num() <= 800 && (Rows.Num() % 2) == 0)
+	{
+		// Triggered events need the key to stay actuated; resend the press every other frame
+		// so the Enhanced Input break action keeps firing in this headless bench.
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPressKey(EKeys::K);
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 850)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugReleaseKey(EKeys::K);
+			UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: released Mine key K."));
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 900)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				Bindings->ResetToDefaults();
+				UE_LOG(LogVoxelBench, Display, TEXT("EnhancedTest: defaults restored."));
+			}
+		}
+	}
+	if (bBenchEnhancedInputTest && Rows.Num() == 950)
+	{
+		if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(
+			nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+		{
+			for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+			{
+				const FString ActionName = Mapping.Action
+					? Mapping.Action->GetName()
+					: FString(TEXT("None"));
+				if (ActionName.Contains(TEXT("IA_Jump"))
+					|| ActionName.Contains(TEXT("IA_Break"))
+					|| ActionName.Contains(TEXT("IA_Interact"))
+					|| ActionName.Contains(TEXT("IA_PlaceBlock")))
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EnhancedTest: restored IMC %s -> %s."),
+						*ActionName, *Mapping.Key.ToString());
+				}
+			}
+		}
+	}
+	if ((bBenchEnhancedPersistSet || bBenchEnhancedPersistCheck) && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				if (bBenchEnhancedPersistSet)
+				{
+					Bindings->SetKey(ELamplighterInputAction::Jump, EKeys::J);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EnhancedPersistSet: Jump=J written to GameUserSettings.ini."));
+				}
+				else
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EnhancedPersistCheck: loaded Jump=%s (expected J)."),
+						*Bindings->GetKey(ELamplighterInputAction::Jump).ToString());
+					if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(
+						nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+					{
+						for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+						{
+							if (Mapping.Action && Mapping.Action->GetName().Contains(TEXT("IA_Jump")))
+							{
+								UE_LOG(LogVoxelBench, Display,
+									TEXT("EnhancedPersistCheck: IMC IA_Jump -> %s."),
+									*Mapping.Key.ToString());
+							}
+						}
+					}
+					Bindings->ResetToDefaults();
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EnhancedPersistCheck: defaults restored."));
+				}
+			}
+		}
+	}
+	if ((bBenchMovePersistSet || bBenchMovePersistCheck) && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				if (bBenchMovePersistSet)
+				{
+					Bindings->SetKey(ELamplighterInputAction::MoveForward, EKeys::W);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("MovePersistSet: MoveForward=W written to GameUserSettings.ini."));
+				}
+				else
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("MovePersistCheck: loaded MoveForward=%s (expected W)."),
+						*Bindings->GetKey(ELamplighterInputAction::MoveForward).ToString());
+					if (UInputMappingContext* IMC = LoadObject<UInputMappingContext>(
+						nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+					{
+						for (const FEnhancedActionKeyMapping& Mapping : IMC->GetMappings())
+						{
+							if (!Mapping.Action || !Mapping.Action->GetName().Contains(TEXT("IA_Move")))
+							{
+								continue;
+							}
+							FString Modifiers;
+							for (const TObjectPtr<UInputModifier>& Modifier : Mapping.Modifiers)
+							{
+								Modifiers += Modifier ? Modifier->GetClass()->GetName() : FString(TEXT("None"));
+								Modifiers += TEXT("|");
+							}
+							UE_LOG(LogVoxelBench, Display,
+								TEXT("MovePersistCheck: IA_Move key=%s mods=%s."),
+								*Mapping.Key.ToString(),
+								Modifiers.IsEmpty() ? TEXT("none") : *Modifiers);
+						}
+					}
+					Bindings->ResetToDefaults();
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("MovePersistCheck: defaults restored."));
+				}
+			}
+		}
+	}
+	if (bBenchControlsShot && Rows.Num() == 90)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugSettingsControls();
+		}
+	}
+	if (bBenchControlsShot && Rows.Num() == 150)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("settings-controls"), true, false);
+	}
+	if (bBenchControlsShot && Rows.Num() == 190)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			// Capture Inventory: its position depends on the action ordering.
+			const TArray<ELamplighterInputAction> Actions = UInputBindingSubsystem::GetAllActions();
+			GameplayPC->DebugSettingsControls(
+				Actions.IndexOfByKey(ELamplighterInputAction::Inventory));
+		}
+	}
+	if (bBenchControlsShot && Rows.Num() == 250)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("settings-controls-rebind"), true, false);
+	}
+	if (bBenchControlsShot && Rows.Num() == 270)
+	{
+		// Route a real Slate key press along the focus path: this exercises the capture
+		// UI, not just the binding subsystem.
+		FSlateApplication::Get().ProcessKeyDownEvent(
+			FKeyEvent(EKeys::K, FModifierKeysState(), 0, false, 0, 0));
+
+		AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
+		if (UInputBindingSubsystem* Bindings = GameplayPC
+			? LamplighterInputBindings::Get(GameplayPC)
+			: nullptr)
+		{
+			FString Stored;
+			GConfig->GetString(
+				TEXT("Lamplighter.Input"),
+				TEXT("Inventory"),
+				Stored,
+				GGameUserSettingsIni);
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("ControlsShot: Slate key K -> Inventory is now %s, ini='%s'."),
+				*Bindings->GetKey(ELamplighterInputAction::Inventory).ToString(),
+				*Stored);
+		}
+	}
+	if (bBenchControlsShot && Rows.Num() == 310)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("settings-controls-rebound"), true, false);
+	}
+	if (bBenchControlsShot && Rows.Num() == 330)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UInputBindingSubsystem* Bindings = LamplighterInputBindings::Get(GameplayPC))
+			{
+				Bindings->ResetToDefaults();
+			}
+		}
+		UE_LOG(LogVoxelBench, Display, TEXT("ControlsShot: default bindings restored."));
 	}
 	if (bBenchLowHpShot && Rows.Num() == 80)
 	{
@@ -1510,9 +2330,22 @@ void UVoxelBenchSubsystem::FlushToDisk()
 	PresentedFps.Reset();
 }
 
-FString UVoxelBenchSubsystem::MakeDefaultOutputPath(const FString& Label)
+void UVoxelBenchSubsystem::HandleBenchBlockMined(const FIntVector& VoxelCoord, uint8 BlockID)
 {
-	const FString Stamp = FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"));
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("EnhancedTest: mined block %d at %d,%d,%d."),
+		BlockID, VoxelCoord.X, VoxelCoord.Y, VoxelCoord.Z);
+}
+
+void UVoxelBenchSubsystem::HandleBenchCrackStageChanged(FIntVector VoxelCoord, int32 Stage)
+{
+	UE_LOG(LogVoxelBench, Display,
+		TEXT("EnhancedTest: crack stage %d at %d,%d,%d."),
+		Stage, VoxelCoord.X, VoxelCoord.Y, VoxelCoord.Z);
+}
+
+FString UVoxelBenchSubsystem::MakeDefaultOutputPath(const FString& Label)
+{	const FString Stamp = FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"));
 
 	// Keep the file name portable: no separators, spaces or reserved characters.
 	FString CleanLabel;

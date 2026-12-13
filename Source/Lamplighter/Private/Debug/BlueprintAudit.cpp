@@ -15,10 +15,13 @@
 #include "Engine/SimpleConstructionScript.h"
 #include "HAL/IConsoleManager.h"
 #include "K2Node_CallFunction.h"
+#include "K2Node_EnhancedInputAction.h"
 #include "K2Node_Event.h"
 #include "K2Node_FunctionEntry.h"
 #include "K2Node_InputKey.h"
 #include "EdGraph/EdGraphPin.h"
+#include "EdGraphSchema_K2.h"
+#include "InputAction.h"
 #include "UObject/UObjectGlobals.h"
 
 namespace
@@ -101,6 +104,33 @@ namespace
 					{
 						UE_LOG(LogTemp, Display, TEXT("      INPUTKEY %s consume=%d"),
 							*Input->InputKey.ToString(), Input->bConsumeInput ? 1 : 0);
+					}
+					if (const UK2Node_EnhancedInputAction* Enhanced = Cast<UK2Node_EnhancedInputAction>(Node))
+					{
+						const FString ActionName = Enhanced->InputAction
+							? Enhanced->InputAction->GetName()
+							: FString(TEXT("None"));
+						for (const UEdGraphPin* Pin : Enhanced->Pins)
+						{
+							if (!Pin || Pin->Direction != EGPD_Output
+								|| Pin->PinType.PinCategory != UEdGraphSchema_K2::PC_Exec)
+							{
+								continue;
+							}
+							FString Linked;
+							for (const UEdGraphPin* Target : Pin->LinkedTo)
+							{
+								if (Target && Target->GetOwningNode())
+								{
+									Linked += Target->GetOwningNode()
+										->GetNodeTitle(ENodeTitleType::FullTitle).ToString();
+									Linked += TEXT(" | ");
+								}
+							}
+							UE_LOG(LogTemp, Display, TEXT("      EIA %s pin=%s linked=%s"),
+								*ActionName, *Pin->PinName.ToString(),
+								Linked.IsEmpty() ? TEXT("none") : *Linked);
+						}
 					}
 
 					auto IsLegacyType = [](const FEdGraphPinType& Type)
