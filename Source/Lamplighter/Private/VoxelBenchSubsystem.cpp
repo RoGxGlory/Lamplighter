@@ -24,6 +24,8 @@
 #include "Misc/Paths.h"
 #include "MobCharacter.h"
 #include "MobSpawnerSystem.h"
+#include "DayNightCycleSystem.h"
+#include "PlayerVitalSystem.h"
 #include "QuickSlotsInventorySystem.h"
 #include "UI/ContainerWidget.h"
 #include "UI/CraftingWidget.h"
@@ -156,6 +158,8 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchFurnaceShow = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFurnaceShow"));
 	bBenchContainerTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchContainerTest"));
 	bBenchMenuShots = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMenuShots"));
+	bBenchLowHpShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchLowHpShot"));
+	bBenchEcologyAudit = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEcologyAudit"));
 	bBenchHudShot = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchHudShot"));
 	bBenchIconGallery = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGallery"));
 	bBenchIconGalleryBlocks = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchIconGalleryBlocks"));
@@ -742,6 +746,228 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 	if (bBenchMenuShots && Rows.Num() == 240)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("settings-panel"), true, false);
+	}
+	if (bBenchLowHpShot && Rows.Num() == 80)
+	{
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			if (APawn* Pawn = PC->GetPawn())
+			{
+				if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+				{
+					Vitals->DebugSetHealthPercent(0.15f);
+					Vitals->DebugSetSprintMeterPercent(0.05f);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("LowHpShot: HP %.1f/%.1f (%.0f%%), sprint %.0f%%, breath=%d."),
+						Vitals->CurrentHealth, Vitals->MaxHealth,
+						100.0f * Vitals->GetHealthPercent(),
+						100.0f * Vitals->GetSprintMeterPercent(),
+						Vitals->IsLowStaminaBreathActive() ? 1 : 0);
+				}
+			}
+		}
+	}
+	if (bBenchLowHpShot && Rows.Num() == 140)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("low-health-blood"), true, false);
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			if (APawn* Pawn = PC->GetPawn())
+			{
+				if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("LowHpShot: capture at HP %.1f/%.1f, breath active=%d."),
+						Vitals->CurrentHealth, Vitals->MaxHealth,
+						Vitals->IsLowStaminaBreathActive() ? 1 : 0);
+				}
+			}
+		}
+	}
+	if (bBenchLowHpShot && Rows.Num() == 200)
+	{
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			if (APawn* Pawn = PC->GetPawn())
+			{
+				if (UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+				{
+					Vitals->DebugSetHealthPercent(1.0f);
+					Vitals->DebugSetSprintMeterPercent(1.0f);
+					UE_LOG(LogVoxelBench, Display, TEXT("LowHpShot: restored full HP/stamina."));
+				}
+			}
+		}
+	}
+
+	if (bBenchEcologyAudit && Rows.Num() == 60)
+	{
+		AWorldGenerator* AuditGenerator = ResolveGenerator();
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+		UMobSpawnerSystem* Spawner = AuditGenerator ? AuditGenerator->FindComponentByClass<UMobSpawnerSystem>() : nullptr;
+		UDayNightCycleSystem* DayNight = AuditGenerator ? AuditGenerator->FindComponentByClass<UDayNightCycleSystem>() : nullptr;
+		if (Spawner && Pawn)
+		{
+			if (DayNight)
+			{
+				DayNight->SetTimeOfDay(0.25f);
+			}
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("EcologyAudit: caps=%d local=%d distance=%.0f..%.0f despawn=%.0f interval=%.1f nightOnlyEye=%d."),
+				Spawner->MaxMobCap,
+				Spawner->CategorySettings.Num() > 0 ? Spawner->CategorySettings[0].LocalCap : -1,
+				Spawner->MinSpawnDistance, Spawner->MaxSpawnDistance,
+				Spawner->DespawnDistance, Spawner->SpawnInterval,
+				LamplighterMobRules::IsNightOnlySpawn(EMobType::EyeElemental) ? 1 : 0);
+
+			if (Spawner->CategorySettings.Num() > 0)
+			{
+				const TArray<FMobSpawnWeight> DayWeights = UMobSpawnerSystem::BuildAllowedTypeWeights(
+					Spawner->CategorySettings[0].TypeWeights, false);
+				const TArray<FMobSpawnWeight> NightWeights = UMobSpawnerSystem::BuildAllowedTypeWeights(
+					Spawner->CategorySettings[0].TypeWeights, true);
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("EcologyAudit: spawn table day=%d types night=%d types (eye day=%d night=%d)."),
+					DayWeights.Num(), NightWeights.Num(),
+					LamplighterMobRules::IsSpawnAllowed(EMobType::EyeElemental, false) ? 1 : 0,
+					LamplighterMobRules::IsSpawnAllowed(EMobType::EyeElemental, true) ? 1 : 0);
+			}
+
+			const FVector Origin = Pawn->GetActorLocation();
+			const struct { EMobType Type; FVector Offset; const TCHAR* Name; } Entries[] = {
+				{EMobType::RockElemental, FVector(900.0f, 0.0f, 0.0f), TEXT("Rock")},
+				{EMobType::Spider, FVector(0.0f, 900.0f, 0.0f), TEXT("Spider")},
+				{EMobType::EyeElemental, FVector(-900.0f, 0.0f, 0.0f), TEXT("Eye")},
+				{EMobType::Creeper, FVector(0.0f, -900.0f, 0.0f), TEXT("Creeper")}
+			};
+			for (const auto& Entry : Entries)
+			{
+				AMobCharacter* Mob = nullptr;
+				if (Entry.Type == EMobType::EyeElemental)
+				{
+					const TSubclassOf<AMobCharacter> EyeClass =
+						Spawner->MobClasses.FindRef(EMobType::EyeElemental);
+					if (EyeClass)
+					{
+						Mob = Spawner->SpawnMob(EyeClass, Origin + Entry.Offset);
+					}
+				}
+				if (!Mob)
+				{
+					Mob = Spawner->SpawnMobByType(Entry.Type, Origin + Entry.Offset);
+				}
+				if (Mob)
+				{
+					EcologyAuditMobs.Add(Mob);
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EcologyAudit: %s HP=%.1f speed=%.0f damage=%.1f dist=%.0f dayAggro=%d."),
+						Entry.Name, Mob->MobDefinition.MaxHealth, Mob->MobDefinition.MoveSpeed,
+						Mob->MobDefinition.AttackDamage,
+						FVector::Dist(Origin, Mob->GetActorLocation()),
+						Mob->IsAggressionAllowed() ? 1 : 0);
+				}
+			}
+
+			if (DayNight)
+			{
+				DayNight->SetTimeOfDay(0.75f);
+			}
+			for (const TWeakObjectPtr<AMobCharacter>& MobPtr : EcologyAuditMobs)
+			{
+				if (const AMobCharacter* Mob = MobPtr.Get())
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("EcologyAudit: night %s aggro=%d night=%d."),
+						*StaticEnum<EMobType>()->GetDisplayNameTextByValue(
+							static_cast<int64>(Mob->MobType)).ToString(),
+						Mob->IsAggressionAllowed() ? 1 : 0,
+						DayNight && DayNight->IsNight() ? 1 : 0);
+				}
+			}
+
+			// Force the walking mobs to chase so the next sample measures their real
+			// velocity after nightfall, not just the definition speed.
+			if (Pawn)
+			{
+				for (const TWeakObjectPtr<AMobCharacter>& MobPtr : EcologyAuditMobs)
+				{
+					if (AMobCharacter* Mob = MobPtr.Get())
+					{
+						if (Mob->MobType != EMobType::EyeElemental && Mob->IsAggressionAllowed())
+						{
+							Mob->ChaseTarget(Pawn);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (bBenchEcologyAudit && Rows.Num() == 200)
+	{
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+		if (Pawn)
+		{
+			if (const UPlayerVitalSystem* Vitals = Pawn->FindComponentByClass<UPlayerVitalSystem>())
+			{
+				const UCharacterMovementComponent* Movement = Pawn->FindComponentByClass<UCharacterMovementComponent>();
+				int32 ActiveMobs = -1;
+				if (AWorldGenerator* AuditGenerator = ResolveGenerator())
+				{
+					if (const UMobSpawnerSystem* Spawner = AuditGenerator->FindComponentByClass<UMobSpawnerSystem>())
+					{
+						ActiveMobs = Spawner->GetActiveMobCount();
+					}
+				}
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("EcologyAudit: player HP=%.1f/%.1f stamina=%.0f%% movement=%d maxWalk=%.0f activeMobs=%d."),
+					Vitals->CurrentHealth, Vitals->MaxHealth,
+					100.0f * Vitals->GetStaminaPercent(),
+					Movement ? static_cast<int32>(Movement->MovementMode) : -1,
+					Movement ? Movement->MaxWalkSpeed : -1.0f,
+					ActiveMobs);
+			}
+		}
+		for (const TWeakObjectPtr<AMobCharacter>& MobPtr : EcologyAuditMobs)
+		{
+			if (const AMobCharacter* Mob = MobPtr.Get())
+			{
+				const UCharacterMovementComponent* MobMove =
+					Mob->FindComponentByClass<UCharacterMovementComponent>();
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("EcologyAudit: %s speedNow=%.0f maxWalk=%.0f distNow=%.0f aggro=%d hp=%.1f."),
+					*StaticEnum<EMobType>()->GetDisplayNameTextByValue(
+						static_cast<int64>(Mob->MobType)).ToString(),
+					Mob->GetVelocity().Size2D(),
+					MobMove ? MobMove->MaxWalkSpeed : -1.0f,
+					Pawn ? FVector::Dist(Pawn->GetActorLocation(), Mob->GetActorLocation()) : -1.0f,
+					Mob->IsAggressionAllowed() ? 1 : 0,
+					Mob->CurrentHealth);
+			}
+		}
+		FScreenshotRequest::RequestScreenshot(TEXT("ecology-audit"), true, false);
+	}
+
+	if (bBenchEcologyAudit && Rows.Num() == 320)
+	{
+		for (const TWeakObjectPtr<AMobCharacter>& MobPtr : EcologyAuditMobs)
+		{
+			if (AMobCharacter* Mob = MobPtr.Get())
+			{
+				Mob->Destroy();
+			}
+		}
+		EcologyAuditMobs.Reset();
+		if (AWorldGenerator* CleanupGenerator = ResolveGenerator())
+		{
+			if (UDayNightCycleSystem* CleanupDayNight = CleanupGenerator->FindComponentByClass<UDayNightCycleSystem>())
+			{
+				CleanupDayNight->SetTimeOfDay(0.25f);
+			}
+		}
+		UE_LOG(LogVoxelBench, Display, TEXT("EcologyAudit: cleanup complete."));
 	}
 	if (bBenchHudShot && Rows.Num() == 120)
 	{

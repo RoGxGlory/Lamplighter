@@ -175,7 +175,9 @@ struct LAMPLIGHTER_API FMobDefinition
 			// Floating laser artillery. Movement, hover, orbit and attack are custom
 			// (AEyeElementalCharacter); the generic scheduler is skipped.
 			Def.MaxHealth = 30.0f;
-			Def.AttackDamage = 3.0f;
+			// Halved from 3.0: the beam ticks repeatedly and must not delete a player who
+			// cannot dodge it in a corridor.
+			Def.AttackDamage = 1.5f;
 			Def.Armor = 2.0f;
 			Def.MoveSpeed = 140.0f;
 			Def.AttackRange = 2400.0f;
@@ -252,6 +254,35 @@ struct LAMPLIGHTER_API FMobTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
 	TSubclassOf<AMobCharacter> MobClass;
 };
+
+/**
+ * Day/night ecology rules shared by the spawner, the mob AI and automation tests.
+ *
+ * Rock Elementals and Spiders are neutral during the day and only turn hostile at night.
+ * Eye Elementals are night-only spawns. All other mobs keep their existing behaviour.
+ */
+namespace LamplighterMobRules
+{
+	FORCEINLINE bool IsDayNeutral(const EMobType Type)
+	{
+		return Type == EMobType::RockElemental || Type == EMobType::Spider;
+	}
+
+	FORCEINLINE bool IsAggressive(const EMobType Type, const bool bIsNight)
+	{
+		return !IsDayNeutral(Type) || bIsNight;
+	}
+
+	FORCEINLINE bool IsNightOnlySpawn(const EMobType Type)
+	{
+		return Type == EMobType::EyeElemental;
+	}
+
+	FORCEINLINE bool IsSpawnAllowed(const EMobType Type, const bool bIsNight)
+	{
+		return !IsNightOnlySpawn(Type) || bIsNight;
+	}
+}
 
 /** Weighted mob type entry used by natural spawning. */
 USTRUCT(BlueprintType)

@@ -31,23 +31,23 @@ The fourth pre-release is the first one shipped as a standalone executable, not 
 | **Configuration** | Shipping, Win64, cooked + staged + pak |
 | **Launcher** | `Saved/Builds/v0.4.0-alpha/Windows/Lamplighter.exe` |
 | **Archive** | `Saved/Builds/v0.4.0-alpha/Lamplighter-v0.4.0-alpha-Windows.zip` |
-| **Installed size** | 811,900,666 bytes (≈ 0.76 GB, 78 files) |
-| **Zip size** | 563,491,265 bytes (≈ 0.54 GB) |
+| **Installed size** | 820,284,129 bytes (≈ 0.76 GB, 80 files) |
+| **Zip size** | 571,823,190 bytes (≈ 0.53 GB) |
 | **Symbols** | `Saved/Builds/v0.4.0-alpha/Symbols/Lamplighter-Win64-Shipping.pdb` |
 
 SHA-256:
 
 ```text
 9690C13A05B4C7CACBAEA696A0D6A50A6E9865ECCD3C1B3902C9C1B97B44E7BC  Lamplighter.exe
-81E2AAA867047CD6529D7959E72636B7D7DCE89940FB30F50531F87D10D77ED9  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
-BF2B0E5FCC04132E13CA5519980DFEA627B36F9D8BC7F20BC6A3713811D98AD0  Lamplighter-v0.4.0-alpha-Windows.zip
+F39561ABDFBC9AAD695D9E13A40A8416165E44BF71126E4C969827D7A7FC65BD  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
+8D5C23FE0B6301ABD176B40EF4C8DC95CEE1C1E2B9B5DA61E1FD32ED51FF5795  Lamplighter-v0.4.0-alpha-Windows.zip
 ```
 
 **Run:** unzip anywhere and launch `Lamplighter.exe`. No Unreal Engine install is required. The build is unsigned, so Windows SmartScreen may ask for confirmation. The VC++ x64 redistributable is staged under `Engine/Extras/Redist/en-us/` if the machine needs it.
 
 **First launch:** the game opens on `Lvl_MainMenu` (`v0.4.0-alpha · build 20261213`), creates its shader cache, and writes saves to `%LOCALAPPDATA%\Lamplighter\Saved\SaveGames`.
 
-**Verified:** packaged launch at 1600×900, New World screen opened with the authored banner and steel panels, `CRÉER LE MONDE` loaded `Lvl_FirstPersonTest`, and the voxel world rendered with the native hotbar. Screenshots: `production/evidence/release-v0.4-packaged-main-menu.png`, `release-v0.4-packaged-new-world.png`, `release-v0.4-packaged-gameplay.png`.
+**Verified:** packaged launch at 1600×900, New World screen opened with the authored banner and steel panels, `CRÉER LE MONDE` loaded `Lvl_FirstPersonTest`, and the voxel world rendered with the native hotbar. The refreshed artifact also stages `UI/Overlays/blood_overlay.png` for the HP screen. Screenshots: `production/evidence/release-v0.4-packaged-main-menu.png`, `release-v0.4-packaged-new-world.png`, `release-v0.4-packaged-gameplay.png`, `ui-01o-low-health-blood.png`.
 
 **Reproduce:**
 
@@ -127,9 +127,24 @@ The build is intentionally not committed (≈ 1 GB); regenerate it with the comm
 ### 🛠️ 9. Save v7, Stability & QA
 
 - **World save v7**: world, player, time, weather, quick slots, per-voxel furnaces, containers, entity records/chunks and POI state, with versioned migration.
-- **110 automation tests** (up from **51** at v0.3), covering voxel generation/boundaries, crafting/furnaces, conservation, vitals, inventory/slots, mob spawning, save/load, power, UI texture import and settings.
-- **Standalone benchmark, HUD A/B and 15-minute soak**: HUD costs +0.25 ms p50 / +0.47 ms p95 at 1440p; the soak run 1 passed at 8.63 / 11.93 / 16.35 ms p50/p95/p99 with save/continue.
+- **115 automation tests** (up from **51** at v0.3), covering voxel generation/boundaries, crafting/furnaces, conservation, vitals, inventory/slots, mob spawning, save/load, power, UI texture import and settings.- **Standalone benchmark, HUD A/B and 15-minute soak**: HUD costs +0.25 ms p50 / +0.47 ms p95 at 1440p; the soak run 1 passed at 8.63 / 11.93 / 16.35 ms p50/p95/p99 with save/continue.
 - **CI** builds the editor and runs `Automation RunTests Lamplighter`; the packaged Shipping build is verified by launching it and loading a new world.
+
+### 🩸 10. Survivability: Day/Night Ecology, Blood HP & Breath
+
+- **Rock Elementals and Spiders are neutral during the day** and only hunt at night; Eye
+  Elementals are night-only spawns. The spawn table drops from four types to three in daylight.
+- **Eye Elemental beam damage is halved** from 3.0 to 1.5 and the damage path is covered by a
+  no-lock regression test: movement mode and walk speed are unchanged while the beam ticks.
+- **HP is shown with an authored blood screen**, not a bar: clean above 70% HP, heavy near zero,
+  with a hit splash and a slow critical pulse. The texture is generated in Gemini and white-keyed
+  to alpha.
+- **Low stamina makes the player out of breath**: below 22% of the Blueprint sprint meter, a
+  synthesized procedural breathing loop fades in (to 30% hysteresis), and fades out when the
+  meter recovers. It stops on death.
+- Runtime audit: day aggression `Rock=0, Spider=0`, night `Rock=1, Spider=1`, Eye spawn table
+  `day=3 / night=4`, 23 natural night spawns in the 24–128 block band, breath on at 5% and off
+  at 100%. Evidence: `production/evidence/ui-01o-survivability-ecology-2026-12-13.md`.
 
 ---
 

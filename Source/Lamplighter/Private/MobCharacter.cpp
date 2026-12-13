@@ -433,7 +433,7 @@ float AMobCharacter::ApplyMobDamageContext(const FDamageContext& InContext)
 	}
 
 	// Retaliate: the player (or another pawn) that damaged this mob becomes its target.
-	if (InContext.Instigator)
+	if (InContext.Instigator && IsAggressionAllowed())
 	{
 		if (APawn* SourcePawn = Cast<APawn>(InContext.Instigator))
 		{
@@ -566,6 +566,18 @@ UDayNightCycleSystem* AMobCharacter::GetDayNightCycle() const
 	return nullptr;
 }
 
+bool AMobCharacter::IsAggressionAllowed() const
+{
+	const UDayNightCycleSystem* DayNight = GetDayNightCycle();
+	if (!DayNight)
+	{
+		// Worlds/tests without a day cycle keep the pre-ecology behaviour; the neutrality
+		// rule only applies when there is an actual clock to read.
+		return true;
+	}
+	return LamplighterMobRules::IsAggressive(MobType, DayNight->IsNight());
+}
+
 bool AMobCharacter::IsSunlightBurning() const
 {
 	UDayNightCycleSystem* DayNight = GetDayNightCycle();
@@ -695,6 +707,15 @@ void AMobCharacter::TickAIStateMachine(float DeltaTime)
 		return;
 	}
 
+	if (!IsAggressionAllowed())
+	{
+		// Rock Elementals and Spiders are part of the daytime scenery: keep wandering but
+		// never acquire, chase or attack the player until nightfall.
+		CurrentTarget = nullptr;
+		MemoryBank.Clear(EMobMemoryType::TargetActor);
+		MemoryBank.Clear(EMobMemoryType::LastSeenLocation);
+	}
+
 	RepathTimer = FMath::Max(0.0f, RepathTimer - DeltaTime);
 	if (CurrentAIState != EMobAIState::Chase)
 	{
@@ -795,6 +816,13 @@ void AMobCharacter::TickAIStateMachine(float DeltaTime)
 
 void AMobCharacter::RefreshTargetMemory(const double NowSeconds)
 {
+	if (!IsAggressionAllowed())
+	{
+		MemoryBank.Clear(EMobMemoryType::TargetActor);
+		MemoryBank.Clear(EMobMemoryType::LastSeenLocation);
+		return;
+	}
+
 	AActor* Perceived = nullptr;
 	if (const AMobAIController* AIC = Cast<AMobAIController>(GetController()))
 	{
@@ -1101,7 +1129,7 @@ bool AMobCharacter::FindNavigationFloor(
 
 void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
 {
-	if (!Target || AttackCooldownTimer > 0.0f)
+	if (!Target || !IsAggressionAllowed() || AttackCooldownTimer > 0.0f)
 	{
 		return;
 	}

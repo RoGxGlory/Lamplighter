@@ -773,5 +773,23 @@ int32 UMobSpawnerSystem::CalculateLightLevel(const FIntVector& VoxelPos) const
 
 EMobType UMobSpawnerSystem::PickMobTypeForCategory(const FMobSpawnCategorySettings& Settings)
 {
-	return SpawnRandom.PickWeightedType(Settings.TypeWeights);
+	const bool bIsNight = DayNightCycle.IsValid() && DayNightCycle->IsNight();
+	const TArray<FMobSpawnWeight> Allowed = BuildAllowedTypeWeights(Settings.TypeWeights, bIsNight);
+	return SpawnRandom.PickWeightedType(Allowed);
+}
+
+TArray<FMobSpawnWeight> UMobSpawnerSystem::BuildAllowedTypeWeights(
+	const TArray<FMobSpawnWeight>& Weights,
+	const bool bIsNight)
+{
+	TArray<FMobSpawnWeight> Allowed;
+	Allowed.Reserve(Weights.Num());
+	for (const FMobSpawnWeight& Entry : Weights)
+	{
+		if (LamplighterMobRules::IsSpawnAllowed(Entry.MobType, bIsNight))
+		{
+			Allowed.Add(Entry);
+		}
+	}
+	return Allowed;
 }

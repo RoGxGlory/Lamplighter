@@ -5,6 +5,7 @@
 #include "VoxelBenchSubsystem.generated.h"
 
 class AWorldGenerator;
+class AMobCharacter;
 class UCraftingWidget;
 
 /**
@@ -179,6 +180,13 @@ private:
 	/** Open the native container panel with sample contents for a screenshot. */
 	bool bBenchContainerTest = false;
 	bool bBenchMenuShots = false;
+
+	/** Drive the player to 15% HP and 5% stamina, capture the blood overlay and breath state. */
+	bool bBenchLowHpShot = false;
+
+	/** Spawn one of each mob type and log stats, spawn distance and day/night aggression. */
+	bool bBenchEcologyAudit = false;
+	TArray<TWeakObjectPtr<AMobCharacter>> EcologyAuditMobs;
 
 	bool bBenchSetupApplied = false;
 

@@ -8,6 +8,7 @@
 #include "CombatFeedbackWidget.generated.h"
 
 class UBorder;
+class UImage;
 class UPlayerVitalSystem;
 class UTextBlock;
 
@@ -61,6 +62,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UBorder> DamageOverlay;
 
+	/** Authored blood splatter driven by the health fraction. */
+	UPROPERTY()
+	TObjectPtr<UImage> BloodOverlay;
+
 	UPROPERTY()
 	TObjectPtr<UBorder> DeathPanel;
 
@@ -79,5 +84,7 @@ private:
 	float VitalsBindRetry = 0.0f;
 	float LastAppliedOpacity = -1.0f;
 	ESlateVisibility LastAppliedVisibility = ESlateVisibility::Collapsed;
+	float LastAppliedBloodOpacity = -1.0f;
+	ESlateVisibility LastAppliedBloodVisibility = ESlateVisibility::Collapsed;
 	bool bDead = false;
 };

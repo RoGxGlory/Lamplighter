@@ -86,6 +86,11 @@ const TCHAR* LamplighterIcons::GetPanelSubdirectory()
 	return TEXT("UI/Panels");
 }
 
+const TCHAR* LamplighterIcons::GetOverlaySubdirectory()
+{
+	return TEXT("UI/Overlays");
+}
+
 FString LamplighterIcons::GetIconFilename(FName Key)
 {
 	return MakeFilename(Key, GetIconSubdirectory());
@@ -94,6 +99,11 @@ FString LamplighterIcons::GetIconFilename(FName Key)
 FString LamplighterIcons::GetPanelFilename(FName Key)
 {
 	return MakeFilename(Key, GetPanelSubdirectory());
+}
+
+FString LamplighterIcons::GetOverlayFilename(FName Key)
+{
+	return MakeFilename(Key, GetOverlaySubdirectory());
 }
 
 bool LamplighterIcons::HasIcon(FName Key)
@@ -123,6 +133,11 @@ UTexture2D* LamplighterIcons::GetIcon(FName Key)
 UTexture2D* LamplighterIcons::GetPanel(FName Key)
 {
 	return LoadUiTexture(Key, GetPanelSubdirectory());
+}
+
+UTexture2D* LamplighterIcons::GetOverlay(FName Key)
+{
+	return LoadUiTexture(Key, GetOverlaySubdirectory());
 }
 
 void LamplighterIcons::FlushCache()

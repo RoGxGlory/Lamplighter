@@ -215,6 +215,10 @@ public:
 	virtual void PostCDOCompiled(const FPostCDOCompiledContext& Context) override;
 #endif
 
+	/** True when the mob's type is allowed to target the player at the current time of day. */
+	UFUNCTION(BlueprintPure, Category = "Mob|AI")
+	bool IsAggressionAllowed() const;
+
 	/** Default definition for a mob type. Authoring helper; runtime also uses it. */
 	UFUNCTION(BlueprintPure, Category = "Mob|Definition")
 	static FMobDefinition GetDefaultMobDefinition(EMobType InType);

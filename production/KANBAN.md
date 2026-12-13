@@ -409,6 +409,7 @@ M0 and the current sprint, so the board does not re-open them:
 - UI-01l — authored nine-slice steel panel skins: Gemini 2048 px steel/sodium panels processed to 512 px slim/heavy skins, plus a 3:1 button plaque; `ApplyPanelSkin` uses normalized UV margins and replaces the flat faces on inventory, crafting, furnace, container, pause, settings and the new-world modal, with plaques on action buttons; 16:9/21:9/4:3 captures; 110/110 (2026-12-13).
 - UI-01m — New World creation screen: 3:1 voxel dusk/Lamplighter banner, 680 px steel panel, kicker/mode chip, name and seed fields, live seed readout card, `ALÉATOIRE` randomizer and steel plaque actions; `ui-01m-new-world.png`; 110/110 (2026-12-13).
 - UI-01n — themed combo-box popup: dark table rows with sodium hover/selection and the themed scrollbar; the TSR dropdown shows no white Slate sheet; `ui-01n-settings-dropdown.png`; 110/110 (2026-12-13).
+- SURV-01 — day/night ecology and condition feedback: Rock Elementals and Spiders neutral by day, Eye Elementals night-only with halved beam damage and a no-lock regression test, blood-filled HP overlay, and a synthesized low-stamina breath loop driven by the Blueprint sprint meter; 115/115; ADR-0050; `ui-01o` evidence (2026-12-13).
 - COMBAT-05 - unified death pipeline (UDeathPipelineSubsystem, ADR-0029) (2026-12-12).
 - COMBAT-06 - data-driven camera/hit/VFX/SFX cues, asset-free v1 (ADR-0030) (2026-12-12).
 - LIGHT-01 - generator/coal fuel/powered lamp with local power field (ADR-0031) (2026-12-12).

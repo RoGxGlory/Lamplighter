@@ -120,16 +120,16 @@ UButton* LamplighterUI::MakeTextButton(UWidgetTree* Tree, const FName Name,
 	{
 		if (UTexture2D* Texture = LamplighterIcons::GetIcon(IconKey))
 		{
-			USizeBox* IconSize = Tree->ConstructWidget<USizeBox>(
+			USizeBox* IconBox = Tree->ConstructWidget<USizeBox>(
 				USizeBox::StaticClass(), FName(*(Name.ToString() + TEXT("_IconSize"))));
-			IconSize->SetWidthOverride(18.0f);
-			IconSize->SetHeightOverride(18.0f);
+			IconBox->SetWidthOverride(18.0f);
+			IconBox->SetHeightOverride(18.0f);
 			UImage* Icon = Tree->ConstructWidget<UImage>(
 				UImage::StaticClass(), FName(*(Name.ToString() + TEXT("_Icon"))));
 			Icon->SetBrushFromTexture(Texture, false);
 			Icon->SetColorAndOpacity(FLinearColor::White);
-			IconSize->SetContent(Icon);
-			if (UHorizontalBoxSlot* IconSlot = Row->AddChildToHorizontalBox(IconSize))
+			IconBox->SetContent(Icon);
+			if (UHorizontalBoxSlot* IconSlot = Row->AddChildToHorizontalBox(IconBox))
 			{
 				IconSlot->SetVerticalAlignment(VAlign_Center);
 				IconSlot->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
@@ -165,15 +165,15 @@ UButton* LamplighterUI::MakeCloseButton(UWidgetTree* Tree, const FName Name)
 
 	if (UTexture2D* Texture = LamplighterIcons::GetIcon(TEXT("ui_close")))
 	{
-		USizeBox* IconSize = Tree->ConstructWidget<USizeBox>(
+		USizeBox* IconBox = Tree->ConstructWidget<USizeBox>(
 			USizeBox::StaticClass(), FName(*(Name.ToString() + TEXT("_Size"))));
-		IconSize->SetWidthOverride(20.0f);
-		IconSize->SetHeightOverride(20.0f);
+		IconBox->SetWidthOverride(20.0f);
+		IconBox->SetHeightOverride(20.0f);
 		UImage* Icon = Tree->ConstructWidget<UImage>(
 			UImage::StaticClass(), FName(*(Name.ToString() + TEXT("_Icon"))));
 		Icon->SetBrushFromTexture(Texture, false);
-		IconSize->SetContent(Icon);
-		Button->SetContent(IconSize);
+		IconBox->SetContent(Icon);
+		Button->SetContent(IconBox);
 	}
 	else
 	{
@@ -260,15 +260,15 @@ UButton* LamplighterUI::MakeCompactButton(UWidgetTree* Tree, const FName Name,
 	{
 		if (UTexture2D* Texture = LamplighterIcons::GetIcon(IconKey))
 		{
-			USizeBox* IconSize = Tree->ConstructWidget<USizeBox>(
+			USizeBox* IconBox = Tree->ConstructWidget<USizeBox>(
 				USizeBox::StaticClass(), FName(*(Name.ToString() + TEXT("_IconSize"))));
-			IconSize->SetWidthOverride(12.0f);
-			IconSize->SetHeightOverride(12.0f);
+			IconBox->SetWidthOverride(12.0f);
+			IconBox->SetHeightOverride(12.0f);
 			UImage* Icon = Tree->ConstructWidget<UImage>(
 				UImage::StaticClass(), FName(*(Name.ToString() + TEXT("_Icon"))));
 			Icon->SetBrushFromTexture(Texture, false);
-			IconSize->SetContent(Icon);
-			if (UHorizontalBoxSlot* IconSlot = Row->AddChildToHorizontalBox(IconSize))
+			IconBox->SetContent(Icon);
+			if (UHorizontalBoxSlot* IconSlot = Row->AddChildToHorizontalBox(IconBox))
 			{
 				IconSlot->SetVerticalAlignment(VAlign_Center);
 				IconSlot->SetPadding(FMargin(0.0f, 0.0f, 7.0f, 0.0f));

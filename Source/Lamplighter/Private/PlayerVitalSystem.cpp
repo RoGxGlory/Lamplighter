@@ -1,5 +1,6 @@
 #include "PlayerVitalSystem.h"
 
+#include "Audio/BreathSoundWave.h"
 #include "Combat/CombatCueSubsystem.h"
 #include "Combat/DeathPipelineSubsystem.h"
 
@@ -7,6 +8,7 @@
 #include "AbilitySystemGlobals.h"
 #include "BaublesSystem.h"
 #include "CollisionShape.h"
+#include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GAS/CharacterAttributeSet.h"
@@ -18,8 +20,11 @@
 #include "GameFramework/PlayerController.h"
 #include "MobCharacter.h"
 #include "PlayerViewModel.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "TimerManager.h"
+#include "UObject/UnrealType.h"
 #include "Simulation/WorldSimulationSubsystem.h"
+#include "UI/CombatOverlayRules.h"
 #include "WorldGenerator.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
@@ -57,6 +62,7 @@ void UPlayerVitalSystem::BeginPlay()
 
 	XPToNextLevel = CalculateXPForLevel(Level);
 	RecalculateXPProgress();
+	EnsureLowStaminaBreathAudio();
 }
 
 void UPlayerVitalSystem::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -69,6 +75,13 @@ void UPlayerVitalSystem::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			Simulation->UnregisterCadenceReceiver(ELegacySimulationProbe::PlayerVitals, this);
 		}
 	}
+	if (BreathAudio)
+	{
+		BreathAudio->Stop();
+		BreathAudio->DestroyComponent();
+		BreathAudio = nullptr;
+	}
+	BreathWave = nullptr;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -92,6 +105,7 @@ void UPlayerVitalSystem::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		ProcessRegen(DeltaTime);
 		ProcessStaminaRegen(DeltaTime);
+		UpdateLowStaminaBreath();
 	}
 }
 
@@ -104,6 +118,7 @@ void UPlayerVitalSystem::HandleSimulationCadence(
 		TRACE_CPUPROFILER_EVENT_SCOPE(UPlayerVitalSystem::HandleSimulationCadence);
 		ProcessRegen(static_cast<float>(StepSeconds));
 		ProcessStaminaRegen(static_cast<float>(StepSeconds));
+		UpdateLowStaminaBreath();
 	}
 }
 
@@ -613,6 +628,12 @@ void UPlayerVitalSystem::HandleDeath(const FDamageContext& Context)
 		}
 	}
 
+	if (BreathAudio && bBreathActive)
+	{
+		BreathAudio->FadeOut(0.25f, 0.0f);
+		bBreathActive = false;
+	}
+
 	UE_LOG(LogTemp, Warning, TEXT("PlayerVitals: Player died!"));
 	if (UWorld* World = GetWorld())
 	{
@@ -789,6 +810,179 @@ float UPlayerVitalSystem::RestoreStamina(float Amount)
 		OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina);
 	}
 	return Restored;
+}
+
+// ==================== COMBAT ====================
+
+void UPlayerVitalSystem::EnsureLowStaminaBreathAudio()
+{
+	if (BreathAudio || !GetWorld() || !GetOwner())
+	{
+		return;
+	}
+
+	USceneComponent* Root = GetOwner()->GetRootComponent();
+	if (!Root)
+	{
+		return;
+	}
+
+	BreathWave = NewObject<UBreathSoundWave>(this, TEXT("LowStaminaBreath"));
+	BreathAudio = NewObject<UAudioComponent>(this, TEXT("LowStaminaBreathAudio"));
+	BreathAudio->bAutoActivate = false;
+	BreathAudio->bAllowSpatialization = false;
+	BreathAudio->bIsUISound = false;
+	BreathAudio->bAutoDestroy = false;
+	BreathAudio->SetSound(BreathWave);
+	BreathAudio->SetupAttachment(Root);
+	BreathAudio->RegisterComponent();
+	BreathAudio->SetVolumeMultiplier(0.0f);
+}
+
+float UPlayerVitalSystem::GetSprintMeterPercent() const
+{
+	const AActor* Owner = GetOwner();
+	if (Owner)
+	{
+		const UClass* Class = Owner->GetClass();
+		const FFloatProperty* MeterProperty = nullptr;
+		const FFloatProperty* MaxProperty = nullptr;
+		for (TFieldIterator<FFloatProperty> It(Class); It; ++It)
+		{
+			const FString Name = It->GetName();
+			if (!Name.Contains(TEXT("Sprint")))
+			{
+				continue;
+			}
+			if (Name.Contains(TEXT("Meter")))
+			{
+				MeterProperty = *It;
+			}
+			else if (Name.Contains(TEXT("Time")) || Name.Contains(TEXT("Max")))
+			{
+				MaxProperty = *It;
+			}
+		}
+
+		if (MeterProperty && MaxProperty)
+		{
+			const float Meter = MeterProperty->GetPropertyValue_InContainer(Owner);
+			const float Max = MaxProperty->GetPropertyValue_InContainer(Owner);
+			if (Max > KINDA_SMALL_NUMBER)
+			{
+				return FMath::Clamp(Meter / Max, 0.0f, 1.0f);
+			}
+		}
+	}
+
+	return GetStaminaPercent();
+}
+
+void UPlayerVitalSystem::DebugSetHealthPercent(const float Percent)
+{
+	const float Clamped = FMath::Clamp(Percent, 0.0f, 1.0f);
+	if (bGASInitialized && AttributeSet)
+	{
+		AttributeSet->SetHealth(AttributeSet->GetMaxHealth() * Clamped);
+		CurrentHealth = AttributeSet->GetHealth();
+		MaxHealth = AttributeSet->GetMaxHealth();
+	}
+	else
+	{
+		CurrentHealth = MaxHealth * Clamped;
+	}
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth, 0.0f);
+}
+
+void UPlayerVitalSystem::DebugSetSprintMeterPercent(const float Percent)
+{
+	const float Clamped = FMath::Clamp(Percent, 0.0f, 1.0f);
+	if (bGASInitialized && AttributeSet)
+	{
+		AttributeSet->SetStamina(AttributeSet->GetMaxStamina() * Clamped);
+		CurrentStamina = AttributeSet->GetStamina();
+	}
+	else
+	{
+		CurrentStamina = MaxStamina * Clamped;
+	}
+	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina);
+
+	AActor* Owner = GetOwner();
+	if (Owner)
+	{
+		const FFloatProperty* MeterProperty = nullptr;
+		const FFloatProperty* MaxProperty = nullptr;
+		for (TFieldIterator<FFloatProperty> It(Owner->GetClass()); It; ++It)
+		{
+			const FString Name = It->GetName();
+			if (!Name.Contains(TEXT("Sprint")))
+			{
+				continue;
+			}
+			if (Name.Contains(TEXT("Meter")))
+			{
+				MeterProperty = *It;
+			}
+			else if (Name.Contains(TEXT("Time")) || Name.Contains(TEXT("Max")))
+			{
+				MaxProperty = *It;
+			}
+		}
+		if (MeterProperty && MaxProperty)
+		{
+			const float Max = MaxProperty->GetPropertyValue_InContainer(Owner);
+			MeterProperty->SetPropertyValue_InContainer(Owner, Max * Clamped);
+		}
+	}
+
+	UpdateLowStaminaBreath();
+}
+
+void UPlayerVitalSystem::UpdateLowStaminaBreath()
+{
+	if (!bLowStaminaBreathEnabled || !bIsAlive)
+	{
+		if (bBreathActive && BreathAudio)
+		{
+			BreathAudio->FadeOut(0.4f, 0.0f);
+			bBreathActive = false;
+		}
+		return;
+	}
+
+	const float StaminaPercent = GetSprintMeterPercent();
+	const float TargetVolume = LamplighterUI::ComputeLowStaminaBreathVolume(StaminaPercent);
+	const bool bShouldPlay = bBreathActive ? StaminaPercent < 0.30f : StaminaPercent < 0.22f;
+
+	if (bShouldPlay)
+	{
+		EnsureLowStaminaBreathAudio();
+		if (!BreathAudio)
+		{
+			return;
+		}
+		if (!bBreathActive)
+		{
+			BreathAudio->Play();
+			bBreathActive = true;
+			UE_LOG(LogTemp, Log,
+				TEXT("PlayerVitals: low-stamina breath on (sprint %.2f, volume %.2f)."),
+				StaminaPercent, TargetVolume);
+		}
+		BreathVolume = FMath::Max(TargetVolume, 0.05f);
+		BreathAudio->SetVolumeMultiplier(BreathVolume);
+	}
+	else if (bBreathActive)
+	{
+		if (BreathAudio)
+		{
+			BreathAudio->FadeOut(0.4f, 0.0f);
+		}
+		bBreathActive = false;
+		UE_LOG(LogTemp, Log, TEXT("PlayerVitals: low-stamina breath off (sprint %.2f)."),
+			StaminaPercent);
+	}
 }
 
 // ==================== COMBAT ====================

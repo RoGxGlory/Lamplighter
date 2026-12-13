@@ -5,13 +5,17 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Engine/Texture2D.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "PlayerVitalSystem.h"
 #include "Styling/SlateTypes.h"
+#include "UI/CombatOverlayRules.h"
+#include "UI/IconLibrary.h"
 #include "UI/LamplighterUIStyle.h"
 
 #define LOCTEXT_NAMESPACE "LamplighterCombatUI"
@@ -59,6 +63,18 @@ void UCombatFeedbackWidget::BuildLayout()
 	DamageOverlay->SetRenderOpacity(0.0f);
 	DamageOverlay->SetVisibility(ESlateVisibility::Collapsed);
 	FillScreen(Root->AddChildToCanvas(DamageOverlay));
+
+	// Authored blood splatter: the HP readout. It sits above the colour flash and below the
+	// death panel/hit marker. The texture is white-keyed to alpha in Tools/process_ui_overlays.py.
+	if (UTexture2D* BloodTexture = LamplighterIcons::GetOverlay(TEXT("blood_overlay")))
+	{
+		BloodOverlay = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("BloodOverlay"));
+		BloodOverlay->SetBrushFromTexture(BloodTexture, false);
+		BloodOverlay->SetColorAndOpacity(FLinearColor(0.82f, 0.55f, 0.50f, 1.0f));
+		BloodOverlay->SetRenderOpacity(0.0f);
+		BloodOverlay->SetVisibility(ESlateVisibility::Collapsed);
+		FillScreen(Root->AddChildToCanvas(BloodOverlay));
+	}
 
 	// Death panel.
 	DeathPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DeathPanel"));
@@ -148,6 +164,13 @@ void UCombatFeedbackWidget::BindToVitals(UPlayerVitalSystem* InVitals)
 	{
 		DamageOverlay->SetVisibility(ESlateVisibility::Collapsed);
 		DamageOverlay->SetRenderOpacity(0.0f);
+	}
+	if (BloodOverlay)
+	{
+		BloodOverlay->SetVisibility(ESlateVisibility::Collapsed);
+		BloodOverlay->SetRenderOpacity(0.0f);
+		LastAppliedBloodOpacity = 0.0f;
+		LastAppliedBloodVisibility = ESlateVisibility::Collapsed;
 	}
 
 	if (InVitals)
@@ -279,13 +302,27 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 	PulseTime += InDeltaTime;
 
 	const UPlayerVitalSystem* PlayerVitals = Vitals.Get();
+	const float HealthPercent = PlayerVitals ? PlayerVitals->GetHealthPercent() : 1.0f;
 	const bool bLowHealth = !bDead
 		&& PlayerVitals
 		&& PlayerVitals->bIsAlive
-		&& PlayerVitals->GetHealthPercent() <= 0.25f;
+		&& HealthPercent <= 0.25f;
+
+	float BloodOpacity = LamplighterUI::ComputeBloodOverlayOpacity(HealthPercent, bDead);
+	if (!bDead && DamageFlash > 0.0f)
+	{
+		// A fresh hit splashes a little extra blood even when the baseline is still light.
+		BloodOpacity = FMath::Max(BloodOpacity, DamageFlash * 0.30f);
+	}
+	if (!bDead && bLowHealth)
+	{
+		// Slow arterial pulse at critical health; the authored texture stays static.
+		BloodOpacity = FMath::Min(0.88f,
+			BloodOpacity + 0.025f * (0.5f + 0.5f * FMath::Sin(PulseTime * 2.6f)));
+	}
 
 	// Fast path: nothing visible. Collapse once, then avoid all per-frame widget invalidation.
-	if (DamageFlash <= 0.0f && HitMarkerTime <= 0.0f && !bLowHealth)
+	if (DamageFlash <= 0.0f && HitMarkerTime <= 0.0f && !bLowHealth && BloodOpacity <= 0.002f)
 	{
 		if (LastAppliedVisibility != ESlateVisibility::Collapsed)
 		{
@@ -297,7 +334,37 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 			DamageOverlay->SetRenderOpacity(0.0f);
 			LastAppliedOpacity = 0.0f;
 		}
+		if (BloodOverlay)
+		{
+			if (LastAppliedBloodVisibility != ESlateVisibility::Collapsed)
+			{
+				BloodOverlay->SetVisibility(ESlateVisibility::Collapsed);
+				LastAppliedBloodVisibility = ESlateVisibility::Collapsed;
+			}
+			if (!FMath::IsNearlyEqual(LastAppliedBloodOpacity, 0.0f, 0.001f))
+			{
+				BloodOverlay->SetRenderOpacity(0.0f);
+				LastAppliedBloodOpacity = 0.0f;
+			}
+		}
 		return;
+	}
+
+	if (BloodOverlay)
+	{
+		if (!FMath::IsNearlyEqual(BloodOpacity, LastAppliedBloodOpacity, 0.002f))
+		{
+			BloodOverlay->SetRenderOpacity(BloodOpacity);
+			LastAppliedBloodOpacity = BloodOpacity;
+		}
+		const ESlateVisibility BloodVisibility = BloodOpacity > 0.002f
+			? ESlateVisibility::HitTestInvisible
+			: ESlateVisibility::Collapsed;
+		if (BloodVisibility != LastAppliedBloodVisibility)
+		{
+			BloodOverlay->SetVisibility(BloodVisibility);
+			LastAppliedBloodVisibility = BloodVisibility;
+		}
 	}
 
 	if (DamageFlash > 0.0f)
@@ -321,7 +388,7 @@ void UCombatFeedbackWidget::NativeTick(const FGeometry& MyGeometry, const float 
 	float LowHealthPulse = 0.0f;
 	if (bLowHealth)
 	{
-		LowHealthPulse = 0.07f + 0.05f * (0.5f + 0.5f * FMath::Sin(PulseTime * 3.2f));
+		LowHealthPulse = 0.03f + 0.02f * (0.5f + 0.5f * FMath::Sin(PulseTime * 3.2f));
 	}
 
 	// The flash keeps the damage category's colour; the low-health pulse falls back to rust.

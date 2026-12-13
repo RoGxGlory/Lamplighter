@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GAS/CharacterAttributeSet.h"
 #include "GAS/CharacterGameplayEffects.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "MobCharacter.h"
 #include "PlayerVitalSystem.h"
 #include "Tests/AutomationCommon.h"
@@ -367,6 +368,25 @@ bool FGASPlayerVitalsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("stamina reflects the change"), Set->GetStamina(), 75.0f, 0.001f);
 	TestFalse(TEXT("stamina consumption is rejected when short"),
 		Vitals->ConsumeStamina(100.0f));
+
+	// Eye Elemental beam regression: typed magic damage must not root or lock the player.
+	UCharacterMovementComponent* Movement = Player->FindComponentByClass<UCharacterMovementComponent>();
+	TestNotNull(TEXT("player has a character movement component"), Movement);
+	if (Movement)
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+		const float WalkSpeedBefore = Movement->MaxWalkSpeed;
+		Vitals->SetArmor(0.0f);
+		const float HealthBeforeBeam = Set->GetHealth();
+		FDamageContext EyeBeam(1.5f, EDamageType::Magic, nullptr);
+		Vitals->ApplyDamageContext(EyeBeam);
+		TestEqual(TEXT("eye beam damage is applied"), Set->GetHealth(),
+			HealthBeforeBeam - 1.5f, 0.001f);
+		TestEqual(TEXT("eye beam leaves movement mode on walking"),
+			Movement->MovementMode, MOVE_Walking);
+		TestEqual(TEXT("eye beam does not change walk speed"),
+			Movement->MaxWalkSpeed, WalkSpeedBefore, 0.001f);
+	}
 
 	Vitals->Kill();
 	TestFalse(TEXT("kill marks the player dead"), Vitals->bIsAlive);

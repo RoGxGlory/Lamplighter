@@ -1,0 +1,41 @@
+﻿# UI-01o runtime audit (2026-12-13)
+
+## Ecology audit (day -> night, spawned sample)
+[2026.12.13-17.03.26:738][657]LogVoxelBench: Display: EcologyAudit: caps=20 local=12 distance=2400..12800 despawn=12800 interval=2.0 nightOnlyEye=1.
+[2026.12.13-17.03.26:739][657]LogVoxelBench: Display: EcologyAudit: spawn table day=3 types night=4 types (eye day=0 night=1).
+[2026.12.13-17.03.26:740][657]LogVoxelBench: Display: EcologyAudit: Rock HP=40.0 speed=110 damage=5.0 dist=921 dayAggro=0.
+[2026.12.13-17.03.26:741][657]LogVoxelBench: Display: EcologyAudit: Spider HP=16.0 speed=300 damage=2.0 dist=902 dayAggro=0.
+[2026.12.13-17.03.26:766][657]LogVoxelBench: Display: EcologyAudit: Eye HP=30.0 speed=140 damage=1.5 dist=1078 dayAggro=1.
+[2026.12.13-17.03.26:767][657]LogVoxelBench: Display: EcologyAudit: Creeper HP=20.0 speed=250 damage=0.0 dist=906 dayAggro=1.
+[2026.12.13-17.03.26:767][657]LogVoxelBench: Display: EcologyAudit: night Rock Elemental aggro=1 night=1.
+[2026.12.13-17.03.26:767][657]LogVoxelBench: Display: EcologyAudit: night Spider aggro=1 night=1.
+[2026.12.13-17.03.26:767][657]LogVoxelBench: Display: EcologyAudit: night Eye Elemental aggro=1 night=1.
+[2026.12.13-17.03.26:767][657]LogVoxelBench: Display: EcologyAudit: night Creeper aggro=1 night=1.
+[2026.12.13-17.03.28:105][797]LogVoxelBench: Display: EcologyAudit: player HP=20.0/20.0 stamina=100% movement=0 maxWalk=250 eyeAggro=0.
+[2026.12.13-17.03.28:105][797]LogVoxelBench: Display: EcologyAudit: Rock Elemental speedNow=0 maxWalk=94 distNow=920 aggro=1 hp=40.0.
+[2026.12.13-17.03.28:105][797]LogVoxelBench: Display: EcologyAudit: Spider speedNow=0 maxWalk=256 distNow=902 aggro=1 hp=16.0.
+[2026.12.13-17.03.28:105][797]LogVoxelBench: Display: EcologyAudit: Eye Elemental speedNow=66 maxWalk=140 distNow=1078 aggro=1 hp=30.0.
+[2026.12.13-17.03.28:105][797]LogVoxelBench: Display: EcologyAudit: Creeper speedNow=0 maxWalk=214 distNow=906 aggro=1 hp=20.0.
+[2026.12.13-17.03.28:965][917]LogVoxelBench: Display: EcologyAudit: cleanup complete.
+
+## Low HP + low stamina (breath log)
+LogCsvProfiler: Display: Metadata set : commandline="" F:\Dev\MinecraftDeWish\Lamplighter.uproject /Game/FirstPerson/Lvl_FirstPersonTest -game -windowed -ResX=1600 -ResY=900 -VoxelBench -VoxelBenchWarmup=3 -VoxelBenchGod -VoxelBenchNoMobs -VoxelBenchPose=600,600,7898,0,-20 -VoxelBenchLowHpShot -VoxelBenchFrames=240 -VoxelBenchQuit -log -ABSLOG=F:\Dev\MinecraftDeWish\Saved\Logs\LowHpShot2.log""
+LogInit: Command Line: /Game/FirstPerson/Lvl_FirstPersonTest -game -windowed -ResX=1600 -ResY=900 -VoxelBench -VoxelBenchWarmup=3 -VoxelBenchGod -VoxelBenchNoMobs -VoxelBenchPose=600,600,7898,0,-20 -VoxelBenchLowHpShot -VoxelBenchFrames=240 -VoxelBenchQuit -log -ABSLOG=F:\Dev\MinecraftDeWish\Saved\Logs\LowHpShot2.log
+[2026.12.13-17.05.49:869][694]LogTemp: PlayerVitals: low-stamina breath on (sprint 0.05, volume 0.44).
+[2026.12.13-17.05.49:870][694]LogVoxelBench: Display: LowHpShot: HP 3.0/20.0 (15%), sprint 5%, breath=1.
+[2026.12.13-17.05.50:241][754]LogVoxelBench: Display: LowHpShot: capture at HP 3.0/20.0, breath active=1.
+[2026.12.13-17.05.51:106][814]LogTemp: PlayerVitals: low-stamina breath off (sprint 1.00).
+[2026.12.13-17.05.51:106][814]LogVoxelBench: Display: LowHpShot: restored full HP/stamina.
+
+## Natural night spawn sample (23 spawn log entries)
+[2026.12.13-17.04.53:044][ 47]LogTemp: MobSpawner: Spawned BP_Mob_Creeper_C_6 at X=-1050.000 Y=5750.000 Z=7992.000
+[2026.12.13-17.04.53:044][ 47]LogTemp: MobSpawner: Spawned BP_Mob_Creeper_C_7 at X=-5750.000 Y=750.000 Z=7792.000
+[2026.12.13-17.04.53:044][ 47]LogTemp: MobSpawner: Spawned BP_Mob_Spider_C_15 at X=-8950.000 Y=-5550.000 Z=7992.000
+[2026.12.13-17.04.55:046][322]LogTemp: MobSpawner: Spawned BP_Mob_RockElemental_C_38 at X=-11350.000 Y=350.000 Z=7992.000
+[2026.12.13-17.04.55:047][322]LogTemp: MobSpawner: Spawned BP_Mob_RockElemental_C_39 at X=-3250.000 Y=10750.000 Z=7792.000
+[2026.12.13-17.04.55:047][322]LogTemp: MobSpawner: Spawned BP_Mob_RockElemental_C_40 at X=-6850.000 Y=-650.000 Z=7792.000
+[2026.12.13-17.04.57:740][526]LogTemp: MobSpawner: Spawned BP_Mob_Spider_C_22 at X=-2750.000 Y=-850.000 Z=7692.000
+[2026.12.13-17.04.57:740][526]LogTemp: MobSpawner: Spawned BP_Mob_RockElemental_C_48 at X=-2550.000 Y=-7250.000 Z=7992.000
+[2026.12.13-17.04.57:741][526]LogTemp: MobSpawner: Spawned BP_Mob_Spider_C_23 at X=10550.000 Y=-250.000 Z=7992.000
+[2026.12.13-17.04.57:742][526]LogTemp: MobSpawner: Spawned BP_Mob_RockElemental_C_49 at X=750.000 Y=-1850.000 Z=7792.000
+Distance from bench pose (600,600) over the 23 entries: min 900 (audit eye), max 12087, avg 6545; the natural band is configured 2400..12800.

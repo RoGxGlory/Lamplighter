@@ -45,7 +45,7 @@ one source of truth.
 
 | Epic | Scope | Current state |
 |---|---|---|
-| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0049 indexed |
+| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0050 indexed |
 | SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
 | VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | Heightmaps + async generation/mesh/light/collision done (ADR-0037/0038/0039); 192 height remains |
 | ENT | Entity records, activation, spatial index, persistence | v1 done; chunk spatial index done 2026-12-12 |
@@ -148,6 +148,7 @@ one source of truth.
 | UI-01l | Authored nine-slice steel panel skins | UI | M | **Done** | UI-01k | 110/110; Gemini steel/sodium panels + button plaque -> 512 px slim/heavy skins with normalized UV margins, applied to panels and action buttons; 16:9/21:9/4:3 screenshots; `ui-01l` evidence |
 | UI-01m | New World creation screen: hero banner + live seed readout | UI | M | **Done** | UI-01l | 110/110; 3:1 Gemini banner, 680 px panel, seed card, randomize button, plaque actions; `ui-01m-new-world.png` |
 | UI-01n | Themed combo-box popup | UI | S | **Done** | UI-01k | 110/110; dark table rows, sodium hover/selection, themed scrollbar; `ui-01n-settings-dropdown.png` |
+| SURV-01 | Day/night ecology, Eye balance, blood HP overlay, low-stamina breath | GAMEPLAY/UI | M | **Done** | UI-01n | 115/115; Rock/Spider day-neutral, Eye night-only + 1.5 damage + no-lock test, blood screen, procedural breath; ADR-0050; `ui-01o` evidence |
 | UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
 | UI-02a | Live 9-slot inventory + Angel threat rim | UI | M | **Done** | UI-01a | ADR-0033; PIE 2026-12-12 |
 | UI-01b | Quick-slot stack counts (native overlay) | UI | S | **Done** | UI-01a | 101/101; `UQuickSlotCountOverlay` samples HUD image geometry, ×N for stacks 2+, skips future count widgets; screenshot |

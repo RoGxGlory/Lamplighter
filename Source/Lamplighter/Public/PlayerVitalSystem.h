@@ -11,6 +11,8 @@ class UCharacterAttributeSet;
 class AMobCharacter;
 class APawn;
 class APlayerController;
+class UAudioComponent;
+class USoundWaveProcedural;
 struct FOnAttributeChangeData;
 
 /** Delegate for health changes */
@@ -112,6 +114,26 @@ public:
 	/** Stamina restored per second while below maximum. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Stamina")
 	float StaminaRegenRate = 10.0f;
+
+	/** Play the authored low-stamina breath loop when the sprint meter is low. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Stamina")
+	bool bLowStaminaBreathEnabled = true;
+
+	/** True while the out-of-breath loop is playing (diagnostics/tests). */
+	UFUNCTION(BlueprintPure, Category = "Vitals|Stamina")
+	bool IsLowStaminaBreathActive() const { return bBreathActive; }
+
+	/** 0..1 sprint meter if the Blueprint character exposes one, otherwise GAS stamina. */
+	UFUNCTION(BlueprintPure, Category = "Vitals|Stamina")
+	float GetSprintMeterPercent() const;
+
+	/** Bench/debug: force the sprint meter (and GAS stamina) to a fraction of its maximum. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Stamina")
+	void DebugSetSprintMeterPercent(float Percent);
+
+	/** Bench/debug: set health to a fraction of max and broadcast the change. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
+	void DebugSetHealthPercent(float Percent);
 
 	// ==================== COMBAT ====================
 
@@ -310,6 +332,22 @@ private:
 
 	void ProcessRegen(float DeltaTime);
 	void ProcessStaminaRegen(float DeltaTime);
+
+	/** Build the procedural breath loop and attach it to the owner. */
+	void EnsureLowStaminaBreathAudio();
+
+	/** Start/stop the loop from the current sprint meter. Called at the vitals cadence. */
+	void UpdateLowStaminaBreath();
+
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> BreathAudio;
+
+	UPROPERTY()
+	TObjectPtr<USoundWaveProcedural> BreathWave;
+
+	bool bBreathActive = false;
+	bool bSprintBridgeLogged = false;
+	float BreathVolume = 0.0f;
 
 	/** Broadcast OnPlayerDamaged and play the world impact cue for a resolved hit. */
 	void PublishDamageTaken(const FDamageContext& Context, float ActualDamage);

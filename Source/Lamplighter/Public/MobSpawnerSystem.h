@@ -105,6 +105,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "MobSpawner")
 	static bool IsSpawnableFloorBlock(uint8 BlockID);
 
+	/** Weighted table filtered for the current day/night ecology (Eye Elementals are night-only). */
+	static TArray<FMobSpawnWeight> BuildAllowedTypeWeights(
+		const TArray<FMobSpawnWeight>& Weights,
+		bool bIsNight);
+
 	/** Exposed for testing. */
 	bool IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const;
 	bool HasNearbyTorch(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const;
