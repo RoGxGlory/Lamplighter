@@ -87,6 +87,16 @@ cameras on generators.
 - Right-click interaction with **Crafting Tables** and **Furnaces** within proximity (4 blocks).
 - Multi-fuel smelting recipes with burn time tracking (Coal, Charcoal, Logs, Planks).
 
+### 9. Procedural Audio, Subtitles & Accessibility
+- Every gameplay cue is **synthesised at runtime**: material block breaks/placements, footsteps,
+  pickups, mob vocals, Angel stone-grind, player hurt and day/night/underground ambience.
+- Native **subtitles** for important cues, with speaker labels and a live size setting.
+- **Nineteen rebindable inputs**, including ZQSD movement, jump, mine and place; bindings persist
+  in `GameUserSettings.ini`.
+- Live **UI scale** (85–130 %), colourblind-safe critical cues, camera-shake scale, subtitle
+  toggle/size and HUD-breathing control.
+- Crosshair fades after 3 s without an interactable and while a panel is open.
+
 ---
 
 ## 📂 Documentation Directory
@@ -99,14 +109,15 @@ concept, per-system GDDs, levels, balance).
 |---|---|
 | [Docs/GAME_DESIGN.md](Docs/GAME_DESIGN.md) | **Obsolete** — v0.1 sandbox mechanics inventory, kept for history |
 | [Docs/SYSTEMS_REFERENCE.md](Docs/SYSTEMS_REFERENCE.md) | C++ subsystem API, class hierarchy, delegates, integration |
-| [Docs/architecture/README.md](Docs/architecture/README.md) | ADR index (0001–0049) and strategy documents |
+| [Docs/architecture/README.md](Docs/architecture/README.md) | ADR index (0001–0052) and strategy documents |
 | [Docs/architecture/minecraft-gap-register.md](Docs/architecture/minecraft-gap-register.md) | Dependency-ordered Minecraft system gaps and statuses |
 | [production/ROADMAP.md](production/ROADMAP.md) | Active milestones, gates, and next sprints |
 | [production/BACKLOG.md](production/BACKLOG.md) | Prioritized executable work list |
 | [Docs/BLOCK_REGISTRY.md](Docs/BLOCK_REGISTRY.md) | Block IDs, textures, hardness, tool affinities, implementation limits |
 | [Docs/MOB_REGISTRY.md](Docs/MOB_REGISTRY.md) | Mob stats, AI state machines, loot (block proxies) |
 | [Docs/TOOL_REGISTRY.md](Docs/TOOL_REGISTRY.md) | Tool tiers, durabilities, mining multipliers, combat damage |
-| [RELEASE_v0.4.0-alpha.md](RELEASE_v0.4.0-alpha.md) | Current release notes (combat, entities, crafting, power, native UI, Windows Shipping build) |
+| [RELEASE_v0.5.0-alpha.md](RELEASE_v0.5.0-alpha.md) | Current release notes (procedural audio, subtitles, accessibility, Windows Shipping build) |
+| [RELEASE_v0.4.0-alpha.md](RELEASE_v0.4.0-alpha.md) | Archived v0.4 release notes (combat, entities, crafting, power, native UI) |
 | [RELEASE_v0.3.0-alpha.md](RELEASE_v0.3.0-alpha.md) | Archived v0.3 release notes (crack overlay, UI kit, Angel statue) |
 | [RELEASE_v0.2.0-alpha.md](RELEASE_v0.2.0-alpha.md) | Archived v0.2 release notes (biome blending, atmosphere, debris) |
 | [PRE_RELEASE.md](PRE_RELEASE.md) | Archived v0.1 release notes |

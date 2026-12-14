@@ -95,15 +95,28 @@ FeedbackTest: app scale restored to 1.00.
   tritanopia change it; alpha is preserved; green is remapped.
 - Full suite: **118/118 Success**.
 
+### 15-minute standalone soak (`Saved/Logs/Soak-v050.log`)
+
+1600×900, flat forest run, no mobs, 900 s recording:
+
+```text
+Voxel benchmark: 135690 frames in 900.1 s | avg 6.63 ms | p50 6.22 | p95 9.20 | p99 10.38 |
+max 45.87 | over 16.7 ms: 32 (0.0%), over 33.3 ms: 4 (0.0%)
+engine times: GT p50 2.85 p95 3.99 | RT p50 6.21 p95 9.17 | GPU p50 5.06 p95 8.19
+```
+
+The audio, subtitle and crosshair systems did not introduce a measurable frame-time regression;
+the p95/p99 are the best recorded for the project so far.
+
 ## Packaged build
 
 - `Saved/Builds/v0.5.0-alpha/Windows/Lamplighter.exe`
 - `Saved/Builds/v0.5.0-alpha/Lamplighter-v0.5.0-alpha-Windows.zip`
-- Installed **820,364,049 bytes** (80 files); zip **571,858,519 bytes**
-- Zip SHA-256 `F684C59B0E5EAB0CE2D711A7EF7FB473E01DA8DC22AB66B314DDB98FBF031F7F`
-- Shipping exe SHA-256 `B313638810F05D419B514416A200E1E500F5FA52C9710993ABEE60AAA64A007C`
-- Symbols zip **74,118,657 bytes**
-- Main menu relaunched from the package.
+- Installed **820,369,169 bytes** (80 files); zip **571,860,620 bytes**
+- Zip SHA-256 `D8B4467BF21B9C54AC1C71BAA03D5C29B976429251ADEF921D6DF99631697675`
+- Shipping exe SHA-256 `CF9206DBE120EB98E84CE743F562E54F2AC67D2F6A735E38E11EF9923318DEDF`
+- Symbols zip **73,828,694 bytes**
+- Main menu relaunched from the package and shows `v0.5.0-alpha · build 20261214`.
 
 ## Limits
 

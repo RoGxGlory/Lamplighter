@@ -65,7 +65,7 @@ one source of truth.
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; HUD fixed-pose A/B +0.25 ms GT; async gate pending |
 | QA | Tests, CI, PIE automation, release gates | 118 automation tests; self-hosted CI build/test workflow |
-| RELEASE | Versioning, store, certification, notes | v0.4.0-alpha packaged Shipping build; notes current |
+| RELEASE | Versioning, store, certification, notes | v0.5.0-alpha packaged Shipping build; notes current |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
 ---
@@ -85,7 +85,7 @@ one source of truth.
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
 | REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
 | REL-02 | v0.4.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | UI-01n | 116/116; 820 MB build / 572 MB zip, SHA recorded; packaged main menu, New World screen and gameplay verified; rebuilt after UI-01p |
-| REL-03 | v0.5.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | AUDIO-01/UI-01i/UI-03 | 118/118; 820,364,049 bytes installed / 571,858,519 zip; procedural audio, subtitles, crosshair fade, live accessibility; GitHub release 0.5 |
+| REL-03 | v0.5.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | AUDIO-01/UI-01i/UI-03 | 118/118; 820,369,169 bytes installed / 571,860,620 zip; 15-min soak avg 6.63/p95 9.20/p99 10.38; procedural audio, subtitles, crosshair fade, live accessibility; GitHub release 0.5 |
 | POI-01 | First POI + Angel nest authoring brief | POI | S | **Done** | AI-01 | `design/levels/poi-01-abandoned-chapel.md` |
 | SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
 | ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |

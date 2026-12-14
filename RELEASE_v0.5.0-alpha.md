@@ -28,16 +28,16 @@ multiplayer are still ahead. The focus of this cut is feedback and access.
 | **Configuration** | Shipping, Win64, cooked + staged + pak |
 | **Launcher** | `Saved/Builds/v0.5.0-alpha/Windows/Lamplighter.exe` |
 | **Archive** | `Saved/Builds/v0.5.0-alpha/Lamplighter-v0.5.0-alpha-Windows.zip` |
-| **Installed size** | 820,364,049 bytes (≈ 0.76 GB, 80 files) |
-| **Zip size** | 571,858,519 bytes (≈ 0.53 GB) |
+| **Installed size** | 820,369,169 bytes (≈ 0.76 GB, 80 files) |
+| **Zip size** | 571,860,620 bytes (≈ 0.53 GB) |
 | **Symbols** | `Lamplighter-v0.5.0-alpha-Symbols.zip` |
 
 SHA-256:
 
 ```text
 9690C13A05B4C7CACBAEA696A0D6A50A6E9865ECCD3C1B3902C9C1B97B44E7BC  Lamplighter.exe
-B313638810F05D419B514416A200E1E500F5FA52C9710993ABEE60AAA64A007C  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
-F684C59B0E5EAB0CE2D711A7EF7FB473E01DA8DC22AB66B314DDB98FBF031F7F  Lamplighter-v0.5.0-alpha-Windows.zip
+CF9206DBE120EB98E84CE743F562E54F2AC67D2F6A735E38E11EF9923318DEDF  Lamplighter/Binaries/Win64/Lamplighter-Win64-Shipping.exe
+D8B4467BF21B9C54AC1C71BAA03D5C29B976429251ADEF921D6DF99631697675  Lamplighter-v0.5.0-alpha-Windows.zip
 ```
 
 **Run:** unzip anywhere and launch `Lamplighter.exe`. No Unreal Engine install is required. The
@@ -100,6 +100,10 @@ legacy cached target, so looking at the sky clears the reticle and the block too
 ## 🧪 5. Verification
 
 - **118/118 automation tests** green, including new procedural-audio and colour-indicator tests.
+- **15-minute standalone soak** (1600×900, flat forest run, no mobs):
+  **135,690 frames / 900.1 s**, avg **6.63 ms**, p50 **6.22**, p95 **9.20**, p99 **10.38**,
+  max 45.87; only **32 frames (0.0 %) over 16.7 ms** and 4 over 33.3 ms. Game thread p50
+  **2.85 ms** / p95 **3.99 ms**, render thread p50 6.21 / p95 9.17, GPU p50 5.06 / p95 8.19.
 - Runtime bench evidence:
   - app scale applied at **1.30** and restored to **1.00**;
   - footsteps counted while walking a flat run at 250 cm/s;
@@ -107,7 +111,7 @@ legacy cached target, so looking at the sky clears the reticle and the block too
   - subtitle captured on screen;
   - crosshair opacity **1.00 → 0.00** after 3.16 s without a target.
 - Evidence and screenshots: `production/evidence/audio-01-feedback-accessibility-2026-12-14.md`.
-- Packaged main menu relaunched from the final artifact.
+- Packaged main menu relaunched from the final artifact and shows **v0.5.0-alpha · build 20261214**.
 
 ---
 

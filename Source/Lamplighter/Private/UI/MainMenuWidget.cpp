@@ -118,7 +118,7 @@ void UMainMenuWidget::BuildLayout()
 
 	// ---------------------------------------------------------------- footer
 	UTextBlock* Build = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Build"));
-	Build->SetText(FText::FromString(TEXT("v0.4.0-alpha   ·   build 20261213")));
+	Build->SetText(FText::FromString(TEXT("v0.5.0-alpha   ·   build 20261214")));
 	Build->SetFont(MonoFont(12));
 	Build->SetColorAndOpacity(FSlateColor(Ash()));
 	if (UCanvasPanelSlot* BuildSlot = Root->AddChildToCanvas(Build))

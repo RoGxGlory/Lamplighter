@@ -136,7 +136,8 @@ Scope:
    - No new synchronous generation/remesh spikes in the 15-minute route.
    - [x] Standalone 15-minute soak: avg 7.95 ms, p95 9.99, p99 11.02, 0 empty chunks,
      save/continue OK (PERF-12, 2026-12-12); revalidated after crafting/furnace work:
-     avg 8.28, p95 10.52, p99 11.58 (2026-12-13). Manual route remains.
+     avg 8.28, p95 10.52, p99 11.58 (2026-12-13); v0.5 flat-run soak avg 6.63, p95 9.20,
+     p99 10.38, 0.0 % over 16.7 ms (2026-12-14). Manual route remains.
 
 Exit gate:
 
