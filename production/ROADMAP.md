@@ -17,9 +17,9 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Field | Value |
 |---|---|
 | Product stage | Production — Alpha foundation |
-| Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
+| Last release | `v0.5.0-alpha` (2026-12-14), procedural audio/subtitles/accessibility |
 | Build | `LamplighterEditor` builds on UE 5.8.2 at `F:\Developpement\UE_5.8` |
-| Automation | **79/79 Success** (2026-12-12) |
+| Automation | **118/118 Success** (2026-12-14) |
 | Working tree | Clean for code/docs after the height-bounded chunk commit; unrelated content/editor changes excluded |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn), ADR-0026 (save v2), ADR-0027 (POI), ADR-0028 (typed damage), ADR-0029 (death pipeline), ADR-0030 (combat cues), ADR-0031 (light/power v1), ADR-0032 (container loot), ADR-0033 (inventory UI) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
@@ -27,26 +27,30 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 
 What is already playable:
 
-- voxel terrain, mining/placement, crack overlay, crafting/smelting (slot-based furnace), quick
-  slots, day/night, weather, UI menu/pause/settings/loading;
-- four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
+- voxel terrain, mining/placement, crack overlay, crafting/smelting (per-voxel furnaces),
+  quick slots, inventory drag/split/held stack, containers, day/night, weather, native UI
+  (menu/pause/settings/loading), procedural audio, subtitles and live accessibility;
+- nineteen rebindable inputs (movement, jump, mine, place, quick slots, inventory, close, drop)
+  persisted in `GameUserSettings.ini`;
+- four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn,
+  day-neutral ecology, night convergence and the chapel nest;
 - GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn,
-  damage vignette, player death screen (UI-01a), live inventory/threat rim, damage-type cues, generator/lamp,
-  edit-safe heightmaps;
+  damage vignette, death screen, live inventory/threat rim, typed damage cues, generator/lamp,
+  cables/battery, edit-safe heightmaps;
 - entity records with a chunk spatial index, chunk simulation domains, Celestial Vault sky;
 - one deterministic authored POI (abandoned chapel) with a two-Angel nest, persisted across
-  save/load;
-- world save v2: player transform/vitals, time/weather, quick slots, chunks, records and POIs,
-  with Continue and corruption fallback;
-- 79 automation tests and a deterministic simulation foundation in shadow mode.
+  save/load; loot containers with one-time per-stack state;
+- world save v7: player transform/vitals, time/weather, quick slots, chunks, records, POIs,
+  batteries and per-voxel furnaces, with Continue and corruption fallback;
+- 118 automation tests and a deterministic simulation foundation in shadow mode.
 
 What is not yet a game loop:
 
-- Angels have validated stalk/breach behavior and a chapel nest, but no convergence;
-- only one POI family exists; loot/evidence containers are authored but not lootable yet;
-- light/power infrastructure and cameras are not implemented;
-- items are still block proxies, so loot/crafting depth is limited;
-- save/load does not yet carry active effects or per-furnace state;
+- only one POI family exists; the full content/ruin kit is still ahead;
+- status effects are still limited to the authored burning/poison DOTs (generic COMBAT-04 and
+  effect persistence remain);
+- items have a registry and furnace/crafting depth, but not full components/loot tables;
+- cameras, colony and multiplayer are not implemented;
 - performance at large render distances and 192-block height is unproven.
 
 ---

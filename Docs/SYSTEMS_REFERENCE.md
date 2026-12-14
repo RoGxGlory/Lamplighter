@@ -1393,3 +1393,64 @@ Versioned, atomic persistence of the state that is not chunks or entity records.
   pluie/fog/ash possibles a toute heure. Le soleil est attenue par `CurrentAmbientLightFactor`.
 - La densite de brouillard derive en continu (`FogVariation`) en plus de l'etat meteo.
 - `-NightRotate` verrouille la camera et capture 22:00/23:00/00:00/01:00 pour prouver la rotation du ciel.
+
+---
+
+## Audio, subtitles and accessibility (v0.5)
+
+### `UGameplayAudioSubsystem`
+Ticking world subsystem (`Audio/GameplayAudioSubsystem.h`) that synthesises every gameplay sound
+as a `USoundWaveProcedural`; the build ships no WAV assets.
+
+- **Cue table**: `LamplighterAudio::GetSfxSpec` in `Audio/ProceduralSfx.h` is value-only
+  (duration, start/end frequency, noise, volume, pitch variation, second tone, tremolo). Tests
+  cover duration/frequency/volume, material mapping, footstep cadence, ambience selection and
+  variant pitch.
+- **Material mapping**: `BreakCueForBlock`, `PlaceCueForBlock`, `FootstepCueForBlock` split blocks
+  into stone, wood, soft and glass families.
+- **World hooks**: binds `AWorldGenerator::OnBlockMiningCompleted` and `OnBlockPlaced`;
+  `PlayPlacementFeedback` broadcasts `OnBlockPlaced`. Pickup calls from
+  `ABlockItemPickup::TryAddToPlayerInventory`, mobs from `AMobCharacter::ProcessAttack` and
+  `HandleDeath`, the Angel from `UWeepingAngelComponent::TryBreach`.
+- **Footsteps**: local player only, while walking on the ground at >5 cm/s; interval from
+  `GetFootstepInterval(Speed)`; material from the voxel below; alternating foot variants.
+- **Ambience**: timer every 14–26 s; `AmbienceFor(TimeOfDay, bUnderground, Variant)` picks day,
+  night or underground. `PlayAmbientBed` is staggered 9 s after world begin play.
+- **Diagnostics**: `GetSfxCount`, `GetFootstepCount`, `GetAmbientCount`, `GetTickCount`.
+- No-ops on dedicated servers, headless runs and worlds without an audio device.
+
+### `USubtitleSubsystem` / `USubtitleWidget`
+- `USubtitleSubsystem::ShowSubtitle(Speaker, Line, Duration, SpeakerColor)` publishes
+  `FLamplighterSubtitleCue` through `OnSubtitleShown`; identical lines within 0.5 s are ignored.
+- `USubtitleWidget` is created by `AGameplayPlayerController` at Z-order 35. It renders one cue at
+  the bottom centre, 168 px above the bottom, with a sodium speaker label and a wrapped bone line
+  on a dark scrim. It reads `bSubtitles` and `SubtitleSize` from `UGameSettingsSubsystem` and
+  fades in/out over 0.12/0.25 s.
+- Published cues: mob presence/death, Angel breach and pickups. Attack grunts are deliberately
+  not subtitled to avoid spam.
+
+### Accessibility
+- `UGameSettingsSubsystem::ApplyAccessibilitySettings` calls
+  `FSlateApplication::SetApplicationScale(Settings.UITextScale)` on load and whenever the
+  `UITextScale` setter runs. The range is 0.85–1.30.
+- `LamplighterUI::CriticalIndicatorColor(In, Mode)` remaps critical indicator colours for
+  deuteranopia (1), protanopia (2) and tritanopia (3), preserving alpha and luminance scaling.
+  `UCombatFeedbackWidget` applies it to the damage vignette; `UCombatCueSubsystem` applies it to
+  the world impact flash and hit cue.
+- `USubtitleWidget` applies the subtitle toggle and size live; camera shake is already scaled by
+  `GetCameraShake()` in `AGameplayPlayerController::HandlePlayerDamaged`.
+
+### Reticle crosshair fade
+`UReticleWidget` fades the 4 px dot over 120 ms after 3 s without a stable interactable, and
+forces it to 0 while `AGameplayPlayerController::IsAnyPanelOpen()` is true. The target comes from
+`AChunkActor::GetGlobalTargetedBlockVoxel` (the same camera ray as the block tooltip), not the
+legacy cached block type that flickered when the camera swept the sky.
+
+### Input rebinding
+`UInputBindingSubsystem` owns nineteen actions: Move Forward/Back/Left/Right, Jump, Mine, Place,
+Quick Slot 1–9, Inventory, Close Panel, Drop Item. Raw hotkeys are read by
+`AGameplayPlayerController::InputKey` before `Super`; movement, jump, mine and place rewrite
+`IMC_Default` in place and call `RequestRebuildControlMappingsUsingContext`. Every change is
+persisted in `[Lamplighter.Input]` (`GameUserSettings.ini`). Settings → CONTRÔLES renders three
+columns and handles conflict swap, ÉCHAP cancel, reset and rejected swaps. See ADR-0051.
+

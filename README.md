@@ -3,12 +3,14 @@
 A post-apocalyptic voxel survival game built on Unreal Engine 5 — a Minecraft-like
 sandbox whose world is haunted by the Weeping Angels.
 
-> **Status.** The repository contains a **playable sandbox foundation** (terrain, mining,
-> crafting, mobs, GAS combat, vitals, PBR rendering) and an implemented **Weeping Angel core**
-> (`BP_WeepingAngel` + `UWeepingAngelComponent`). Angel ecology (nests, convergence), the
-> three-phase progression, POIs, powered cameras and the colony remain designed but not
-> implemented. Current plan: `production/ROADMAP.md` and `production/BACKLOG.md`; technical
-> detail: `Docs/architecture/minecraft-gap-register.md`.
+> **Status (v0.5.0-alpha, 2026-12-14).** The repository contains a **playable horror sandbox**
+> (terrain, mining, crafting, furnaces, containers, mobs, GAS combat, vitals, day/night ecology,
+> Angel nests and nightly convergence, native UI, procedural gameplay audio, subtitles, live
+> accessibility and rebindable controls). The full horror campaign, powered cameras, the colony,
+> liquids, the remaining biome/POI set and multiplayer remain designed but not implemented.
+> Current plan: `production/ROADMAP.md` and `production/BACKLOG.md`; technical detail:
+> `Docs/architecture/minecraft-gap-register.md`. Latest release:
+> [v0.5.0-alpha](https://github.com/RoGxGlory/Lamplighter/releases/tag/0.5).
 
 ---
 

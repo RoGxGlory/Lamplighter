@@ -166,6 +166,22 @@ then wire `FPOIInstance` into the v2 save. `PERF-01a` remains the S11 baseline c
 
 **S01 exit:** met — `AI-01`, `CONTENT-01`, `POI-01`, `QA-03` Done; suite green at 62/62.
 
+### 4.2 Sprint - v0.5 audio, subtitles & accessibility (2026-12-14)
+
+**Goal:** complete the feedback/accessibility slice and ship v0.5.0-alpha.
+
+| Backlog | Done |
+|---|---|
+| **AUDIO-01** | Procedural cue table + `UGameplayAudioSubsystem`; material breaks/places, footsteps, pickups, mobs, Angel, player hurt, UI click; counters + 118/118; ADR-0052 |
+| **AUDIO-02 v1** | Day/night/underground ambience beds, Angel stone-grind, mob vocals; music remains authored future |
+| **UI-01i** | Crosshair fade after 3 s without an interactable/panels; native subtitles for mobs, Angel, pickups; light/fuel arc deferred (infinite torches) |
+| **UI-03** | 19 inputs rebindable/persisted; live Slate scale 85–130 %; colourblind-safe damage/cue colours; subtitles toggle/size live |
+| **REL-03** | v0.5.0-alpha notes + Windows Shipping package; GitHub release `0.5` |
+
+**Next action:** v0.6 starts with `COMBAT-04` status effects and `LOOT-01` loot/XP tables, then
+the manual 15-minute route and authored audio/SFX replacements.
+
+
 ### 4.1 Current Sprint - S02 (2026-12-12 - 2026-12-26)
 
 **Goal:** first authored POI and its Angel nest, then convergence.
@@ -458,7 +474,8 @@ M0 and the current sprint, so the board does not re-open them:
 - UI idle invalidation guard: damage overlay and threat scan only write when values change (2026-12-12).
 - Research - extreme optimization catalog and 2010/UE5 feasibility report (2026-12-12).
 - REL-01 — historical release-note banners.
-- REL-02 — v0.4.0-alpha release notes (fourth pre-release, "The Depths, Machines & Native UI Update") and the first standalone Windows x64 Shipping build: 812 MB installed / 563 MB zip, SHA-256 recorded, packaged main menu → New World → gameplay verified; `RELEASE_v0.4.0-alpha.md` (2026-12-13).
+- REL-02 – v0.4.0-alpha release notes (fourth pre-release, "The Depths, Machines & Native UI Update") and the first standalone Windows x64 Shipping build: 812 MB installed / 563 MB zip, SHA-256 recorded, packaged main menu → New World → gameplay verified; `RELEASE_v0.4.0-alpha.md` (2026-12-13).
+- REL-03 – v0.5.0-alpha release notes (fifth pre-release, "Sound, Subtitles & Accessibility"): procedural audio, native subtitles, crosshair fade, live UI scale and colourblind-safe cues; 820,364,049 bytes installed / 571,858,519 zip; GitHub release `0.5`; `RELEASE_v0.5.0-alpha.md` (2026-12-14).
 - SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
 - SPWN-01 — solo spawn distribution + physical floor trace.
 - ENT-01/02 — entity records, activation, `Entities.dat`, soft despawn.
@@ -473,3 +490,4 @@ M0 and the current sprint, so the board does not re-open them:
 | Date | Change |
 |---|---|
 | 2026-12-09 | Initial board: S01 current, M1–M5 sprint plan, capacity truth check, 50 remaining backlog items split into 76 cards. |
+| 2026-12-14 | v0.5.0-alpha shipped: AUDIO-01/02 v1, UI-01i, UI-03 and REL-03 Done; 118/118. |
