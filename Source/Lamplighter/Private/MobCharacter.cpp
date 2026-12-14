@@ -1,4 +1,6 @@
 #include "MobCharacter.h"
+
+#include "Audio/GameplayAudioSubsystem.h"
 #include "MobAIController.h"
 #include "MobProjectile.h"
 #include "WorldGenerator.h"
@@ -1151,6 +1153,11 @@ void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
 		return;
 	}
 
+	if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+	{
+		Audio->PlayMobVocal(GetActorLocation(), MobType, true, false);
+	}
+
 	if (MobDefinition.bIsRanged)
 	{
 		// Skeleton ranged attack: spawn an arrow projectile toward the target.
@@ -1484,6 +1491,11 @@ void AMobCharacter::HandleDeath(AActor* Killer, const EDamageType DamageType)
 	}
 	bIsAlive = false;
 	CurrentAIState = EMobAIState::Idle;
+
+	if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+	{
+		Audio->PlayMobVocal(GetActorLocation(), MobType, false, true);
+	}
 
 	if (UWorld* World = GetWorld())
 	{

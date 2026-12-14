@@ -1,4 +1,5 @@
 #include "WorldGenerator.h"
+
 #include "Simulation/WorldSimulationSubsystem.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ChunkActor.h"
@@ -4413,14 +4414,15 @@ EPlaceBlockResult AWorldGenerator::ResolveAttachDirection(const FIntVector& Voxe
 
 void AWorldGenerator::PlayPlacementFeedback(const FIntVector& Voxel, uint8 BlockID, uint8 Meta)
 {
-	// Play placement sound
-	if (UWorld* World = GetWorld())
-	{
-		FVector Location = FVector(Voxel.X * BlockScale + BlockScale * 0.5f, Voxel.Y * BlockScale + BlockScale * 0.5f, Voxel.Z * BlockScale + BlockScale * 0.5f);
-		// Sound cue would be played here via UGameplayStatics::PlaySoundAtLocation
-		// For now, log
-		UE_LOG(LogTemp, Log, TEXT("Placed block %d at (%d, %d, %d)"), BlockID, Voxel.X, Voxel.Y, Voxel.Z);
-	}
+	const float Scale = BlockScale;
+	const FVector Location(
+		Voxel.X * Scale + Scale * 0.5f,
+		Voxel.Y * Scale + Scale * 0.5f,
+		Voxel.Z * Scale + Scale * 0.5f);
+
+	OnBlockPlaced.Broadcast(Voxel, BlockID, Meta);
+	UE_LOG(LogTemp, Verbose, TEXT("Placed block %d at (%d, %d, %d) at %s"),
+		BlockID, Voxel.X, Voxel.Y, Voxel.Z, *Location.ToString());
 }
 
 FName AWorldGenerator::GetPlacementCueName(uint8 BlockID) const

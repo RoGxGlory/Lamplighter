@@ -1,5 +1,6 @@
 #include "AI/WeepingAngelComponent.h"
 
+#include "Audio/GameplayAudioSubsystem.h"
 #include "AI/WeepingAngelRules.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -539,6 +540,10 @@ bool UWeepingAngelComponent::TryBreach(const float DeltaTime)
 	const bool bBroken = WorldGenerator->BreakBlockAtVoxel(VoxelX, VoxelY, VoxelZ, DroppedID);
 	if (bBroken)
 	{
+		if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+		{
+			Audio->PlayAngelGrind(Hit.Location);
+		}
 		BreachTimer = 0.0f;
 		UE_LOG(LogTemp, Log, TEXT("WeepingAngel %s breached block (%d, %d, %d)"),
 			*OwnerMob->GetName(), VoxelX, VoxelY, VoxelZ);

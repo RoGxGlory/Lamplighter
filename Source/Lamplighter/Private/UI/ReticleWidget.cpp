@@ -68,6 +68,7 @@ void UReticleWidget::BuildLayout()
 	DotSize->SetWidthOverride(6.0f);
 	DotSize->SetHeightOverride(6.0f);
 	DotSize->SetContent(DotOutline);
+	DotWidget = DotSize;
 	if (UCanvasPanelSlot* DotSlot = RootCanvas->AddChildToCanvas(DotSize))
 	{
 		DotSlot->SetAnchors(FAnchors(0.5f, 0.5f));
@@ -174,6 +175,36 @@ void UReticleWidget::NativeTick(const FGeometry& MyGeometry, const float InDelta
 	TooltipOpacity = FMath::FInterpConstantTo(
 		TooltipOpacity, TargetOpacity, InDeltaTime, 1.0f / FadeSeconds);
 
+	bool bPanelOpen = false;
+	if (const AGameplayPlayerController* GameplayPC =
+		Cast<AGameplayPlayerController>(GetOwningPlayer()))
+	{
+		bPanelOpen = GameplayPC->IsAnyPanelOpen();
+	}
+
+	// A one-frame block read while the camera sweeps the sky must not reset the fade. Require the
+	// same target to be held for 0.5 s before it counts as an interactable.
+	const bool bInteractable = bHasTarget && HoverSeconds >= 0.5f;
+	if (bInteractable)
+	{
+		NoTargetSeconds = 0.0f;
+	}
+	else
+	{
+		NoTargetSeconds += InDeltaTime;
+	}
+
+	const float DotTarget = bPanelOpen
+		? 0.0f
+		: ((bInteractable || NoTargetSeconds < 3.0f) ? 1.0f : 0.0f);
+	DotOpacity = FMath::FInterpConstantTo(
+		DotOpacity, DotTarget, InDeltaTime, 1.0f / FadeSeconds);
+	if (DotWidget && !FMath::IsNearlyEqual(DotOpacity, LastAppliedDotOpacity, 0.001f))
+	{
+		DotWidget->SetRenderOpacity(DotOpacity);
+		LastAppliedDotOpacity = DotOpacity;
+	}
+
 	if (TooltipPanel)
 	{
 		if (!FMath::IsNearlyEqual(TooltipOpacity, LastAppliedOpacity, 0.001f))
@@ -229,9 +260,13 @@ void UReticleWidget::RefreshTarget()
 		return;
 	}
 
-	// One trace only, and no mutation of the placement/mining target state.
-	const uint8 HitBlockID = Generator->GetTargetedBlockType();
-	if (HitBlockID != 0)
+	// One trace only, and no mutation of the placement/mining target state. Use the shared
+	// camera-ray helper rather than the legacy cached target so looking at the sky clears it.
+	const FIntVector TargetVoxel = AChunkActor::GetGlobalTargetedBlockVoxel(this, PC);
+	uint8 HitBlockID = 0;
+	if (TargetVoxel.X >= 0
+		&& Generator->GetVoxelAt(TargetVoxel.X, TargetVoxel.Y, TargetVoxel.Z, HitBlockID)
+		&& HitBlockID != 0)
 	{
 		const float Durability = Generator->GetBlockDurability(HitBlockID);
 		if (!bHasTarget

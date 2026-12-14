@@ -64,7 +64,7 @@ one source of truth.
 | UI | HUD, inventory, crafting, death, accessibility | Combat feedback, live inventory/threat rim, drag/drop, held stack, click-to-select, 2×2 book, authored icons done; full HUD restyle + accessibility next |
 | AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness + 15-minute soaks; 1440p upscalers/FG audited; HUD fixed-pose A/B +0.25 ms GT; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 105 automation tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 118 automation tests; self-hosted CI build/test workflow |
 | RELEASE | Versioning, store, certification, notes | v0.4.0-alpha packaged Shipping build; notes current |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -85,6 +85,7 @@ one source of truth.
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Done** | — | Audit item 39 |
 | REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
 | REL-02 | v0.4.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | UI-01n | 116/116; 820 MB build / 572 MB zip, SHA recorded; packaged main menu, New World screen and gameplay verified; rebuilt after UI-01p |
+| REL-03 | v0.5.0-alpha release notes + Windows Shipping package | RELEASE | M | **Done** | AUDIO-01/UI-01i/UI-03 | 118/118; 820,364,049 bytes installed / 571,858,519 zip; procedural audio, subtitles, crosshair fade, live accessibility; GitHub release 0.5 |
 | POI-01 | First POI + Angel nest authoring brief | POI | S | **Done** | AI-01 | `design/levels/poi-01-abandoned-chapel.md` |
 | SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
 | ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |
@@ -142,7 +143,7 @@ one source of truth.
 | LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Done** | - | ADR-0031; generator/lamp v1 + PIE evidence 2026-12-12; `light-and-power.md` |
 | UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Done** | COMBAT-05 | Native hotbar/reticle/block tooltip, icon set, count/drag/split/held/click selection, damage vignette/death screen, no health bar (D10), 21:9/4:3 layout checks; follow-ups UI-01i; `design/ui/ui-direction.md` |
 | UI-01h | Native reticle + block tooltip; retire WB_HUD | UI | M | **Done** | UI-01g | 107/107; 4px dot, 120ms dwell/150ms fade, icon/name/durability, WB_HUD at opacity 0; ADR-0047 |
-| UI-01i | HUD follow-ups: crosshair fade, light/fuel arc, subtitles | UI | S | **Later** | UI-01h | `ui-direction.md` §3.6 |
+| UI-01i | HUD follow-ups: crosshair fade, subtitles, light/fuel arc | UI | S | **Done** (arc deferred) | UI-01h | 118/118; crosshair fades after 3 s without an interactable/panels; native subtitles for mobs, Angel and pickups; light/fuel arc deferred until a handheld fuel item exists; `audio-01` evidence |
 | UI-01j | Retire WB_HUD/WB_QuickSlots + native C++ placement | UI | M | **Done** | UI-01h | 109/109; HUD nodes/variables removed, assets deleted, RMB C++ placement, place-table panel; ADR-0048 |
 | UI-01k | Themed native UI kit: panels, buttons, controls, glyphs | UI | M | **Done** | UI-01j | 109/109; framed panels, close/craft glyphs, themed sliders/checks/combos/scrollbars/progress, main-menu accent rails; 16:9/21:9/4:3 screenshots; ADR-0049 |
 | UI-01l | Authored nine-slice steel panel skins | UI | M | **Done** | UI-01k | 110/110; Gemini steel/sodium panels + button plaque -> 512 px slim/heavy skins with normalized UV margins, applied to panels and action buttons; 16:9/21:9/4:3 screenshots; `ui-01l` evidence |
@@ -158,7 +159,7 @@ one source of truth.
 | UI-01e | Click-to-select quick slot + placement widget fix | UI | S | **Done** | UI-01c | 101/101; calls the HUD `SelectedSlotID` event; placement now reads `WB_QuickSlots`; real Win32 screenshot |
 | UI-01f | Authored item and block icons | UI | M | **Done** | ITEM-01a | 105/105; 15 Gemini icons, `IconLibrary` runtime import, item/block lookup, galleries; ADR-0045 |
 | UI-01g | Native quick-slot HUD + D10 bar removal | UI | M | **Done** | UI-01e | 106/106; 9×48px slots, sodium ring, counts, breathing, legacy WB_QuickSlots/UI_Horror hidden; ADR-0046 |
-| AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
+| AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Done** | — | Procedural cue table + `UGameplayAudioSubsystem`; material breaks/places, footsteps, pickups, mobs, Angel, player hurt, UI; 118/118; ADR-0052 |
 | PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **In progress** | VOX-01 | VoxelBench; baseline + async A/B recorded 2026-12-12, final pass after VOX-04c |
 | PERF-03 | Height-bounded chunk generation, meshing and light scans | PERF | S | **Done** | — | 84/84; focused PIE soak 2026-12-12; 0 empty/errors |
 | PERF-04 | Standalone runtime benchmark (GT/RT/GPU/draws) | PERF | S | **Done** | — | `-VoxelBench*` standalone; 8.19 ms baseline, 500 draws; evidence `standalone-runtime-benchmark-2026-12-12.md` |
@@ -190,8 +191,8 @@ one source of truth.
 | LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Next** (soak) | LIGHT-02b/c/d/e | Multi-circuit soak; per-circuit meters are future polish |
 | AI-04 | Multi-observer/last-seen Angel behavior | AI | L | **Later** | AI-02 | `weeping-angels.md` |
 | PERF-02 | Mob LODs + dithered fade | PERF | M | **Later** | — | `p1-remaining-plan.md` |
-| AUDIO-02 | Ambience, Angel cues, music | AUDIO | L | **Later** | AUDIO-01 | Audio GDD |
-| UI-03 | Accessibility: remap, text scale, colorblind | UI | M | **Later** | UI-01 | UI rules |
+| AUDIO-02 | Ambience, Angel cues, music | AUDIO | L | **Done v1** (music later) | AUDIO-01 | 118/118; day/night/underground procedural beds, Angel stone-grind, mob vocals; authored music/SFX remain |
+| UI-03 | Accessibility: remap, text scale, colorblind | UI | M | **Done** | UI-01 | 118/118; 19 inputs rebindable and persisted; Slate scale applied live (85–130 %); colourblind-safe damage/cue colours; subtitles toggle/size live; ADR-0052; `audio-01` evidence |
 | LOCAL-01 | String tables + localization pass | RELEASE | M | **Later** | UI-02 | Localization rules |
 
 ### P3 — Release / post-alpha

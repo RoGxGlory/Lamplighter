@@ -32,6 +32,40 @@ namespace LamplighterUI
 	/** Text hovered or selected. */
 	inline FLinearColor TextActive() { return Bone(); }
 
+	/**
+	 * Recolour a critical indicator for the selected colour-vision profile.
+	 * 0 = off, 1 = deuteranopia, 2 = protanopia, 3 = tritanopia. Alpha is preserved.
+	 * Red-dominant danger becomes orange/yellow, green-dominant success becomes teal, and
+	 * blue-dominant information becomes violet. The value is scaled by luminance so dark and
+	 * bright variants keep their relative weight.
+	 */
+	inline FLinearColor CriticalIndicatorColor(const FLinearColor& In, const int32 Mode)
+	{
+		if (Mode <= 0)
+		{
+			return In;
+		}
+
+		const float Luminance = In.R * 0.2126f + In.G * 0.7152f + In.B * 0.0722f;
+		FLinearColor Out;
+		if (In.R >= In.G && In.R >= In.B)
+		{
+			Out = (Mode == 2) ? Hex(TEXT("#FFD166")) : Hex(TEXT("#FF9A3C"));
+		}
+		else if (In.G >= In.R && In.G >= In.B)
+		{
+			Out = Hex(TEXT("#4FA6A0"));
+		}
+		else
+		{
+			Out = Hex(TEXT("#C77DFF"));
+		}
+
+		Out *= FMath::Clamp(0.55f + Luminance * 0.9f, 0.55f, 1.10f);
+		Out.A = In.A;
+		return Out;
+	}
+
 	// --- typography ----------------------------------------------------------
 	// Loaded from imported UFontFace assets. Falls back to the engine default
 	// if the asset is missing (e.g. in a fresh checkout without imported fonts).

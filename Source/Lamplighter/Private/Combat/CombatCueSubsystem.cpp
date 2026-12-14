@@ -7,6 +7,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundGroups.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "UI/GameSettingsSubsystem.h"
+#include "UI/LamplighterUIStyle.h"
 
 void UCombatCueSubsystem::PlayImpactCue(
 	const FVector& Location,
@@ -20,13 +22,23 @@ void UCombatCueSubsystem::PlayImpactCue(
 	}
 
 	const FCombatCueSpec Spec = LamplighterCombat::MakeCueSpec(DamageType, bLethal);
+	FCombatCueSpec PresentationSpec = Spec;
+	if (const UGameInstance* GameInstance = World->GetGameInstance())
+	{
+		if (const UGameSettingsSubsystem* Settings =
+			GameInstance->GetSubsystem<UGameSettingsSubsystem>())
+		{
+			PresentationSpec.Color = LamplighterUI::CriticalIndicatorColor(
+				Spec.Color, Settings->GetColourblindMode());
+		}
+	}
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AHitCueActor* Cue = World->SpawnActor<AHitCueActor>(
 		AHitCueActor::StaticClass(), Location, FRotator::ZeroRotator, SpawnParams))
 	{
-		Cue->InitializeCue(Spec);
+		Cue->InitializeCue(PresentationSpec);
 		++ImpactCueCount;
 	}
 

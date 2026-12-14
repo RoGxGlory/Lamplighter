@@ -242,6 +242,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings|UI")
 	void SetUITextScale(float Value);
 
+	/** Apply the live accessibility fields (UI scale, text scale). */
+	void ApplyAccessibilitySettings();
+
 	/** Convenience accessor. */
 	static UGameSettingsSubsystem* Get(const UObject* WorldContextObject);
 

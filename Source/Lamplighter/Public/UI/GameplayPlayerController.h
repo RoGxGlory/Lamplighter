@@ -17,6 +17,7 @@ class UContainerWidget;
 class UCraftingWidget;
 class UQuickSlotsWidget;
 class UReticleWidget;
+class USubtitleWidget;
 class UDeathPipelineSubsystem;
 class UPlayerVitalSystem;
 struct FInputActionValue;
@@ -106,6 +107,9 @@ public:
 
 	/** Native quick-slot HUD created by this controller; null before BeginPlay. */
 	UQuickSlotsWidget* GetQuickSlotsWidget() const { return QuickSlotsWidget; }
+
+	/** Native reticle widget created by this controller; null before BeginPlay. */
+	UReticleWidget* GetReticleWidget() const { return ReticleWidget; }
 
 	/** True while an interactive panel (inventory, crafting, furnace, container, pause) is open. */
 	bool IsAnyPanelOpen() const;
@@ -198,6 +202,9 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UReticleWidget> ReticleWidget;
+
+	UPROPERTY()
+	TObjectPtr<USubtitleWidget> SubtitleWidget;
 
 	/** Retry binding until the possessed pawn exposes UPlayerVitalSystem. */
 	FTimerHandle CombatBindTimerHandle;

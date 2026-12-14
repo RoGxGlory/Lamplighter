@@ -15,6 +15,7 @@ class UBorder;
 class UCanvasPanel;
 class UImage;
 class UTextBlock;
+class UWidget;
 
 UCLASS()
 class LAMPLIGHTER_API UReticleWidget : public UUserWidget
@@ -23,6 +24,11 @@ class LAMPLIGHTER_API UReticleWidget : public UUserWidget
 
 public:
 	explicit UReticleWidget(const FObjectInitializer& ObjectInitializer);
+
+	/** Bench/diagnostic: current crosshair fade state. */
+	float GetDotOpacityForTest() const { return DotOpacity; }
+	float GetNoTargetSecondsForTest() const { return NoTargetSeconds; }
+	bool HasTargetForTest() const { return bHasTarget; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -36,6 +42,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCanvasPanel> RootCanvas;
+
+	UPROPERTY()
+	TObjectPtr<UWidget> DotWidget;
 
 	UPROPERTY()
 	TObjectPtr<UBorder> TooltipPanel;
@@ -54,6 +63,9 @@ private:
 	float HoverSeconds = 0.0f;
 	float TooltipOpacity = 0.0f;
 	float LastAppliedOpacity = -1.0f;
+	float NoTargetSeconds = 0.0f;
+	float DotOpacity = 1.0f;
+	float LastAppliedDotOpacity = -1.0f;
 	float CurrentDurability = -1.0f;
 	uint8 CurrentBlockID = 0;
 	bool bHasTarget = false;

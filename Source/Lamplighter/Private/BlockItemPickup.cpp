@@ -1,4 +1,6 @@
 #include "BlockItemPickup.h"
+
+#include "Audio/GameplayAudioSubsystem.h"
 #include "WorldGenerator.h"
 #include "QuickSlotsInventorySystem.h"
 #include "Items/ItemRegistry.h"
@@ -539,6 +541,11 @@ bool ABlockItemPickup::TryAddToPlayerInventory(AActor* PlayerActor)
 
 	if (bAdded)
 	{
+		if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+		{
+			Audio->PlayPickup(GetActorLocation());
+		}
+
 		if (RemainingCount <= 0)
 		{
 			// All items were successfully ingested into player quickslots

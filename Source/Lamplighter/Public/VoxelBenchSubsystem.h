@@ -199,6 +199,9 @@ private:
 	/** Remap a movement direction and verify the new key moves the pawn, the old key does not. */
 	bool bBenchMovementTest = false;
 
+	/** Exercise procedural audio, subtitles, crosshair fade and the accessibility scale. */
+	bool bBenchFeedbackTest = false;
+
 	/** Persist Jump=J and quit (run 1), then verify it reloads after a restart (run 2). */
 	bool bBenchEnhancedPersistSet = false;
 	bool bBenchEnhancedPersistCheck = false;
@@ -235,6 +238,9 @@ private:
 
 	/** Put the pawn on the terrain surface at BenchPose (X,Y) so jump/mine/place are valid. */
 	void ApplyGroundedBenchPose();
+
+	/** Find a flat +X run near BenchPose for a stable walking/footstep test. */
+	bool FindFlatWalkPose(FVector& OutLocation) const;
 
 	bool bBenchPoseApplied = false;
 	FString PendingLabel;

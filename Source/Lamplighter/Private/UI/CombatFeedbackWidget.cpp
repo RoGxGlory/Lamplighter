@@ -15,6 +15,7 @@
 #include "PlayerVitalSystem.h"
 #include "Styling/SlateTypes.h"
 #include "UI/CombatOverlayRules.h"
+#include "UI/GameSettingsSubsystem.h"
 #include "UI/IconLibrary.h"
 #include "UI/LamplighterUIStyle.h"
 
@@ -214,6 +215,13 @@ void UCombatFeedbackWidget::HandlePlayerDamaged(const EDamageType DamageType, co
 	if (Amount > 0.0f)
 	{
 		FlashColor = LamplighterCombat::MakeCueSpec(DamageType).Color;
+		if (const UGameSettingsSubsystem* Settings = GetGameInstance()
+			? GetGameInstance()->GetSubsystem<UGameSettingsSubsystem>()
+			: nullptr)
+		{
+			FlashColor = LamplighterUI::CriticalIndicatorColor(
+				FlashColor, Settings->GetColourblindMode());
+		}
 	}
 }
 

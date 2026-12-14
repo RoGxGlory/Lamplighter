@@ -3,6 +3,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
@@ -308,6 +309,7 @@ void UGameSettingsSubsystem::Load()
 
 	ApplyClamps();
 	ApplyGraphicsSettings();
+	ApplyAccessibilitySettings();
 }
 
 void UGameSettingsSubsystem::Save()
@@ -699,5 +701,15 @@ void UGameSettingsSubsystem::SetHUDBreathing(bool Value)
 void UGameSettingsSubsystem::SetUITextScale(float Value)
 {
 	Settings.UITextScale = FMath::Clamp(Value, 0.85f, 1.30f);
+	ApplyAccessibilitySettings();
 	Save();
+}
+
+void UGameSettingsSubsystem::ApplyAccessibilitySettings()
+{
+	// Slate's application scale is the runtime DPI/text scale; UMG inherits it immediately.
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().SetApplicationScale(Settings.UITextScale);
+	}
 }

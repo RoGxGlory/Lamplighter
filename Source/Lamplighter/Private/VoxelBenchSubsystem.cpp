@@ -20,6 +20,8 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Audio/GameplayAudioSubsystem.h"
+#include "Audio/ProceduralSfx.h"
 #include "Input/Events.h"
 #include "Input/LamplighterInputBindings.h"
 #include "InputModifiers.h"
@@ -40,7 +42,10 @@
 #include "UI/CraftingWidget.h"
 #include "UI/FurnaceWidget.h"
 #include "UI/GameplayPlayerController.h"
+#include "UI/GameSettingsSubsystem.h"
+#include "UI/SubtitleSubsystem.h"
 #include "UI/QuickSlotsWidget.h"
+#include "UI/ReticleWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
@@ -170,6 +175,7 @@ void UVoxelBenchSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	bBenchInputTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchInputTest"));
 	bBenchEnhancedInputTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedInputTest"));
 	bBenchMovementTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMovementTest"));
+	bBenchFeedbackTest = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchFeedbackTest"));
 	bBenchEnhancedPersistSet = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedPersistSet"));
 	bBenchEnhancedPersistCheck = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchEnhancedPersistCheck"));
 	bBenchMovePersistSet = FParse::Param(FCommandLine::Get(), TEXT("VoxelBenchMovePersistSet"));
@@ -359,6 +365,66 @@ void UVoxelBenchSubsystem::ApplyGroundedBenchPose()
 	UE_LOG(LogVoxelBench, Display,
 		TEXT("Voxel benchmark grounded pose at %s (surface height %d)."),
 		*Location.ToString(), Height);
+}
+
+bool UVoxelBenchSubsystem::FindFlatWalkPose(FVector& OutLocation) const
+{
+	AWorldGenerator* Generator = const_cast<UVoxelBenchSubsystem*>(this)->ResolveGenerator();
+	if (!Generator)
+	{
+		return false;
+	}
+
+	int32 CenterX = 0, CenterY = 0, CenterZ = 0;
+	Generator->WorldLocationToVoxelCoord(BenchPoseLocation, CenterX, CenterY, CenterZ);
+	const float Scale = Generator->GetBlockScale();
+	constexpr int32 RunLength = 20;
+
+	for (int32 Radius = 0; Radius <= 48; Radius += 2)
+	{
+		for (int32 DY = -Radius; DY <= Radius; DY += 2)
+		{
+			for (int32 DX = -Radius; DX <= Radius; DX += 2)
+			{
+				const int32 X = CenterX + DX;
+				const int32 Y = CenterY + DY;
+				const int32 Height = Generator->GetHeightAtVoxel(X, Y);
+				if (Height < 0)
+				{
+					continue;
+				}
+
+				bool bFlat = true;
+				for (int32 Step = 0; Step < RunLength && bFlat; ++Step)
+				{
+					if (Generator->GetHeightAtVoxel(X + Step, Y) != Height)
+					{
+						bFlat = false;
+						break;
+					}
+					uint8 Above1 = 1;
+					uint8 Above2 = 1;
+					if (!Generator->GetVoxelAt(X + Step, Y, Height + 1, Above1)
+						|| !Generator->GetVoxelAt(X + Step, Y, Height + 2, Above2)
+						|| Above1 != 0 || Above2 != 0)
+					{
+						bFlat = false;
+					}
+				}
+
+				if (bFlat)
+				{
+					OutLocation = FVector(
+						(X + 0.5f) * Scale,
+						(Y + 0.5f) * Scale,
+						(Height + 1) * Scale + 100.0f);
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
 }
 
 void UVoxelBenchSubsystem::Tick(float DeltaTime)
@@ -725,7 +791,7 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 				}
 			}
 		}
-		if ((bBenchPlaceTable || bBenchEnhancedInputTest) && Pawn)
+		if ((bBenchPlaceTable || bBenchEnhancedInputTest || bBenchFeedbackTest) && Pawn)
 		{
 			int32 Remaining = 0;
 			UQuickSlotsInventorySystem::TryAddItemToPlayerInventoryById(Pawn, 15, 1, Remaining);
@@ -961,6 +1027,155 @@ void UVoxelBenchSubsystem::Tick(float DeltaTime)
 					UE_LOG(LogVoxelBench, Display, TEXT("PersistCheck: defaults restored."));
 				}
 			}
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 60)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			UGameSettingsSubsystem* Settings = GetWorld()
+				? GetWorld()->GetGameInstance()
+					? GetWorld()->GetGameInstance()->GetSubsystem<UGameSettingsSubsystem>()
+					: nullptr
+				: nullptr;
+			UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this);
+			USubtitleSubsystem* Subtitles = USubtitleSubsystem::Get(this);
+			APawn* BenchPawn = GameplayPC->GetPawn();
+
+			FVector FlatPose;
+			if (FindFlatWalkPose(FlatPose))
+			{
+				BenchPoseLocation = FlatPose;
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("FeedbackTest: flat walk pose at %s."), *FlatPose.ToString());
+			}
+			ApplyGroundedBenchPose();
+			BenchPawn = GameplayPC->GetPawn();
+
+			if (Settings)
+			{
+				Settings->SetUITextScale(1.30f);
+			}
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("FeedbackTest: app scale=%.2f (target 1.30)."),
+				FSlateApplication::IsInitialized()
+					? FSlateApplication::Get().GetApplicationScale()
+					: 0.0f);
+
+			if (Audio && BenchPawn)
+			{
+				const FVector At = BenchPawn->GetActorLocation();
+				Audio->PlayMobVocal(At, EMobType::RockElemental, false, false);
+				Audio->PlaySfx(ELamplighterSfx::AmbienceNight, At, 1.0f);
+				Audio->PlaySfx(ELamplighterSfx::BlockBreakStone, At, 1.0f);
+				Audio->PlaySfx2D(ELamplighterSfx::UiClick, 1.0f);
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("FeedbackTest: sfx=%d ambient=%d."),
+					Audio->GetSfxCount(), Audio->GetAmbientCount());
+			}
+
+			if (Subtitles)
+			{
+				Subtitles->ShowSubtitle(
+					NSLOCTEXT("LamplighterSubtitles", "FeedbackAngelSpeaker", "ANGE"),
+					NSLOCTEXT("LamplighterSubtitles", "FeedbackAngelLine", "Un raclement de pierre derrière vous."),
+					9.0f,
+					FLinearColor(0.91f, 0.64f, 0.24f));
+			}
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 70)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->DebugPlaceBlock();
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 90)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("feedback-subtitles"), true, false);
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 110)
+	{
+		if (UGameSettingsSubsystem* Settings = GetWorld()
+			? GetWorld()->GetGameInstance()
+				? GetWorld()->GetGameInstance()->GetSubsystem<UGameSettingsSubsystem>()
+				: nullptr
+			: nullptr)
+		{
+			Settings->SetUITextScale(1.0f);
+			UE_LOG(LogVoxelBench, Display, TEXT("FeedbackTest: app scale restored to 1.00."));
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 150)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				if (const UCharacterMovementComponent* Movement =
+					BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+				{
+					UE_LOG(LogVoxelBench, Display,
+						TEXT("FeedbackTest: pawn speed=%.1f ground=%d falling=%d mode=%d pos=%s."),
+						BenchPawn->GetVelocity().Size2D(),
+						Movement->IsMovingOnGround() ? 1 : 0,
+						Movement->IsFalling() ? 1 : 0,
+						static_cast<int32>(Movement->MovementMode),
+						*BenchPawn->GetActorLocation().ToString());
+				}
+			}
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 140)
+	{
+		FScreenshotRequest::RequestScreenshot(TEXT("crosshair-target"), true, false);
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 150)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			GameplayPC->SetControlRotation(FRotator(50.0f, 0.0f, 0.0f));
+			if (APawn* BenchPawn = GameplayPC->GetPawn())
+			{
+				if (UCharacterMovementComponent* Movement =
+					BenchPawn->FindComponentByClass<UCharacterMovementComponent>())
+				{
+					Movement->StopMovementImmediately();
+					Movement->SetMovementMode(MOVE_None);
+				}
+			}
+			UE_LOG(LogVoxelBench, Display, TEXT("FeedbackTest: looking at the sky for crosshair fade."));
+		}
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 450)
+	{
+		if (AGameplayPlayerController* GameplayPC =
+			Cast<AGameplayPlayerController>(GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr))
+		{
+			if (UReticleWidget* Reticle = GameplayPC->GetReticleWidget())
+			{
+				UE_LOG(LogVoxelBench, Display,
+					TEXT("FeedbackTest: crosshair target=%d opacity=%.2f no-target=%.2f."),
+					Reticle->HasTargetForTest() ? 1 : 0,
+					Reticle->GetDotOpacityForTest(),
+					Reticle->GetNoTargetSecondsForTest());
+			}
+		}
+		FScreenshotRequest::RequestScreenshot(TEXT("crosshair-faded"), true, false);
+	}
+	if (bBenchFeedbackTest && Rows.Num() == 470)
+	{
+		if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+		{
+			UE_LOG(LogVoxelBench, Display,
+				TEXT("FeedbackTest: final sfx=%d footsteps=%d ambient=%d ticks=%d."),
+				Audio->GetSfxCount(), Audio->GetFootstepCount(), Audio->GetAmbientCount(),
+				Audio->GetTickCount());
 		}
 	}
 	if (bBenchMovementTest && Rows.Num() == 60)

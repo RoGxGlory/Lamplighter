@@ -18,7 +18,9 @@
 #include "UI/FurnaceWidget.h"
 #include "UI/QuickSlotsWidget.h"
 #include "UI/ReticleWidget.h"
+#include "UI/SubtitleWidget.h"
 #include "UI/GameSettingsSubsystem.h"
+#include "Audio/GameplayAudioSubsystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
 #include "QuickSlotsInventorySystem.h"
@@ -142,6 +144,12 @@ void AGameplayPlayerController::BeginPlay()
 		ReticleWidget->AddToViewport(31);
 	}
 
+	SubtitleWidget = CreateWidget<USubtitleWidget>(this, USubtitleWidget::StaticClass());
+	if (SubtitleWidget)
+	{
+		SubtitleWidget->AddToViewport(35);
+	}
+
 	CombatFeedbackWidget = CreateWidget<UCombatFeedbackWidget>(this, UCombatFeedbackWidget::StaticClass());
 	if (CombatFeedbackWidget)
 	{
@@ -206,6 +214,11 @@ void AGameplayPlayerController::HandlePlayerDamaged(const EDamageType DamageType
 	if (!IsLocalController() || Amount <= 0.0f)
 	{
 		return;
+	}
+
+	if (UGameplayAudioSubsystem* Audio = UGameplayAudioSubsystem::Get(this))
+	{
+		Audio->PlayPlayerHurt();
 	}
 
 	float ShakeScale = LamplighterCombat::MakeCueSpec(DamageType).ShakeScale;
