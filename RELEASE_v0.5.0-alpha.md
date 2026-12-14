@@ -129,9 +129,9 @@ legacy cached target, so looking at the sky clears the reticle and the block too
 | **Drop Item** | `A` | Drop from the active slot, or the hovered slot in a panel |
 | **Block Info** | `Hover Raycast` | Targeted block name and remaining durability |
 
-All nineteen gameplay inputs except **Look** are rebindable. Click a key chip, press the new key
-(or click, for movement/jump/mine/place), and the binding is applied and saved immediately.
-**ÉCHAP** cancels; **RÉINITIALISER LES TOUCHES** restores the defaults.
+The nineteen gameplay inputs are rebindable. **Look** stays on its authored mouse input. Click a
+key chip, press the new key (or click, for movement/jump/mine/place), and the binding is applied
+and saved immediately. **ÉCHAP** cancels; **RÉINITIALISER LES TOUCHES** restores the defaults.
 
 ---
 
